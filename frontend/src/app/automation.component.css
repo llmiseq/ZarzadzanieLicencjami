@@ -1,0 +1,8 @@
+.stage { padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.stage h3 { font-size: 1rem; margin: 0 0 .4rem; }
+.stage p, .stage label { color: var(--muted); font-size: .85rem; }
+.stage article { display: flex; gap: .8rem; align-items: end; flex-wrap: wrap; padding: .75rem 0; }
+.stage article strong { margin: auto auto auto 0; overflow-wrap: anywhere; }
+.stage label { display: grid; flex: 1 1 9rem; gap: .3rem; }
+.add-rule { display: flex; gap: .5rem; margin-top: .6rem; flex-wrap: wrap; }
+.add-rule select { width: min(100%, 18rem); }

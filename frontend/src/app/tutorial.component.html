@@ -1,0 +1,24 @@
+<header class="manual-head"><span>ZL</span><div><h2>Kurs obsługi Zarządzanie Licencjami</h2><p>Wybierz dział, a następnie lekcję. Każdy temat prowadzi przez kolejne kroki.</p></div></header>
+<div class="guide">
+  <nav class="guide-courses" aria-label="Tematy samouczka">
+    <section class="course-nav" *ngFor="let course of courses"><h3>{{course.name}} <span class="course-count">{{course.items.length}}</span></h3><button type="button" *ngFor="let topic of course.items" (click)="select(topic)" [class.active]="lesson === topic" [attr.aria-current]="lesson === topic ? 'page' : null">{{topic.title}}</button></section>
+  </nav>
+  <article>
+    <header class="lesson-heading"><div><span class="eyebrow">{{courseName(lesson)}}</span><h2>{{lesson.title}}</h2></div><span class="lesson-step-count">{{currentIndex+1}} / {{lesson.steps.length}}</span></header>
+    <nav class="lesson-stepper" aria-label="Kroki lekcji"><button type="button" *ngFor="let item of lesson.steps; index as i" (click)="index=i" [class.active]="i===currentIndex" [class.completed]="i<currentIndex" [attr.aria-current]="i===currentIndex?'step':null"><span>{{i+1}}</span><strong>{{item[0]}}</strong></button></nav>
+    <div class="guide-progress" aria-hidden="true"><span *ngFor="let item of lesson.steps; index as i" [class.done]="i <= currentIndex"></span></div>
+    <section aria-live="polite">
+      <small>Krok {{currentIndex+1}} z {{lesson.steps.length}}</small>
+      <h3>{{step[0]}}</h3><p>{{step[1]}}</p>
+      <div class="motion-demo" role="img" [attr.aria-label]="'Schemat działania: ' + step[2]">
+        <span class="motion-node" *ngFor="let node of flowNodes; index as i" [style.animation-delay.ms]="i * 650">{{node}}</span>
+      </div>
+      <div class="example">Przejście: {{step[2]}}</div>
+    </section>
+    <footer>
+      <button class="btn btn-outline-secondary" [disabled]="currentIndex===0" (click)="index=currentIndex-1">Wstecz</button>
+      <button *ngIf="currentIndex+1 < lesson.steps.length" class="btn btn-primary" (click)="index=currentIndex+1">Dalej</button>
+      <button *ngIf="currentIndex+1 === lesson.steps.length" class="btn btn-outline-primary" (click)="index=0">Od początku</button>
+    </footer>
+  </article>
+</div>

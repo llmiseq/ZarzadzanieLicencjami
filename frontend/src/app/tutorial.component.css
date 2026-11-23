@@ -1,0 +1,37 @@
+:host{display:block}
+.manual-head{display:flex;align-items:center;gap:16px;padding:18px 22px;border:1px solid var(--line);border-radius:10px 10px 0 0;background:var(--surface-muted)}
+.manual-head>span{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:8px;background:var(--bs-primary);color:#fff;font:bold 16px system-ui,sans-serif}
+.manual-head h2{margin:0;font-size:18px}.manual-head p{margin:4px 0 0;color:var(--muted)}
+.guide{display:grid;grid-template-columns:minmax(240px,290px) minmax(0,1fr);min-height:600px;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;background:var(--surface);overflow:hidden}
+.guide-courses{align-self:stretch;max-height:calc(100vh - 190px);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;border-right:1px solid var(--line);background:var(--surface-muted)}
+.course-nav{padding:12px 10px 10px;border-bottom:1px solid var(--line)}
+.course-nav h3{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 4px 7px;padding:7px 9px;color:var(--muted);font-size:10px;font-weight:750;letter-spacing:.09em;text-transform:uppercase}
+.course-count{display:grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:var(--surface);color:var(--muted);font-size:11px;letter-spacing:0}
+.course-nav button{display:block;width:100%;padding:9px 11px;border:0;border-radius:7px;background:transparent;color:var(--ink);font-size:13px;line-height:1.4;text-align:left;transition:background .15s,color .15s}
+.course-nav button:hover{background:var(--surface);color:var(--bs-primary)}
+.course-nav button.active{background:color-mix(in srgb,var(--bs-primary) 11%,var(--surface));box-shadow:inset 3px 0 var(--bs-primary);color:var(--bs-primary);font-weight:700}
+.guide>article{display:flex;min-width:0;flex-direction:column;padding:clamp(18px,3vw,34px)}
+.lesson-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.lesson-heading h2{margin:4px 0 0;font-size:clamp(20px,2vw,27px)}
+.lesson-step-count{flex:0 0 auto;padding:6px 10px;border:1px solid var(--line);border-radius:99px;background:var(--surface-muted);color:var(--muted);font-size:12px;font-weight:700}
+.lesson-stepper{display:flex;gap:7px;max-width:100%;margin:18px 0 2px;padding:2px 2px 9px;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-gutter:stable}
+.lesson-stepper button{display:flex;align-items:center;gap:8px;flex:0 0 auto;max-width:230px;min-height:38px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);text-align:left}
+.lesson-stepper button>span{display:grid;place-items:center;flex:0 0 23px;height:23px;border-radius:50%;background:var(--surface-muted);font-size:11px;font-weight:700}
+.lesson-stepper button strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:600}
+.lesson-stepper button:hover{border-color:var(--bs-primary);color:var(--bs-primary)}
+.lesson-stepper button.active{border-color:var(--bs-primary);background:color-mix(in srgb,var(--bs-primary) 8%,var(--surface));color:var(--bs-primary)}
+.lesson-stepper button.active>span,.lesson-stepper button.completed>span{background:var(--bs-primary);color:#fff}
+.guide-progress{display:flex;gap:4px;margin:2px 0 18px}.guide-progress span{height:3px;flex:1;border-radius:99px;background:var(--line)}.guide-progress .done{background:var(--bs-primary)}
+.guide>article>section{flex:1;min-height:260px;padding:18px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.guide>article>section>small{display:inline-block;padding:4px 8px;border-radius:99px;background:var(--surface-muted);color:var(--muted);font-weight:650}
+.guide>article>section h3{margin:12px 0 8px;font-size:20px}.guide>article>section p{max-width:78ch;margin:0;color:var(--ink);font-size:15px;line-height:1.7;white-space:pre-line}
+.motion-demo{display:flex;align-items:center;gap:.55rem;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain;padding:1.15rem .25rem;margin:.9rem 0;scrollbar-gutter:stable}
+.motion-node{position:relative;flex:0 0 auto;max-width:13rem;padding:.72rem .9rem;border:1px solid var(--line);border-radius:10px;background:var(--surface-muted);color:var(--ink);font-size:.88rem;font-weight:650;box-shadow:0 2px 6px #18283a0c;animation:flow-step 4s ease-in-out infinite}
+.motion-node:not(:last-child)::after{content:"›";position:absolute;left:calc(100% + .24rem);top:50%;transform:translateY(-50%);color:var(--muted);font-size:1.2rem;font-weight:700}
+.example{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--bs-primary);border-radius:8px;background:var(--surface-muted);overflow-wrap:anywhere}
+.guide>article>footer{display:flex;justify-content:space-between;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+@keyframes flow-step{0%,12%,100%{border-color:var(--line);background:var(--surface-muted);box-shadow:0 2px 6px #18283a0c;transform:translateY(0)}20%,42%{border-color:var(--bs-primary);background:color-mix(in srgb,var(--bs-primary) 10%,var(--surface));box-shadow:0 4px 14px color-mix(in srgb,var(--bs-primary) 18%,transparent);transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){.motion-node{animation:none}.motion-node:first-child{border-color:var(--bs-primary);background:color-mix(in srgb,var(--bs-primary) 10%,var(--surface))}.course-nav button,.lesson-stepper button{transition:none}}
+@media(max-width:820px){.guide{grid-template-columns:1fr}.guide-courses{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));max-height:340px;border-right:0;border-bottom:1px solid var(--line)}.course-nav{border-right:1px solid var(--line)}}
+@media(max-width:560px){.manual-head{align-items:flex-start;padding:14px}.guide-courses{display:block;max-height:300px}.course-nav{border-right:0}.guide>article{padding:14px}.lesson-heading{align-items:flex-start}.lesson-heading h2{font-size:21px}.lesson-stepper button{max-width:190px}.guide>article>section{padding:14px}.guide>article>footer{position:sticky;bottom:0;background:var(--surface);padding-bottom:2px}}
+@media(prefers-reduced-motion:no-preference){.example{animation:appear .25s ease-out}@keyframes appear{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}}

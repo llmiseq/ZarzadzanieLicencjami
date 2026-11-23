@@ -1,0 +1,41 @@
+<section *ngFor="let stage of stages" class="stage">
+  <h3>{{stage === 'archived' ? '1. Przygotuj stary rekord' : '2. Przygotuj nowy rekord'}}</h3>
+  <p>{{stage === 'archived' ? 'Wybierz pola udostępnione do edycji w zakładce „Pola”.' : 'Nowy rekord otrzyma kopię starego po edycji. Tutaj wybierasz, co w tej kopii zmienić.'}}</p>
+  <article *ngFor="let rule of active(stage)">
+    <ng-container *ngIf="column(rule.columnName) as col">
+      <strong>{{col.name}}</strong>
+      <label>Czynność
+        <select class="form-select form-select-sm" [ngModel]="action(rule,stage)?.mode" (ngModelChange)="changeMode(rule,stage,$event,col)">
+          <option value="set">Ustaw wartość</option>
+          <option value="copy">Kopiuj z oryginału</option>
+        </select>
+      </label>
+      <label *ngIf="action(rule,stage)?.mode === 'copy'; else literal">Pole oryginału
+        <select class="form-select form-select-sm" [ngModel]="action(rule,stage)?.sourceColumnId" (ngModelChange)="copyFrom(rule,stage,$event)">
+          <option *ngFor="let source of sources(col)" [value]="source.id">{{source.name}}</option>
+        </select>
+      </label>
+      <ng-template #literal>
+        <label>Wartość
+          <select *ngIf="col.dataType === 'BOOLEAN'; else textValue" class="form-select form-select-sm"
+            [ngModel]="action(rule,stage)?.value" (ngModelChange)="setValue(rule,stage,$event)">
+            <option [ngValue]="true">Tak</option><option [ngValue]="false">Nie</option>
+            <option *ngIf="col.isNullable" [ngValue]="null">Brak wartości</option>
+          </select>
+          <ng-template #textValue><input class="form-control form-control-sm" #valueInput
+            [type]="inputType(col.dataType) === 'textarea' ? 'text' : inputType(col.dataType)" step="any"
+            [value]="action(rule,stage)?.value ?? ''" (input)="setValue(rule,stage,parseInput(col,valueInput.value))"
+            [placeholder]="col.isNullable ? 'Puste pole wyczyści wartość' : 'Wpisz wartość'"></ng-template>
+        </label>
+      </ng-template>
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="write(rule,stage,null)" [attr.aria-label]="'Usuń regułę dla '+col.name">Usuń regułę</button>
+    </ng-container>
+  </article>
+  <div class="add-rule" *ngIf="available(stage).length">
+    <select class="form-select form-select-sm" [(ngModel)]="picked[stage]" [attr.aria-label]="'Pole docelowe – '+(stage==='new'?'nowy rekord':'stary rekord')">
+      <option value="">Wybierz pole docelowe</option><option *ngFor="let rule of available(stage)" [value]="rule.columnName">{{rule.columnName}}</option>
+    </select>
+    <button class="btn btn-sm btn-outline-primary" [disabled]="!picked[stage]" (click)="add(stage)">Dodaj regułę</button>
+  </div>
+  <p *ngIf="!available(stage).length && !active(stage).length" class="mb-0">Brak dostępnych pól.</p>
+</section>

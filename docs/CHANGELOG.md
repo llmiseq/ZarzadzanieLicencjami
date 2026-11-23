@@ -1,0 +1,48 @@
+# Historia zmian
+
+## 1.4.0 · 23 listopada 2026
+
+- Dodano reguły powiadomień o interakcjach i incydentach, pogrupowane na aktywność użytkowników, zmiany danych i bezpieczeństwo. Reguły mogą reagować na progi liczby zdarzeń lub rekordów w konfigurowanym oknie czasu i są oceniane osobno dla każdego wykonawcy.
+- Dodano propozycje reguł dla dużych odczytów, wyszukiwań, eksportów, serii modyfikacji/usunięć, zmian uprawnień i odmów dostępu.
+- Dodano bufor poprzednich wersji rekordów dla modyfikacji i usunięć. Administrator może cofnąć zmianę lub przywrócić usunięty rekord do końca ustawionego okresu; wartości domyślne to 3 dni. Usunięte załączniki nie są częścią bufora.
+- Dodano oddzielny tryb przeglądu rekordu i tryb edycji oraz podwójne potwierdzenia przed archiwizacją, usunięciem i wejściem w edycję.
+- Dodano migrację `20261123130000_InteractionAlertsAndBuffers`.
+
+Ten plik zapisuje funkcje potwierdzone w kodzie i artefaktach projektu. Kiedy repozytorium nie zawierało dokładnego przypisania zmiany do wydania, pozostawiono ją jako etap migracji zamiast dopisywać domysł do semver.
+
+## 1.3.0
+
+- Poziomy powiadomień są konfigurowalne: administrator może dodawać wiele poziomów dla reguły datowej, nadawać im własne nazwy działań, ustawiać progi i wybierać dowolny kolor.
+- Reguły bez daty mają konfigurowalny opis działania i kolor dla stanu wywołanego warunkami.
+- Zachowano odczyt istniejących reguł dwupoziomowych; ich kolory i progi są mapowane na edytowalne poziomy.
+- Dodano migrację `20261123100000_NotificationLevels` z polem `LevelsJson`.
+
+## 1.2.0
+
+Wersja oznaczona w `frontend/package.json` oraz `backend/LicenseManager.Api/LicenseManager.Api.csproj`.
+
+- Dynamiczne tabele i kolumny z walidowanym schematem PostgreSQL.
+- Katalog użytkowników, osobne granty tabel/kolumn oraz granularne uprawnienia do funkcji i struktury.
+- Widoki tabel administratora i indywidualne ustawienia widoczności użytkownika; zapisane widoki wyszukiwania w przeglądarce.
+- Historia relacji rekordów, aktywność rekordu, załączniki plikowe i bezpieczne linki HTTPS.
+- Konfiguracja reguł powiadomień per tabela, dodatkowe warunki, ikony, kolory, pilność i trzy tryby sortowania.
+- Archiwizacja rekordów w transakcyjnej paczce z regułami przepisania wartości.
+- Eksport PDF/CSV i raport ekspercki łączący tabele, zapisane dokumenty, podgląd i retencja.
+- Dziennik zdarzeń, sprawdzenie aktywności użytkownika, symulacja dostępu oraz eksport logów.
+- Ustawienia strefy czasowej, pulpit startowy i kurs samouczka.
+
+## 1.1.1
+
+Numer wydania występował w interfejsie przed aktualizacją metadanych projektu do 1.2.0. Brak zachowanych release notes uniemożliwia wiarygodne przypisanie szczegółowych zmian do tego numeru.
+
+## Etapy migracji schematu
+
+Wpisy poniżej pochodzą z nazw migracji EF Core, dlatego wskazują kolejność zmian danych systemowych, a nie osobne wersje aplikacji.
+
+- **2026-11-19:** reguły pól archiwum, akcje archiwizacji i ustawienia widoków tabel.
+- **2026-11-20:** ustawienia raportów, uprawnienia użytkowników, ograniczenia kolumn, załączniki, reguły i opcje wyświetlania powiadomień, osobiste ustawienia widoku.
+- **2026-11-22:** linki do zewnętrznych zasobów przy rekordzie.
+
+## Zasada dalszego prowadzenia historii
+
+Każda nowa wersja powinna mieć datę, numer semver, krótkie podsumowanie zmian oraz informację o migracji kompatybilności. Numer w dokumentacji, `frontend/package.json` i `.csproj` powinien zmieniać się razem.

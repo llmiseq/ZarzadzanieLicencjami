@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-license_manager}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-license_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/initialization:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Database is intentionally internal to the compose network.
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: ${ConnectionStrings__Default:?Set connection string in .env}
+      Backup__PreviewUsername: ${POSTGRES_USER:-postgres}
+      Backup__PreviewPassword: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      Authentication__BootstrapPassword: ${ZL_BOOTSTRAP_PASSWORD:-}
+      Authentication__KeyDirectory: /app/keys
+      Authentication__AllowLocalHttp: ${ZL_ALLOW_LOCAL_HTTP:-false}
+    ports: ["127.0.0.1:${API_HOST_PORT:-8080}:8080"]
+    volumes:
+      - backup_data:/app/backups
+      - authentication_keys:/app/keys
+    depends_on:
+      db: { condition: service_healthy }
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        ANGULAR_API_URL: /api
+    ports: ["127.0.0.1:${FRONTEND_HOST_PORT:-4200}:80"]
+    depends_on: [backend]
+volumes:
+  postgres_data:
+  backup_data:
+  authentication_keys:

@@ -1,0 +1,141 @@
+import { Component, Input } from '@angular/core';
+import { CommonModule } from '@angular/common';
+
+interface Lesson {
+  title: string;
+  admin?: boolean;
+  features?: string[];
+  steps: [string, string, string][];
+}
+const lessons: Lesson[] = [
+  { title:'Przeglądanie i kopiowanie', steps:[
+    ['Wybierz tabelę','W bocznym menu kliknij „Przeglądaj tabele”, a potem nazwę tabeli na liście. Jeśli lista jest pusta, poproś administratora o przydzielenie dostępu.','Przeglądaj tabele → Nazwa tabeli'],
+    ['Uporządkuj wyniki','Kliknij nagłówek kolumny, żeby posortować wiersze. Kolejne kliknięcie odwraca kolejność. Na dole wybierzesz liczbę wierszy i następną stronę.','Nagłówek kolumny → Wiersze na stronę'],
+    ['Zachowaj własny widok','Rozwiń „Widoczne kolumny” i zaznacz pola, które chcesz oglądać. Twój wybór zapisuje się w tej przeglądarce i ma pierwszeństwo przed domyślnym widokiem administratora. Nadal możesz wybierać wyłącznie kolumny przydzielone Ci w dostępie. „Wyczyść filtry i kolumny” przywraca widok domyślny.','Widoczne kolumny → Twój widok'],
+    ['Zapisz układ pracy','Przygotuj filtry, kolumny, sortowanie i rozmiar strony, a następnie otwórz „Zapisane widoki” i wybierz „Zapisz ten widok”. Zapisany układ możesz później otworzyć lub usunąć. Widoki są przechowywane lokalnie w tej przeglądarce.','Filtry i kolumny → Zapisane widoki → Zapisz ten widok'],
+    ['Skopiuj wartość','Kliknij komórkę z potrzebną wartością. Po skopiowaniu możesz wkleić ją do innej aplikacji.','Komórka → Schowek']
+  ]},
+  { title:'Edycja rekordów', features:['records.edit'], steps:[
+    ['Popraw istniejący rekord','Otwórz tabelę, wybierz „Edytuj” przy wierszu, popraw dostępne pola i zapisz rekord. Pola identyfikatora oraz numerowane automatycznie są zablokowane.','Tabela → Edytuj → Zapisz rekord']
+  ]},
+  { title:'Archiwizacja rekordów', features:['records.archive'], steps:[
+    ['Utwórz kolejną wersję','Wybierz „Archiwizuj” przy rekordzie. Stara wersja zachowa swoje ID, a nowa otrzyma nowy numer. Sprawdź przygotowane dane starego i nowego rekordu.','Archiwizuj → Stary rekord → Nowy rekord'],
+    ['Zatwierdź paczkę','Sprawdź tabelę podsumowania i wybierz „Zatwierdź i zapisz paczkę”. Jeśli paczka nie jest gotowa, anuluj ją · oczekujące zmiany nie zostaną zapisane.','Podsumowanie → Zatwierdź i zapisz paczkę']
+  ]},
+  { title:'Powiadomienia', features:['notifications.view'], steps:[
+    ['Utwórz własną regułę','Administrator wybiera tabelę i opcjonalnie pole daty, po czym klika „Dodaj regułę”. Powiadomienie otrzymuje własną nazwę · możesz zostawić „Licencje i terminy” albo wpisać nazwę pasującą do monitorowanych danych.','Ustawienia → Powiadomienia → Dodaj regułę'],
+    ['Skonfiguruj i sprawdź regułę','Kliknij „Edytuj”, aby otworzyć konfigurację. Wybierz kolory, ikonę, progi dni, pilność i dodaj dowolną liczbę warunków. Warunki w jednej regule muszą być spełnione łącznie. Zapisz konfigurację przyciskiem „Zapisz powiadomienie”.','Karta powiadomienia → Edytuj → Zapisz powiadomienie'],
+    ['Otwórz panel','Wybierz „Powiadomienia” z bocznego menu. Panel pokazuje aktywne rekordy z dowolnych tabel, które spełniają zapisane reguły. Kolor i ikona odpowiadają konfiguracji danego powiadomienia.','Menu → Powiadomienia'],
+    ['Wybierz kolejność','Administrator wybiera „Według terminu i wartości”, „Według pilności” albo „Bez dodatkowego sortowania”. Pierwszy tryb porządkuje najbliższe terminy i niższe wartości; drugi zaczyna od najwyższej pilności reguły (1).','Ustawienia → Powiadomienia → Sortowanie'],
+    ['Dobierz ikonę','Administrator może przypisać regule ikonę z katalogu, np. zegar, licencję, komputer lub ostrzeżenie. Ikona jest wyświetlana pośrodku kolorowego znacznika powiadomienia.','Reguła → Ikona'],
+    ['Otwórz wskazany rekord','Kliknij „Otwórz rekord”. Tabela pokaże tylko ten wpis. Wybierz „Pokaż całą tabelę”, aby wrócić do pozostałych rekordów.','Powiadomienie → Otwórz rekord'],
+  ]},
+  { title:'Dodawanie rekordów', features:['records.create'], steps:[
+    ['Utwórz rekord','Otwórz tabelę i wybierz „Nowy rekord”. Wypełnij dostępne pola i zapisz. Numer identyfikacyjny zostanie nadany automatycznie.','Tabela → Nowy rekord → Zapisz rekord']
+  ]},
+  { title:'Zmiana struktury tabeli', features:['tables.structure'], steps:[
+    ['Otwórz strukturę','W tabeli, do której masz przydzielony dostęp, wybierz zakładkę „Struktura”.','Przeglądaj tabele → Struktura'],
+    ['Zmień kolumny','Dodaj kolumnę albo zmień nazwę, rodzaj danych, właściwości lub kolejność istniejącej. Przed usunięciem kolumny pamiętaj, że usunie to również zapisane w niej wartości.','Struktura → Dodaj kolumnę / Właściwości'],
+    ['Zapisz i sprawdź','Po zapisaniu aplikacja odświeży tabelę. Usuwanie całej tabeli pozostaje czynnością administratora.','Zapisz zmianę → Odśwież tabelę']
+  ]},
+  { title:'Wyszukiwanie i eksport CSV', features:['export.csv'], steps:[
+    ['Znajdź fragment tekstu','Wpisz szukaną frazę w pasku nad rekordami i naciśnij Enter.','Szukaj w całej tabeli → Enter'],
+    ['Połącz warunki','Rozwiń „Wyszukiwanie zaawansowane” i kliknij „Dodaj warunek”. Wybierz kolumnę, porównanie i wartość. Dla przedziału dat dodaj dwa warunki i wybierz „Wszystkie”.','Data ≥ początek + Data ≤ koniec'],
+    ['Pobierz wyniki','Kliknij „Zastosuj filtry”, otwórz „Eksport danych” w menu i kliknij „Pobierz CSV”. Plik obejmie pasujące rekordy ze wszystkich stron.','Eksport danych → Pobierz CSV']
+  ]},
+  { title:'Raport PDF krok po kroku', features:['export.pdf'], steps:[
+    ['Wybierz źródło','Otwórz Eksport danych pod listą tabel. Przy wyborze tabeli możesz skorzystać z listy ostatnio używanych albo wyszukać nazwę. Kreator PDF ma własne wyszukiwanie rekordów, obejmujące również wpisy archiwalne.','Eksport danych → Wybierz tabelę'],
+    ['Określ zawartość','Nadaj dokumentowi tytuł. Wpisz fragment wartości, np. nazwę hosta, aby ograniczyć wynik. Puste wyszukiwanie obejmuje wszystkie rekordy tabeli głównej.','Tabela główna → Tytuł → Wyszukaj'],
+    ['Zbuduj filtry','Rozwiń Filtrowanie zaawansowane i dodaj warunki. Wybierz, czy wszystkie warunki mają być spełnione, czy wystarczy jeden. Daty i liczby obsługują porównania zakresowe, tekst obsługuje wyszukiwanie fragmentu.','Warunki → Wszystkie / Dowolny'],
+    ['Ułóż kolumny','Zaznacz potrzebne pola w kolejności od lewej do prawej. Możesz wybrać do 50 pól. Gdy nie mieszczą się na jednej stronie, raport dzieli je na sąsiednie zestawy i powtarza w każdym kolumnę identyfikującą rekord.','Pola raportu → Zestawy kolumn'],
+    ['Ustaw stronę i nagłówki','W sekcji Układ dokumentu wybierz orientację pionową lub poziomą, format A4 albo A3 oraz zdecyduj, czy pokazywać nagłówki kolumn. Większy format i orientacja pozioma mieszczą więcej pól na stronie.','Układ dokumentu → A4/A3 → Orientacja'],
+    ['Dołącz certyfikaty i zasoby','Zaznacz „Dołącz pliki i zasoby”, aby dodać do końca PDF pliki PDF, JPG i PNG oraz strony z bezpiecznymi linkami HTTPS powiązanymi z wybranymi rekordami. Bez zaznaczenia raport zawiera wyłącznie dane tabeli.','Układ dokumentu → Dołącz pliki i zasoby'],
+    ['Ustaw datę raportu','Wskaż datę i godzinę drukowaną w raporcie. Możesz wybrać wcześniejszy termin. Ta data nie zmienia rzeczywistej daty zapisania pliku w archiwum.','Data raportu → data wcześniejsza'],
+    ['Obejrzyj i pobierz dokument','Kliknij „Zapisz i pobierz PDF”. Raport zostanie zapisany w archiwum i otworzy się podgląd. W podglądzie możesz go spokojnie sprawdzić, a następnie pobrać. Dokument zawiera sygnaturę, strony, czas lokalny i UTC oraz dane użytkownika przypisanego do sesji.','Zapisz PDF → Podgląd → Pobierz'],
+  ]},
+  { title:'Łączenie tabel w raporcie', features:['export.expert'], steps:[
+    ['Włącz tryb ekspercki','Wskaż pole z tabeli głównej, np. UUID użytkownika. Następnie wybierz tabelę z danymi uzupełniającymi i jej klucz. Lista pokazuje pola tego samego typu oznaczone jako unikalne lub główne.','Licencje.użytkownik_uuid → Użytkownicy.uuid'],
+    ['Wybierz dane dodatkowe','Zaznacz kolumny do dołączenia, np. dział. Brak dopasowania pozostawia wiersz licencji w raporcie z kreską w kolumnie działu. Jeśli nie ma klucza do wyboru, sprawdź typ i unikalność pola.','Dołączane kolumny → dział']
+  ]},
+  { title:'Archiwum dokumentów', features:['archive.documents.preview','archive.documents.download','archive.documents'], steps:[
+    ['Znajdź raport','Otwórz Archiwum → Dokumenty. Raporty są pogrupowane według tabel źródłowych. Uprawnienie „Podgląd dokumentów” pozwala otworzyć raport w oknie albo nowej karcie. Osobne uprawnienie „Podgląd i pobieranie” pozwala dodatkowo zapisać plik na komputerze.','Archiwum → Dokumenty → Podgląd / Pobierz']
+  ]},
+  { title:'Eksport dziennika zdarzeń', features:['archive.logs'], steps:[
+    ['Wybierz sposób pracy','Otwórz Eksport danych → Dziennik zdarzeń. Wybierz pełny CSV, zakres dat albo „Sprawdź aktywność”, aby zobaczyć kto, kiedy i co zrobił.','Eksport danych → Dziennik zdarzeń'],
+    ['Sprawdź wykonawcę','W podglądzie zobaczysz imię i nazwisko, dział, UUID, czynność i szczegóły operacji. Użyj filtrów, aby zawęzić listę.','Sprawdź aktywność → Filtry']
+  ]},
+  { title:'Ustawienia ogólne', admin:true, steps:[
+    ['Wybierz miejscowość','Otwórz Ustawienia → Ogólne, wpisz dowolną nazwę miejscowości wyświetlaną w raporcie i osobno wybierz strefę czasową używaną przez firmę. Ustawienie wpływa na czas wydrukowany w nowych raportach PDF.','Ustawienia → Ogólne → Miejscowość i strefa czasowa'],
+    ['Ustaw okresy przechowywania','W Ustawieniach → Ogólne wybierz liczbę dni albo przechowywanie bezterminowe dla raportów i dziennika. W tej samej sekcji ustaw osobne reguły dokumentów dla poszczególnych tabel.','Ustawienia → Ogólne → Retencja'],
+    ['Zapisz ustawienie','Kliknij Zapisz. Raporty pokażą czas lokalny tej strefy oraz czas UTC. Zmiana strefy nie przelicza wstecz już utworzonych dokumentów.','Zapisz ustawienia → nowe raporty']
+  ]},
+  { title:'Tworzenie tabel i kolumn', admin:true, steps:[
+    ['Nazwij tabelę','W „Zarządzaj tabelami” wybierz „Utwórz tabelę”. Podaj nazwę i opis przeznaczenia tabeli.','Zarządzaj tabelami → Utwórz tabelę'],
+    ['Zaprojektuj kolumny','Dodaj potrzebne pola i wybierz dla każdego rodzaj danych. Dla daty ważności wybierz „Data”, a dla pola aktywności „Tak / Nie”. Przy polach daty możesz włączyć bieżącą datę, godzinę lub obie jako wartość domyślną.','Dodaj kolumnę → Rodzaj danych → Link do zasobu'],
+    ['Zaplanuj identyfikator','Archiwizacja wymaga klucza głównego z automatyczną numeracją. Wybierz dla niego liczbę całkowitą. Kliknij „Utwórz tabelę”.','id → Klucz główny + Numeruj automatycznie']
+  ]},
+  { title:'Zmiana struktury i usuwanie', features:['tables.structure','tables.columns.add','tables.columns.delete','tables.columns.reorder','tables.columns.rename','tables.columns.type','tables.columns.properties'], steps:[
+    ['Wybierz zakres zmiany','W „Zarządzaj tabelami” użyj „Nazwa i opis” albo „Edytuj strukturę”. Uchwyt przy kolumnie pozwala zmienić jej kolejność.','Tabela → Edytuj strukturę'],
+    ['Zmień kolumnę','Możesz dodać kolumnę lub zmienić nazwę, rodzaj i właściwości istniejącej. Przy zmianie rodzaju przeczytaj ostrzeżenie o wartościach, które mogą zostać wyczyszczone.','Kolumna → Rodzaj → Potwierdzenie'],
+    ['Przydziel prawa do struktury','W Użytkownicy → Edytuj użytkownika rozwiń „Struktura tabel”. Włącz osobno dodawanie, usuwanie, zmianę kolejności, nazw, typów i właściwości kolumn. Użytkownik wykona je tylko w tabelach, do których ma przydział.','Użytkownicy → Dostęp do funkcji → Struktura tabel'],
+    ['Sprawdź przed usunięciem','„Usuń” przy kolumnie kasuje jej wartości we wszystkich wierszach. „Usuń” przy tabeli obejmuje całą tabelę. Sprawdź nazwę w potwierdzeniu.','Usuń → Sprawdź nazwę']
+  ]},
+  { title:'Dodawanie i edycja rekordów', features:['records.create','records.edit'], steps:[
+    ['Dodaj wiersz','Otwórz tabelę i wybierz „Nowy rekord”. Uzupełnij wymagane pola. Pole numerowane automatycznie dostanie wartość przy zapisie.','Nowy rekord → Zapisz rekord'],
+    ['Dołącz plik lub link do zasobu','Po pierwszym zapisie formularz pozostanie otwarty. Dodaj z komputera PDF, JPG lub PNG do 15 MB albo zapisz link HTTPS do pliku w SharePoint, OneDrive, Dysku Google, iCloud lub innym repozytorium. Pliki przechowuje aplikacja; linki otwierają oryginalny zasób w nowej karcie.','Pliki powiązane z rekordem → Plik z komputera / Link do zasobu'],
+    ['Popraw lub usuń rekord','Przy wybranym wierszu kliknij „Edytuj” i zapisz poprawki. Aby usunąć wiersz, użyj „Usuń” i potwierdź. Te akcje wymagają klucza głównego.','Wiersz → Edytuj → Zapisz rekord']
+  ]},
+  { title:'Pola archiwum i automatyzacja', admin:true, steps:[
+    ['Wybierz tabelę','Otwórz „Zarządzaj tabelami”, przejdź do „Zarządzaj archiwum” i kliknij tabelę. Jej konfiguracja obowiązuje kolejne archiwizacje.','Zarządzaj archiwum → Tabela'],
+    ['Wybierz ręcznie edytowane pola','W sekcji „Pola” możesz osobno włączyć „Edytuj stary” i „Edytuj nowy”. Domyślnie formularz udostępnia tylko skonfigurowane pola, więc użytkownik zmienia jedynie to, co wymaga decyzji.','Pola → Edytuj stary / Edytuj nowy'],
+    ['Zbuduj regułę dla starego rekordu','W Zarządzaj tabelami → Zarządzaj archiwum rozwiń szczegóły pola, włącz automat i ustaw jego wartość. Przykładowo dla „czy_aktualne” wybierz „Nie”. Reguła zadziała nawet wtedy, gdy pole pozostanie ukryte do ręcznej edycji.','Stary rekord → czy_aktualne → Nie'],
+    ['Ustaw wartość nowego rekordu','W szczegółach pola włącz automat dla nowego rekordu. Wybierz „Skopiuj z innego pola” i wskaż np. „licencja_bazowa”. Wartość sprzed archiwizacji trafi do nowego pola „archiwum_licencji”. Możesz też ustawić stałą wartość, np. „Czy aktualne = Tak”.','archiwum_licencji ← licencja_bazowa'],
+    ['Zapisz konfigurację','Sprawdź oba etapy i kliknij „Zapisz konfigurację”. Reguły wypełnią formularz po użyciu „Archiwizuj”. Zapis konfiguracji sam w sobie nie zmienia rekordów.','Zapisz konfigurację → Archiwizuj']
+  ]},
+  { title:'Archiwizacja i zatwierdzanie paczki', admin:true, steps:[
+    ['Sprawdź stary rekord','Wybierz „Archiwizuj” przy wierszu. Stary rekord zachowa ID. Sprawdź podpowiedziane wartości i w razie potrzeby popraw udostępnione pola.','Archiwizuj → Stary rekord'],
+    ['Przygotuj następcę','Kliknij „Dalej”. Nowy rekord powstaje na bazie starego po edycji. Reguła kopiowania zawsze bierze wartość sprzed archiwizacji. Pole daty dodania dostaje czas utworzenia nowej wersji. Popraw pola unikalne, jeśli kopia spowodowałaby duplikat.','Dalej → Nowy rekord → Dodaj parę do paczki'],
+    ['Przejrzyj różnice','W podsumowaniu fiolet wyróżnia różnice. Możesz poprawić obie wersje, usunąć parę lub dodać kolejną z tej samej tabeli.','Podsumowanie → Edytuj stary / Edytuj nowy'],
+    ['Zatwierdź paczkę','Dopiero „Zatwierdź i zapisz paczkę” zapisuje wszystkie pary. Nowe rekordy otrzymują własne ID. „Anuluj paczkę” odrzuca oczekujące pary.','Zatwierdź i zapisz paczkę → Nowe ID']
+  ]},
+  { title:'Widok, aktywne rekordy i historia', admin:true, steps:[
+    ['Ustaw kolumny domyślne','Wejdź w „Ustawienia · Wyświetlanie”, wybierz tabelę i zaznacz kolumny pokazywane na początku. Przy przeglądaniu możesz też rozwinąć „Widoczne kolumny” i zmienić je tylko dla bieżącego widoku.','Ustawienia · Wyświetlanie → Kolumny'],
+    ['Wybierz aktywne rekordy','Wskaż kolumnę typu Tak/Nie, która oznacza aktualny wpis, i włącz pokazywanie tylko aktywnych rekordów. To ustawienie działa też przy eksporcie CSV.','Kolumna aktywności → Pokazuj tylko aktywne'],
+    ['Połącz historię','Wybierz pole z bieżącej tabeli, tabelę do przeszukania i pole, które ma mieć tę samą wartość. Nazwy pól mogą być różne, np. „nazwa_hosta” i „komputer”. Podgląd pokaże, czy dane rzeczywiście się łączą. Po zapisaniu przy rekordzie pojawi się przycisk historii.','nazwa_hosta = komputer → Sprawdź dopasowania'],
+    ['Wyczyść bieżące wyszukiwanie','Przycisk „Wyczyść filtry i kolumny” usuwa frazę i warunki wyszukiwania oraz przywraca domyślne kolumny. Domyślny filtr aktywnych wpisów pozostaje włączony.','Wyczyść filtry i kolumny']
+  ]},
+  { title:'Użytkownicy i dostępy', admin:true, steps:[
+    ['Dodaj użytkownika','Wybierz „Użytkownicy” i „Dodaj użytkownika”. Uzupełnij dane i dział. Po zapisaniu katalog pokaże UUID, który możesz skopiować.','Użytkownicy → Dodaj użytkownika'],
+    ['Przypisz tabele','W formularzu użytkownika zaznacz tabele, które ma przeglądać, i zapisz. Aby zmienić przydział, wyszukaj osobę po nazwisku lub UUID i kliknij „Edytuj”.','Edytuj → Dostęp do tabel → Zapisz użytkownika']
+  ]},
+  { title:'Czytanie dziennika zdarzeń', admin:true, steps:[
+    ['Znajdź wykonawcę','Otwórz „Dziennik zdarzeń”. Wybierz dzień i rozwiń użytkownika. Wyszukiwarka pomaga znaleźć osobę, tabelę lub czynność.','Dzień → Użytkownik'],
+    ['Sprawdź czynność','Rozwiń przedział czasu i wybierz „Szczegóły” przy zdarzeniu. Przerwa ponad 30 minut rozdziela sesje. Wpisy bez przypisanej osoby mają oznaczenie „Administrator”.','Sesja → Czynność → Szczegóły']
+  ]},
+  { title:'Motyw, panele i tryb testowy', steps:[
+    ['Dostosuj widok','Przełącz jasny lub ciemny motyw w bocznym menu. Strzałkami przy nagłówku i liście tabel możesz zwolnić miejsce na kolumny.','Motyw → Zwiń menu'],
+    ['Sprawdź widok użytkownika','W środowisku testowym wybierz rolę „Użytkownik” i wpisz UUID użytkownika. Widoczne będą dane z przypisanych mu tabel.','Tryb testowy → Użytkownik → ID użytkownika']
+  ]}
+];
+
+@Component({
+  selector: 'zl-tutorial', standalone: true, imports:[CommonModule],
+  templateUrl:'./tutorial.component.html', styleUrls:['./tutorial.component.css']
+})
+export class TutorialComponent {
+  @Input() isAdmin = false;
+  @Input() permissions: string[] = [];
+  selected = lessons[0];
+  index = 0;
+  get topics() { return lessons.filter(lesson => this.isAdmin ? true : !lesson.admin && (!lesson.features || lesson.features.some(feature => this.permissions.includes(feature)))); }
+  get courses() { const groups=new Map<string,Lesson[]>();for(const lesson of this.topics){const course=this.courseFor(lesson);groups.set(course,[...(groups.get(course)||[]),lesson]);}return [...groups.entries()].map(([name,items])=>({name,items})); }
+  private courseFor(lesson:Lesson){if(['Przeglądanie i kopiowanie','Edycja rekordów','Archiwizacja rekordów','Powiadomienia','Widok, aktywne rekordy i historia','Motyw, panele i tryb testowy'].includes(lesson.title))return 'Codzienna praca';if(['Wyszukiwanie i eksport CSV','Raport PDF krok po kroku','Łączenie tabel w raporcie','Archiwum dokumentów','Eksport dziennika zdarzeń'].includes(lesson.title))return 'Raporty i dokumenty';return 'Administracja i konfiguracja';}
+  courseName(lesson:Lesson){return this.courseFor(lesson);}
+  get lesson() { return this.topics.includes(this.selected) ? this.selected : lessons[0]; }
+  get step() { return this.lesson.steps[this.currentIndex]; }
+  // Turn the lesson's concise route into a visual sequence; the same source text
+  // keeps the animation and the written instruction from drifting apart.
+  get flowNodes() { return this.step[2].split(/\s*(?:→|\+)\s*/).filter(Boolean); }
+  get currentIndex() { return Math.min(this.index, this.lesson.steps.length - 1); }
+  select(topic: Lesson) { this.selected = topic; this.index = 0; }
+}
