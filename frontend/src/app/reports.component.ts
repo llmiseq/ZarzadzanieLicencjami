@@ -6,6 +6,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../environments/environment';
 import { ManagedTable } from './models';
+import { documentErrorMessage, downloadDocument, requirePdf } from './document-response';
 
 interface GeneralSettings { locationName:string; timeZoneId:string; choices:{locationName:string;timeZoneId:string}[]; }
 
@@ -161,10 +162,27 @@ export class ReportsComponent implements OnInit,OnDestroy {
   exportAudit(){
     if(!this.has('archive.logs'))return;
     const params=new URLSearchParams();if(this.auditMode==='range'||this.auditMode==='review'){if(this.auditFrom)params.set('from',this.auditFrom);if(this.auditTo)params.set('to',this.auditTo);}if(this.auditMode==='review'&&this.auditSearch.trim())params.set('search',this.auditSearch.trim());if(this.auditMode==='review'&&this.auditEmployeeId.trim())params.set('employeeId',this.auditEmployeeId.trim());if(this.auditMode==='review'&&this.auditOperation)params.set('operation',this.auditOperation);if(this.auditMode==='review'&&this.auditTableFilter.trim())params.set('tableName',this.auditTableFilter.trim());
-    this.http.get(`${environment.apiUrl}/admin/audit/export?${params}`,{responseType:'blob'}).subscribe({next:blob=>this.saveBlob(blob,'dziennik-zdarzen.csv'),error:(error)=>this.message=error.error?.message||'Nie udało się wyeksportować dziennika.'});
+    this.http.get(`${environment.apiUrl}/admin/audit/export?${params}`,{responseType:'blob'}).subscribe({next:blob=>this.saveBlob(blob,'dziennik-zdarzen.csv'),error:async(error)=>this.message=await documentErrorMessage(error,'Nie udało się wyeksportować dziennika.')});
   }
-  exportAuditPdf(){if(!this.has('archive.logs')||this.busy)return;const params=new URLSearchParams();if(this.auditMode==='range'||this.auditMode==='review'){if(this.auditFrom)params.set('from',this.auditFrom);if(this.auditTo)params.set('to',this.auditTo);}if(this.auditMode==='review'&&this.auditSearch.trim())params.set('search',this.auditSearch.trim());if(this.auditMode==='review'&&this.auditEmployeeId.trim())params.set('employeeId',this.auditEmployeeId.trim());if(this.auditMode==='review'&&this.auditOperation)params.set('operation',this.auditOperation);if(this.auditMode==='review'&&this.auditTableFilter.trim())params.set('tableName',this.auditTableFilter.trim());this.busy=true;this.http.get(`${environment.apiUrl}/admin/audit/export/pdf?${params}`,{responseType:'blob'}).subscribe({next:blob=>{this.closePdfPreview();this.previewBlob=blob;this.previewObjectUrl=URL.createObjectURL(blob);this.previewUrl=this.sanitizer.bypassSecurityTrustUrl(this.previewObjectUrl);this.previewFileName='dziennik-zdarzen.pdf';this.title='Dziennik zdarzeń';this.message='Raport dziennika zapisano w archiwum dokumentów.';this.busy=false;},error:(error)=>{this.message=error.error?.message||'Nie udało się utworzyć PDF dziennika.';this.busy=false;}});}
-  private saveBlob(blob:Blob,name:string){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);}
+  async exportAuditPdf(){if(!this.has('archive.logs')||this.busy)return;const params=new URLSearchParams();if(this.auditMode==='range'||this.auditMode==='review'){if(this.auditFrom)params.set('from',this.auditFrom);if(this.auditTo)params.set('to',this.auditTo);}if(this.auditMode==='review'&&this.auditSearch.trim())params.set('search',this.auditSearch.trim());if(this.auditMode==='review'&&this.auditEmployeeId.trim())params.set('employeeId',this.auditEmployeeId.trim());if(this.auditMode==='review'&&this.auditOperation)params.set('operation',this.auditOperation);if(this.auditMode==='review'&&this.auditTableFilter.trim())params.set('tableName',this.auditTableFilter.trim());this.busy=true;
+    this.message='';
+    try{
+      const response=await firstValueFrom(this.http.get(`${environment.apiUrl}/admin/audit/export/pdf?${params}`,{responseType:'blob'}));
+      await this.showPdf(response,'dziennik-zdarzen.pdf');
+      this.title='Dziennik zdarzeń';
+      this.message='Raport dziennika zapisano w archiwum dokumentów.';
+    }catch(error){this.message=await documentErrorMessage(error,'Nie udało się utworzyć PDF dziennika.');}
+    finally{this.busy=false;}
+  }
+  private saveBlob(blob:Blob,name:string){downloadDocument(blob,name);}
+  private async showPdf(response:Blob,fileName:string){
+    const pdf=await requirePdf(response);
+    this.closePdfPreview();
+    this.previewBlob=pdf;
+    this.previewObjectUrl=URL.createObjectURL(pdf);
+    this.previewUrl=this.sanitizer.bypassSecurityTrustUrl(this.previewObjectUrl);
+    this.previewFileName=fileName;
+  }
   async create(){
     if(!this.valid||this.busy)return;
     this.message=''; this.busy=true;
@@ -175,12 +193,9 @@ export class ReportsComponent implements OnInit,OnDestroy {
         filters:this.filters.filter(f=>f.column&&((f.operator==='isEmpty'||f.operator==='isNotEmpty')||f.value.trim())),
         filterLogic:this.logic,showHeaders:this.showHeaders,orientation:this.orientation,paper:this.paper,reportDateTimeLocal:this.reportDateTimeLocal,includeResources:this.includeResources,onlyCurrent:this.onlyCurrent,selectedKeys:this.selectIndividualRecords?this.selectedKeys:[]
       },{responseType:'blob'}));
-      this.closePdfPreview();
-      this.previewBlob=pdf;
-      this.previewObjectUrl=URL.createObjectURL(pdf);
-      this.previewUrl=this.sanitizer.bypassSecurityTrustUrl(this.previewObjectUrl);this.previewFileName='raport-'+(this.source?.name||'danych')+'.pdf';
+      await this.showPdf(pdf,'raport-'+(this.source?.name||'danych')+'.pdf');
       this.message=this.isAdmin?'Raport zapisano w archiwum.':'Raport utworzono. Archiwum jest dostępne dla administratora.';
-    } catch(e:any){this.message=e.error?.message||'Nie udało się zakończyć operacji. Sprawdź archiwum przed ponowieniem.';}
+    } catch(error){this.message=await documentErrorMessage(error,'Nie udało się wygenerować dokumentu.');}
     finally{this.busy=false;}
   }
   downloadPreview(){if(this.previewBlob)this.saveBlob(this.previewBlob,this.previewFileName);}

@@ -25,6 +25,7 @@ builder.Services.Configure<PasswordHasherOptions>(options => options.IterationCo
 builder.Services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<AccountSessions>();
+builder.Services.AddScoped<ReportPdfRenderer>();
 builder.Services.AddSingleton<AdministratorOtp>();
 builder.Services.AddSingleton<OtpQr>();
 var dataProtection = builder.Services.AddDataProtection().SetApplicationName("Zarządzanie Licencjami");

@@ -43,7 +43,13 @@ export class ApiService {
   generalSettings() { return this.http.get<{timeZoneId:string}>(`${this.base}/settings/general`); }
   currentAccess() { return this.http.get<{permissions:string[];isAdmin:boolean}>(`${this.base}/access/me`); }
   simulateAccess(employeeId:string) { return this.http.get<{employee:string;employeeId:string;department:string;note:string;permissions:string[];tables:{tableId:string;tableName:string;total:number;columns:string[];rows:Record<string,unknown>[]}[]}>(`${this.base}/admin/audit/simulate/${employeeId}`); }
-  auditPreview(from:string,to:string,search:string,employeeId:string) { let params=new HttpParams();if(from)params=params.set('from',from);if(to)params=params.set('to',to);if(search)params=params.set('search',search);if(employeeId)params=params.set('employeeId',employeeId);return this.http.get<{id:number;createdAt:string;employeeId:string|null;actor:string;department:string|null;operation:string;tableName:string|null;details:string}[]>(`${this.base}/admin/audit/preview`,{params}); }
+  auditPreview(from:string,to:string,search:string,employeeId:string,{operation='',tableName='',descending=true}={}){
+    let params=new HttpParams().set('descending',descending);
+    for(const [key,value] of Object.entries({from,to,search,employeeId,operation,tableName})){
+      if(value?.trim())params=params.set(key,value.trim());
+    }
+    return this.http.get<{id:number;createdAt:string;employeeId:string|null;actor:string;department:string|null;operation:string;tableName:string|null;details:string}[]>(`${this.base}/admin/audit/preview`,{params});
+  }
   rows(id: string, page: number, pageSize: number, search: string, sort: string, descending: boolean, filters: QueryFilter[], filterLogic:'AND'|'OR', includeInactive=false) {
     const params = new HttpParams({fromString: queryParams(page,pageSize,search,sort,descending,filters,filterLogic).toString()}).set('includeInactive', includeInactive);
     return this.http.get<PageResult>(`${this.base}/tables/${id}/rows`, { params });

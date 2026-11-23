@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using System.Globalization;
 using System.Text;
-using System.Diagnostics;
+using NpgsqlTypes;
 using System.Text.Json;
 
 namespace LicenseManager.Api.Controllers;
@@ -21,7 +21,7 @@ public sealed record BackupRestoreChallengeInput(string Purpose);
 public sealed record BackupCompareInput(string BeforeFileName, string AfterFileName);
 
 [ApiController, Route("api/admin"), Authorize]
-public sealed class AdminController(AppDbContext db, AuditService audit, IConfiguration config, DynamicTableService tables, EmployeeAccessService access, BackupArchiveService backupArchive, ILogger<AdminController> logger, AccountService accounts) : ControllerBase
+public sealed class AdminController(AppDbContext db, AuditService audit, IConfiguration config, DynamicTableService tables, EmployeeAccessService access, BackupArchiveService backupArchive, ILogger<AdminController> logger, AccountService accounts, ReportPdfRenderer renderer) : ControllerBase
 {
     private void RequireAdmin() { if (!User.IsInRole("Admin")) throw new UnauthorizedAccessException("Wymagana rola Admin."); }
     private async Task<bool> HasBackupPermissionAsync(string permission, CancellationToken ct) => User.IsInRole("Admin") || await access.HasAsync(User, permission, ct);
@@ -620,19 +620,7 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         catch (TimeZoneNotFoundException) { reportZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Warsaw"); timeZoneId = "Europe/Warsaw"; }
         var nowUtc = DateTimeOffset.UtcNow;
         var snapshot = new { title = "Dziennik zdarzeń" + (from.HasValue || to.HasValue ? $" · {from?.ToString("dd.MM.yyyy") ?? "od początku"} – {to?.ToString("dd.MM.yyyy") ?? "teraz"}" : ""), source = "Dziennik zdarzeń bezpieczeństwa", signature, date = nowUtc.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture), localDate = TimeZoneInfo.ConvertTime(nowUtc, reportZone).ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture), timeZoneId, employee = currentEmployee is null ? "Administrator" : $"{currentEmployee.FirstName} {currentEmployee.LastName}".Trim(), department = currentEmployee?.Department ?? "", orientation = "landscape", paper = "A4", showHeaders = true, headers, rows, resources = Array.Empty<object>() };
-        var startInfo = new ProcessStartInfo(config["ReportPython"] ?? "python3") { RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false };
-        startInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "Reports", "render.py"));
-        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Nie można uruchomić generatora PDF.");
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(60));
-        using var stop = timeout.Token.Register(() => { try { if (!process.HasExited) process.Kill(true); } catch (InvalidOperationException) { } });
-        using var pdf = new MemoryStream();
-        var copy = process.StandardOutput.BaseStream.CopyToAsync(pdf, timeout.Token);
-        await JsonSerializer.SerializeAsync(process.StandardInput.BaseStream, snapshot, cancellationToken: timeout.Token);
-        process.StandardInput.Close();
-        await Task.WhenAll(copy, process.WaitForExitAsync(timeout.Token));
-        if (process.ExitCode != 0) throw new InvalidOperationException("PDF generation failed.");
-        var bytes = pdf.ToArray();
+        var bytes = await renderer.RenderAsync(snapshot, ct);
         await using var connection = new NpgsqlConnection(config.GetConnectionString("Default"));
         await connection.OpenAsync(ct);
         await using var insert = new NpgsqlCommand("INSERT INTO _lm_reports(id,created,title,sources,employee,pdf) VALUES (@id,@created,@title,@sources,@employee,@pdf)", connection);
@@ -640,7 +628,7 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         insert.Parameters.AddWithValue("created", created);
         insert.Parameters.AddWithValue("title", snapshot.title);
         insert.Parameters.AddWithValue("sources", Array.Empty<Guid>());
-        insert.Parameters.AddWithValue("employee", (object?)currentEmployeeId ?? DBNull.Value);
+        insert.Parameters.AddWithValue("employee", NpgsqlDbType.Uuid, (object?)currentEmployeeId ?? DBNull.Value);
         insert.Parameters.AddWithValue("pdf", bytes);
         await insert.ExecuteNonQueryAsync(ct);
         await audit.WriteAsync("AUDIT_PDF_EXPORT", null, new { count = events.Count, from, to, employeeId, search, idDocument }, ct);
@@ -650,10 +638,20 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
     [HttpGet("documents")]
     public async Task<IActionResult> Documents(CancellationToken ct)
     {
-        if (!await access.HasAsync(User, "archive.documents.preview", ct) && !await access.HasAsync(User, "archive.documents.download", ct) && !await access.HasAsync(User, "archive.documents", ct)) return Forbid();
+        var canReadDocuments = await access.HasAsync(User, "archive.documents.preview", ct)
+            || await access.HasAsync(User, "archive.documents.download", ct)
+            || await access.HasAsync(User, "archive.documents", ct);
+        var canReadLogs = await access.HasAsync(User, "archive.logs", ct);
+        if (!canReadDocuments && !canReadLogs) return Forbid();
         await using var connection = new NpgsqlConnection(config.GetConnectionString("Default"));
         await connection.OpenAsync(ct);
-        await using var command = new NpgsqlCommand("SELECT id,created,title,sources,employee FROM _lm_reports ORDER BY created DESC LIMIT 5000", connection);
+        await using var command = new NpgsqlCommand("""
+            SELECT id,created,title,sources,employee FROM _lm_reports
+            WHERE (cardinality(sources) > 0 AND @documents) OR (cardinality(sources) = 0 AND @logs)
+            ORDER BY created DESC LIMIT 5000
+            """, connection);
+        command.Parameters.AddWithValue("documents", canReadDocuments);
+        command.Parameters.AddWithValue("logs", canReadLogs);
         using var reader = await command.ExecuteReaderAsync(ct);
         var rows = new List<(Guid Id, DateTime Created, string Title, Guid[] Sources, Guid? Employee)>();
         while (await reader.ReadAsync(ct)) rows.Add((reader.GetGuid(0), reader.GetDateTime(1), reader.GetString(2), reader.GetFieldValue<Guid[]>(3), reader.IsDBNull(4) ? null : reader.GetGuid(4)));
@@ -665,6 +663,7 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         {
             id = row.Id, created = row.Created, title = row.Title, signature = "LM-" + row.Id.ToString("N"),
             tables = row.Sources.Select(id => names.GetValueOrDefault(id, "Usunięta tabela")),
+            isLog = row.Sources.Length == 0,
             employee = row.Employee is { } employeeId && employees.TryGetValue(employeeId, out var person) ? $"{person.FirstName} {person.LastName}".Trim() : "Administrator"
         }));
     }
@@ -673,12 +672,11 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
     public async Task<IActionResult> DeleteDocument(Guid id, CancellationToken ct)
     {
         RequireAdmin();
-        await using var connection = new NpgsqlConnection(config.GetConnectionString("Default"));
-        await connection.OpenAsync(ct);
-        await using var command = new NpgsqlCommand("DELETE FROM _lm_reports WHERE id=@id", connection);
-        command.Parameters.AddWithValue("id", id);
-        if (await command.ExecuteNonQueryAsync(ct) == 0) return NotFound();
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM _lm_reports WHERE id={id}", ct) == 0)
+            return NotFound(new { message = "Dokument nie znajduje się już w archiwum." });
         await audit.WriteAsync("REPORT_DELETED", null, new { id, signature = "LM-" + id.ToString("N") }, ct);
+        await transaction.CommitAsync(ct);
         return NoContent();
     }
 

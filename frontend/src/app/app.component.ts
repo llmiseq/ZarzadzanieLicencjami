@@ -113,6 +113,8 @@ export class AppComponent implements OnInit, OnDestroy {
   tableBackupFiles:TableBackupFile[]=[];
 
   accountLogin='';
+  personalSettingsPanel:'account'|'display'='account';
+  booleanDisplay:'symbols'|'labels'|'technical'='labels';
   accountPanelOpen=false;
   accountBusy=false;
   accountError='';
@@ -237,10 +239,44 @@ export class AppComponent implements OnInit, OnDestroy {
     window.location.replace(target.toString());
   }
 
-  openAccount(){
+  openAccount(panel:'account'|'display'='account'){
+    this.personalSettingsPanel=panel;
     this.accountError='';
     this.currentPassword=this.newPassword=this.confirmNewPassword=this.accountOtp='';
     this.accountPanelOpen=true;
+  }
+
+  private booleanPreferenceKey(){return `zl-boolean-display:${this.employeeId||this.accountLogin}`;}
+
+  private loadDisplayPreferences(){
+    const value=localStorage.getItem(this.booleanPreferenceKey());
+    this.booleanDisplay=value==='symbols'||value==='technical'?value:'labels';
+  }
+
+  setBooleanDisplay(value:'symbols'|'labels'|'technical'){
+    if(value!=='symbols'&&value!=='labels'&&value!=='technical')return;
+    this.booleanDisplay=value;
+    localStorage.setItem(this.booleanPreferenceKey(),value);
+  }
+
+  booleanLabel(value:boolean){
+    if(this.booleanDisplay==='symbols')return value?'✓':'✕';
+    if(this.booleanDisplay==='technical')return String(value);
+    return value?'Tak':'Nie';
+  }
+
+  booleanValue(value:unknown,type:string):boolean|null{
+    if(typeof value==='boolean')return value;
+    if(type!=='BOOLEAN')return null;
+    if(value==='true')return true;
+    if(value==='false')return false;
+    return null;
+  }
+
+  booleanSymbolClass(value:unknown,type:string){
+    if(this.booleanDisplay!=='symbols')return '';
+    const state=this.booleanValue(value,type);
+    return state===null?'':state?'value-boolean-yes':'value-boolean-no';
   }
 
   closeAccount(){
@@ -250,7 +286,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   savePassword(){
-    if(this.accountBusy)return;
+    if(this.accountBusy||this.personalSettingsPanel!=='account')return;
     this.accountError='';
     if(this.newPassword!==this.confirmNewPassword){
       this.accountError='Podane hasła nie są takie same.';
@@ -382,6 +418,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.identity=session.name;
     this.employeeId=session.employeeId||'';
     this.accountLogin=session.login;
+    this.loadDisplayPreferences();
     this.setSessionDeadlines(session);
     this.lastSessionCheck=performance.now();
     if(this.sessionTimer===undefined)this.sessionTimer=window.setInterval(()=>this.checkSession(),5_000);
@@ -549,7 +586,7 @@ export class AppComponent implements OnInit, OnDestroy {
   canManageTableStructure(permission:string){return this.isAdmin||this.currentPermissions.includes('tables.structure')||this.currentPermissions.includes(permission);}
   get canViewTableStructure(){return this.isAdmin||this.canAccess('tables.structure')||['tables.columns.add','tables.columns.delete','tables.columns.reorder','tables.columns.rename','tables.columns.type','tables.columns.properties'].some(permission=>this.canAccess(permission));}
   get canExport(){return ['export.csv','export.pdf','export.expert','archive.logs'].some(permission=>this.canAccess(permission));}
-  loadCurrentAccess(){if(this.isAdmin){this.currentPermissions=[];this.loadDashboardActivity();return;}this.api.currentAccess().subscribe({next:value=>{this.currentPermissions=value.permissions||[];this.loadDashboardActivity();if(this.workspaceMode==='reports'&&!this.canExport||this.workspaceMode==='notifications'&&!this.canAccess('notifications.view')||this.workspaceMode==='audit'&&!this.canAccess('archive.logs')||this.workspaceMode==='archive'&&!this.canAccess('archive.documents.preview')&&!this.canAccess('archive.documents.download')&&!this.canAccess('archive.documents'))this.showBrowse();},error:()=>{this.currentPermissions=[];this.dashboardActivity=[];}});}
+  loadCurrentAccess(){if(this.isAdmin){this.currentPermissions=[];this.loadDashboardActivity();return;}this.api.currentAccess().subscribe({next:value=>{this.currentPermissions=value.permissions||[];this.loadDashboardActivity();if(this.workspaceMode==='reports'&&!this.canExport||this.workspaceMode==='notifications'&&!this.canAccess('notifications.view')||this.workspaceMode==='audit'&&!this.canAccess('archive.logs')||this.workspaceMode==='archive'&&!this.canAccess('archive.documents.preview')&&!this.canAccess('archive.documents.download')&&!this.canAccess('archive.documents')&&!this.canAccess('archive.logs'))this.showBrowse();},error:()=>{this.currentPermissions=[];this.dashboardActivity=[];}});}
   permissionEnabled(permission:string){try{return (JSON.parse(this.employeeDraft.permissionsJson||'[]') as string[]).includes(permission);}catch{return false;}}
   setPermission(permission:string,enabled:boolean){let values:string[];try{values=JSON.parse(this.employeeDraft.permissionsJson||'[]');}catch{values=[];}values=enabled?[...new Set([...values,permission])]:values.filter(value=>value!==permission);this.employeeDraft.permissionsJson=JSON.stringify(values);}
   employeePermissionCount(keys:[string,string][]){return keys.filter(([key])=>this.permissionEnabled(key)).length;}
@@ -711,7 +748,7 @@ export class AppComponent implements OnInit, OnDestroy {
   auditDateTime(value:string){const date=new Date(value);return Number.isNaN(date.getTime())?value:new Intl.DateTimeFormat('pl-PL',{timeZone:this.timezoneId,day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(date);}
   auditTime(value:string){const date=new Date(value);return Number.isNaN(date.getTime())?value:new Intl.DateTimeFormat('pl-PL',{timeZone:this.timezoneId,hour:'2-digit',minute:'2-digit'}).format(date);}
   formatTableCell(tableId:string,columnName:string,value:unknown){const type=this.tableColumns(tableId).find(column=>column.name===columnName)?.dataType||'';return this.formatCellValue(value,type);}
-  formatCellValue(value:unknown,type=''){if(value===null||value===undefined||value==='')return '–';const text=String(value);if(type==='TIME'||/^\d{2}:\d{2}(?::\d{2})?$/.test(text))return text.slice(0,8);if(type==='DATE'||/^\d{4}-\d\d-\d\d$/.test(text)){const match=/^(\d{4})-(\d{2})-(\d{2})/.exec(text);if(!match)return text;const date=new Date(Date.UTC(+match[1],+match[2]-1,+match[3],12));return new Intl.DateTimeFormat('pl-PL',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric'}).format(date);}if(type==='TIMESTAMP'||/^\d{4}-\d\d-\d\dT/.test(text)){const date=new Date(text);return Number.isNaN(date.getTime())?text:new Intl.DateTimeFormat('pl-PL',{timeZone:this.timezoneId,day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(date);}return text;}
+  formatCellValue(value:unknown,type=''){if(value===null||value===undefined||value==='')return '–';const bool=this.booleanValue(value,type);if(bool!==null)return this.booleanLabel(bool);const text=String(value);if(type==='TIME'||/^\d{2}:\d{2}(?::\d{2})?$/.test(text))return text.slice(0,8);if(type==='DATE'||/^\d{4}-\d\d-\d\d$/.test(text)){const match=/^(\d{4})-(\d{2})-(\d{2})/.exec(text);if(!match)return text;const date=new Date(Date.UTC(+match[1],+match[2]-1,+match[3],12));return new Intl.DateTimeFormat('pl-PL',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric'}).format(date);}if(type==='TIMESTAMP'||/^\d{4}-\d\d-\d\dT/.test(text)){const date=new Date(text);return Number.isNaN(date.getTime())?text:new Intl.DateTimeFormat('pl-PL',{timeZone:this.timezoneId,day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(date);}return text;}
   openArchiveSummary(){const table=this.tables.find(candidate=>candidate.id===this.archiveTableId);if(table)this.selected=table;this.modal='archiveSummary';}
   editTableMetadata(table:ManagedTable){this.tableDraft={id:table.id,name:table.name,description:table.description||''};this.modal='tableEdit';}
   saveTableMetadata(){this.api.updateTable(this.tableDraft.id,this.tableDraft.name,this.tableDraft.description).subscribe({next:()=>{this.modal='';this.ok('Dane tabeli zostały zapisane.');this.loadTables();},error:e=>this.fail(e)});}
@@ -799,12 +836,27 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   trackEmployee(_index:number,employee:Employee){return employee.id;}
-  get filteredActivityDays(){const query=this.auditSearch.trim().toLocaleLowerCase();if(!query)return this.activityDays;return this.activityDays.map(day=>({...day,users:day.users.map(user=>({...user,sessions:user.sessions.filter(session=>`${user.actor||'nieustalona tożsamość'} ${user.department||''} ${user.employeeId||''} ${session.events.map(event=>`${this.operationLabel(event.operation)} ${event.operation} ${event.tableName||''} ${event.details}`).join(' ')}`.toLocaleLowerCase().includes(query))})).filter(user=>user.sessions.length)})).filter(day=>day.users.length);}
-  operationLabel(operation:string){return ({READ:'odczytał dane',SEARCH:'wyszukał dane',EXPORT:'wyeksportował dane',ROW_CREATE:'dodał rekord',ROW_UPDATE:'edytował rekord',ROW_DELETE:'usunął rekord',ROW_ARCHIVE_BATCH:'zarchiwizował rekordy',ARCHIVE_CONFIG_CHANGE:'zmienił reguły archiwizacji',TABLE_CREATE:'utworzył tabelę',TABLE_UPDATE:'zmienił tabelę',TABLE_DELETE:'usunął tabelę',SCHEMA_ADD_COLUMN:'dodał kolumnę',SCHEMA_DROP_COLUMN:'usunął kolumnę',SCHEMA_RENAME_COLUMN:'zmienił nazwę kolumny',SCHEMA_CHANGE_TYPE:'zmienił typ kolumny',SCHEMA_COLUMN_PROPERTIES:'zmienił właściwości kolumny',SCHEMA_REORDER_COLUMNS:'zmienił kolejność kolumn',EMPLOYEE_CREATE:'dodał użytkownika',EMPLOYEE_ACCESS_CHANGE:'zmienił dostęp użytkownika'} as Record<string,string>)[operation]||operation;}
+  auditFrom='';
+  auditTo='';
+  auditOperation='';
+  auditTableFilter='';
+  auditNewestFirst=true;
+  auditLoading=false;
+  auditLoadError='';
+  auditOperations:string[]=[];
+  private auditRequest=0;
+
+  resetAuditFilters(){
+    this.auditSearch=this.auditFrom=this.auditTo=this.auditOperation=this.auditTableFilter='';
+    this.auditNewestFirst=true;
+    this.loadAudit();
+  }
+
+  operationLabel(operation:string){return ({READ:'odczytał dane',SEARCH:'wyszukał dane',EXPORT:'wyeksportował dane',ROW_CREATE:'dodał rekord',ROW_UPDATE:'edytował rekord',ROW_DELETE:'usunął rekord',ROW_BUFFER_RESTORE:'przywrócił wpis z bufora',AUTH_LOGIN:'zalogował się',AUTH_PASSWORD_CHANGE:'zmienił hasło',AUTH_2FA_ENABLED:'włączył 2FA',AUTH_2FA_DISABLED:'wyłączył 2FA',REPORT_CREATED:'utworzył dokument',REPORT_DELETED:'usunął dokument',AUDIT_PDF_EXPORT:'wyeksportował dziennik do PDF',ROW_ARCHIVE_BATCH:'zarchiwizował rekordy',ARCHIVE_CONFIG_CHANGE:'zmienił reguły archiwizacji',TABLE_CREATE:'utworzył tabelę',TABLE_UPDATE:'zmienił tabelę',TABLE_DELETE:'usunął tabelę',SCHEMA_ADD_COLUMN:'dodał kolumnę',SCHEMA_DROP_COLUMN:'usunął kolumnę',SCHEMA_RENAME_COLUMN:'zmienił nazwę kolumny',SCHEMA_CHANGE_TYPE:'zmienił typ kolumny',SCHEMA_COLUMN_PROPERTIES:'zmienił właściwości kolumny',SCHEMA_REORDER_COLUMNS:'zmienił kolejność kolumn',EMPLOYEE_CREATE:'dodał użytkownika',EMPLOYEE_ACCESS_CHANGE:'zmienił dostęp użytkownika'} as Record<string,string>)[operation]||operation;}
   private buildActivityDays(events:AuditItem[]):ActivityDay[]{
     const days=new Map<string,Map<string,AuditItem[]>>();
     for(const event of [...events].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt))){const date=new Date(event.createdAt);const key=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;const dayUsers=days.get(key)||new Map<string,AuditItem[]>();const userKey=event.employeeId||event.actor||'__unknown__';const userEvents=dayUsers.get(userKey)||[];userEvents.push(event);dayUsers.set(userKey,userEvents);days.set(key,dayUsers);}
-    return [...days.entries()].sort(([a],[b])=>b.localeCompare(a)).map(([key,users])=>{const [year,month,day]=key.split('-').map(Number);const label=new Intl.DateTimeFormat('pl-PL',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(year,month-1,day));const grouped:ActivityUser[]=[...users.values()].map(userEvents=>{const sessions:ActivitySession[]=[];let current:ActivitySession|null=null;for(const event of userEvents){const previous=current?.events[current.events.length-1];if(!previous||Date.parse(event.createdAt)-Date.parse(previous.createdAt)>30*60*1000){current={events:[],startAt:event.createdAt,endAt:event.createdAt};sessions.push(current);}current!.events.push(event);current!.endAt=event.createdAt;}const first=userEvents[0];return{actor:first.actor,employeeId:first.employeeId,department:first.department,sessions:sessions.reverse(),eventCount:userEvents.length};}).sort((a,b)=>(a.actor||'').localeCompare(b.actor||''));return{key,label,users:grouped,eventCount:grouped.reduce((count,user)=>count+user.eventCount,0)};});
+    return [...days.entries()].sort(([a],[b])=>this.auditNewestFirst?b.localeCompare(a):a.localeCompare(b)).map(([key,users])=>{const [year,month,day]=key.split('-').map(Number);const label=new Intl.DateTimeFormat('pl-PL',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(year,month-1,day));const grouped:ActivityUser[]=[...users.values()].map(userEvents=>{const sessions:ActivitySession[]=[];let current:ActivitySession|null=null;for(const event of userEvents){const previous=current?.events[current.events.length-1];if(!previous||Date.parse(event.createdAt)-Date.parse(previous.createdAt)>30*60*1000){current={events:[],startAt:event.createdAt,endAt:event.createdAt};sessions.push(current);}current!.events.push(event);current!.endAt=event.createdAt;}const first=userEvents[0];return{actor:first.actor,employeeId:first.employeeId,department:first.department,sessions:this.auditNewestFirst?sessions.reverse().map(session=>({...session,events:[...session.events].reverse()})):sessions,eventCount:userEvents.length};}).sort((a,b)=>(a.actor||'').localeCompare(b.actor||''));return{key,label,users:grouped,eventCount:grouped.reduce((count,user)=>count+user.eventCount,0)};});
   }
   auditSummary(event:AuditItem){const details=this.auditDetails(event);const prefix=this.operationLabel(event.operation);if(event.operation==='ROW_CREATE')return 'Dodano rekord';if(event.operation==='ROW_UPDATE')return 'Zmieniono rekord';if(event.operation==='ROW_DELETE')return 'Usunięto rekord';if(event.operation.startsWith('SCHEMA_')){const column=details&&typeof details==='object'?(details.column||details.oldName||details.name):null;return `${prefix}${column?` · kolumna: ${column}`:''}`;}if(event.operation==='TABLE_CREATE')return `Utworzono tabelę${event.tableName?` „${event.tableName}”`:''}`;if(event.operation==='TABLE_DELETE')return `Usunięto tabelę${event.tableName?` „${event.tableName}”`:''}`;if(event.operation==='TABLE_UPDATE')return `Zmieniono ustawienia tabeli${event.tableName?` „${event.tableName}”`:''}`;return `${prefix}${event.tableName?` · ${event.tableName}`:''}`;}
   auditFields(event:AuditItem):string[]{const details=this.auditDetails(event);return details&&typeof details==='object'&&Array.isArray(details.fields)?details.fields.map(String):[];}
@@ -1040,7 +1092,27 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
-  loadAudit(){this.api.audit(1,500).subscribe({next:r=>{this.auditRows=r.items;this.activityDays=this.buildActivityDays(r.items);},error:e=>this.fail(e)});}
+  loadAudit(){
+    const request=++this.auditRequest;
+    this.auditLoading=true;
+    this.auditLoadError='';
+    this.api.auditPreview(this.auditFrom,this.auditTo,this.auditSearch,'',{
+      operation:this.auditOperation,tableName:this.auditTableFilter,descending:this.auditNewestFirst
+    }).subscribe({
+      next:rows=>{
+        if(request!==this.auditRequest)return;
+        this.auditRows=rows;
+        this.auditOperations=[...new Set([...this.auditOperations,...rows.map(item=>item.operation)])].sort();
+        this.activityDays=this.buildActivityDays(rows);
+        this.auditLoading=false;
+      },
+      error:error=>{
+        if(request!==this.auditRequest)return;
+        this.auditLoading=false;
+        this.auditLoadError=this.requestMessage(error,'Nie udało się wczytać dziennika.');
+      }
+    });
+  }
   simulateUserAccess(event:AuditItem){if(!event.employeeId)return;this.simulatingAccess=true;this.simulatedAccess=null;this.api.simulateAccess(event.employeeId).subscribe({next:value=>{this.simulatedAccess=value;this.simulatingAccess=false;this.modal='simulateAccess';},error:e=>{this.simulatingAccess=false;this.fail(e);}});}
   copy(value:unknown){navigator.clipboard.writeText(String(value??''));this.ok('Wartość skopiowana.');}
   cellType(type:string){return type==='CHOICE'?'choice':inputTypeFor(type);}

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using LicenseManager.Api.Data;
@@ -19,7 +18,7 @@ public record ReportRequest(
     string Orientation = "landscape", string Paper = "A4", string? ReportDateTimeLocal = null, bool IncludeResources = false, bool OnlyCurrent = true, string[]? SelectedKeys = null);
 
 [Authorize, ApiController, Route("api/reports")]
-public sealed class ReportsController(DynamicTableService tables, IConfiguration config, AuditService audit, AppDbContext db, EmployeeAccessService access) : ControllerBase
+public sealed class ReportsController(DynamicTableService tables, IConfiguration config, AuditService audit, AppDbContext db, EmployeeAccessService access, ReportPdfRenderer renderer) : ControllerBase
 {
     private bool Admin => User.IsInRole("Admin");
     private Guid? Employee => Guid.TryParse(User.FindFirst("employee_id")?.Value, out var id) ? id : null;
@@ -30,7 +29,7 @@ public sealed class ReportsController(DynamicTableService tables, IConfiguration
     private static string Signature(Guid id) => $"LM-{id:N}";
     private static string PgType(string type) => type switch
     {
-        "VARCHAR" => "varchar", "TEXT" => "text", "RESOURCE" => "varchar", "INTEGER" => "integer", "BIGINT" => "bigint",
+        "VARCHAR" => "varchar", "TEXT" or "CHOICE" => "text", "RESOURCE" => "varchar", "INTEGER" => "integer", "BIGINT" => "bigint",
         "DECIMAL" or "NUMERIC" => "numeric", "DOUBLE PRECISION" => "double precision", "BOOLEAN" => "boolean",
         "DATE" => "date", "TIME" => "time without time zone", "TIMESTAMP" => "timestamp with time zone", "UUID" => "uuid",
         _ => throw new ArgumentException("Nieobsługiwany typ pola filtra.")
@@ -264,60 +263,66 @@ public sealed class ReportsController(DynamicTableService tables, IConfiguration
             department = employee?.Department ?? "", orientation = request.Orientation, paper = request.Paper,
             showHeaders = request.ShowHeaders, headers, rows, resources
         };
-        var start = new ProcessStartInfo(config["ReportPython"] ?? "python3") { RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false };
-        start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "Reports", "render.py"));
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("Nie można uruchomić generatora PDF.");
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(60));
-        using var stop = timeout.Token.Register(() => { try { if (!process.HasExited) process.Kill(true); } catch (InvalidOperationException) { } });
-        using var bytes = new MemoryStream();
-        var copy = process.StandardOutput.BaseStream.CopyToAsync(bytes, timeout.Token);
-        await JsonSerializer.SerializeAsync(process.StandardInput.BaseStream, snapshot, cancellationToken: timeout.Token);
-        process.StandardInput.Close();
-        await Task.WhenAll(copy, process.WaitForExitAsync(timeout.Token));
-        if (process.ExitCode != 0) throw new InvalidOperationException("PDF generation failed.");
+        var bytes = await renderer.RenderAsync(snapshot, ct);
         await using var insert = new NpgsqlCommand("INSERT INTO _lm_reports(id,created,title,sources,employee,pdf) VALUES (@id,@created,@title,@sources,@employee,@pdf)", conn);
         insert.Parameters.AddWithValue("id", id);
         insert.Parameters.AddWithValue("created", created);
         insert.Parameters.AddWithValue("title", snapshot.title);
         insert.Parameters.AddWithValue("sources", sources.ToArray());
         insert.Parameters.AddWithValue("employee", NpgsqlDbType.Uuid, (object?)Employee ?? DBNull.Value);
-        insert.Parameters.AddWithValue("pdf", bytes.ToArray());
+        insert.Parameters.AddWithValue("pdf", bytes);
         await insert.ExecuteNonQueryAsync(ct);
         await audit.WriteAsync("REPORT_CREATED", source.Name, new { id, count = rows.Count }, ct);
-        return File(bytes.ToArray(), "application/pdf", Signature(id) + ".pdf");
+        return File(bytes, "application/pdf", Signature(id) + ".pdf");
     }
 
     [HttpGet]
-    [HttpGet("{id:guid}")]
-    public async Task<IActionResult> Archive(Guid? id, CancellationToken ct)
+    public async Task<IActionResult> Archive(CancellationToken ct)
     {
-        if (id.HasValue)
-        {
-            if (!await access.HasAsync(User, "archive.documents.download", ct) && !await access.HasAsync(User, "archive.documents", ct)) return Forbid();
-        }
-        else if (!await access.HasAsync(User, "archive.documents.preview", ct) && !await access.HasAsync(User, "archive.documents.download", ct) && !await access.HasAsync(User, "archive.documents", ct)) return Forbid();
+        var canList = await access.HasAsync(User, "archive.documents.preview", ct)
+            || await access.HasAsync(User, "archive.documents.download", ct)
+            || await access.HasAsync(User, "archive.documents", ct);
+        var canReadLogs = await access.HasAsync(User, "archive.logs", ct);
+        if (!canList && !canReadLogs) return Forbid();
         await using var conn = Connection();
         await conn.OpenAsync(ct);
-        var select = id.HasValue ? "pdf" : "id,created,title";
-        await using var cmd = new NpgsqlCommand($"SELECT {select} FROM _lm_reports WHERE TRUE " + (id.HasValue ? "AND id=@id" : "ORDER BY created DESC"), conn);
-        if (id.HasValue) cmd.Parameters.AddWithValue("id", id.Value);
-        using var reader = await cmd.ExecuteReaderAsync(ct);
-        if (id.HasValue) return await reader.ReadAsync(ct) ? File(reader.GetFieldValue<byte[]>(0), "application/pdf", Signature(id.Value) + ".pdf") : NotFound();
+        await using var command = new NpgsqlCommand("""
+            SELECT id,created,title FROM _lm_reports
+            WHERE (cardinality(sources) > 0 AND @documents) OR (cardinality(sources) = 0 AND @logs)
+            ORDER BY created DESC
+            """, conn);
+        command.Parameters.AddWithValue("documents", canList);
+        command.Parameters.AddWithValue("logs", canReadLogs);
+        await using var reader = await command.ExecuteReaderAsync(ct);
         var list = new List<object>();
-        while (await reader.ReadAsync(ct)) list.Add(new { id = reader.GetGuid(0), created = reader.GetDateTime(1), title = reader.GetString(2), signature = Signature(reader.GetGuid(0)) });
+        while (await reader.ReadAsync(ct))
+            list.Add(new { id = reader.GetGuid(0), created = reader.GetDateTime(1), title = reader.GetString(2), signature = Signature(reader.GetGuid(0)) });
         return Ok(list);
     }
 
+    [HttpGet("{id:guid}")]
+    public Task<IActionResult> Download(Guid id, CancellationToken ct) => ReadPdfAsync(id, download: true, ct);
+
     [HttpGet("{id:guid}/preview")]
-    public async Task<IActionResult> Preview(Guid id, CancellationToken ct)
+    public Task<IActionResult> Preview(Guid id, CancellationToken ct) => ReadPdfAsync(id, download: false, ct);
+
+    private async Task<IActionResult> ReadPdfAsync(Guid id, bool download, CancellationToken ct)
     {
-        if (!await access.HasAsync(User, "archive.documents.preview", ct) && !await access.HasAsync(User, "archive.documents.download", ct) && !await access.HasAsync(User, "archive.documents", ct)) return Forbid();
+        var canReadDocuments = await access.HasAsync(User, "archive.documents.download", ct)
+            || await access.HasAsync(User, "archive.documents", ct)
+            || !download && await access.HasAsync(User, "archive.documents.preview", ct);
+        var canReadLogs = await access.HasAsync(User, "archive.logs", ct);
+        if (!canReadDocuments && !canReadLogs) return Forbid();
+
         await using var conn = Connection();
         await conn.OpenAsync(ct);
-        await using var cmd = new NpgsqlCommand("SELECT pdf FROM _lm_reports WHERE id=@id", conn);
-        cmd.Parameters.AddWithValue("id", id);
-        var result = await cmd.ExecuteScalarAsync(ct);
-        return result is byte[] pdf ? File(pdf, "application/pdf") : NotFound();
+        await using var command = new NpgsqlCommand("SELECT cardinality(sources),pdf FROM _lm_reports WHERE id=@id", conn);
+        command.Parameters.AddWithValue("id", id);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return NotFound(new { message = "Dokument nie znajduje się już w archiwum." });
+        var isLog = reader.GetInt32(0) == 0;
+        if (isLog ? !canReadLogs : !canReadDocuments) return Forbid();
+        var pdf = reader.GetFieldValue<byte[]>(1);
+        return download ? File(pdf, "application/pdf", Signature(id) + ".pdf") : File(pdf, "application/pdf");
     }
 }
