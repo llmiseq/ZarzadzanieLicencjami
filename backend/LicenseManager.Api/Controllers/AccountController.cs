@@ -31,7 +31,7 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
     {
         var session = CurrentSession;
         var deadline = await sessions.MarkActiveAsync(session, ct);
-        if (deadline is null) return Unauthorized();
+        if (deadline is null) return Unauthorized(new { code = "SESSION_ENDED", message = "Sesja nie jest już aktywna. Zaloguj się ponownie." });
         return Ok(new { idleExpiresAt = deadline, expiresAt = session.ExpiresAt, serverNow = DateTimeOffset.UtcNow, session.OtpEnabled, session.RequireOtp });
     }
 
@@ -45,21 +45,38 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
         if (input.IdleMinutes is < 1 or > 60)
             return BadRequest(new { message = "Limit bezczynności musi wynosić od 1 do 60 minut." });
 
+        var current = CurrentSession;
+        if (input.RequireOtp && !current.OtpEnabled)
+            return Conflict(new { message = "Najpierw włącz 2FA w ustawieniach swojego konta. Potem możesz wymagać go od wszystkich." });
+
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var settings = await db.ApplicationSettings.SingleOrDefaultAsync(item => item.Id == 1, ct);
+        var settingsRows = await db.ApplicationSettings.FromSqlRaw(
+            """SELECT * FROM "_lm_application_settings" WHERE "Id" = 1 FOR UPDATE""").ToListAsync(ct);
+        var settings = settingsRows.SingleOrDefault();
         if (settings is null) { settings = new ApplicationSetting(); db.ApplicationSettings.Add(settings); }
+        var enableOtpRequirement = input.RequireOtp && !settings.RequireOtp;
+        var idleChanged = settings.SessionIdleMinutes != input.IdleMinutes;
         settings.SessionIdleMinutes = input.IdleMinutes;
         settings.RequireOtp = input.RequireOtp;
         await db.SaveChangesAsync(ct);
 
         var interval = TimeSpan.FromMinutes(input.IdleMinutes);
         var now = DateTimeOffset.UtcNow;
-        // Recalculate the deadline only for sessions that were still active under the old policy.
+        // The administrator's save is an interaction. Apply the new limit from now for this session.
+        var deadline = now.AddMinutes(input.IdleMinutes);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
-            UPDATE "_zl_account_sessions" SET "IdleExpiresAt" = "LastActiveAt" + {interval}
-            WHERE "IdleExpiresAt" > {now} AND "ExpiresAt" > {now}
+            UPDATE "_zl_account_sessions"
+            SET "LastActiveAt" = {now}, "IdleExpiresAt" = {deadline}
+            WHERE "Id" = {current.Id} AND "IdleExpiresAt" > {now} AND "ExpiresAt" > {now}
             """, ct);
-        if (input.RequireOtp)
+        if (idleChanged)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE "_zl_account_sessions" SET "IdleExpiresAt" = "LastActiveAt" + {interval}
+                WHERE "Id" <> {current.Id} AND "IdleExpiresAt" > {now} AND "ExpiresAt" > {now}
+                """, ct);
+        }
+        if (enableOtpRequirement)
             await db.Database.ExecuteSqlRawAsync("""
                 DELETE FROM "_zl_account_sessions" AS session
                 USING "_zl_accounts" AS account
@@ -105,10 +122,11 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
         account.PasswordHash = accounts.Hash(account, input.NewPassword);
         AccountService.Revoke(account);
         RecordAuthEvent(account, "AUTH_PASSWORD_CHANGE");
+        var replacement = await sessions.StartAsync(account.Id, DateTimeOffset.UtcNow, ct);
+        var requireOtp = await sessions.RequiresOtpAsync(ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        return NoContent();
+        return await IssueSessionCookieAsync(account, replacement, User.Identity!.Name!, requireOtp);
     }
 
     [AllowAnonymous, EnableRateLimiting("signin"), HttpPost("login")]
@@ -204,17 +222,27 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
-        var role = employee is null ? "Admin" : "User";
         var name = employee is null ? "Administrator" : $"{employee.FirstName} {employee.LastName}".Trim();
+        return await IssueSessionCookieAsync(account, session, name, requireOtp, recoveryCodes);
+    }
+
+    private async Task<IActionResult> IssueSessionCookieAsync(
+        Account account, AccountSession session, string name, bool requireOtp, string[]? recoveryCodes = null)
+    {
+        var role = account.EmployeeId is null ? "Admin" : "User";
         var claims = new List<Claim> {
             new(ClaimTypes.NameIdentifier, account.Id.ToString()), new(ClaimTypes.Name, name),
             new(ClaimTypes.Role, role), new("session_version", account.SessionVersion.ToString()),
             new(AccountSessions.SessionClaim, session.Id.ToString())
         };
-        if (employee is not null) claims.Add(new("employee_id", employee.Id.ToString()));
+        if (account.EmployeeId is { } employeeId) claims.Add(new("employee_id", employeeId.ToString()));
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)));
-        return Ok(new { name, role, login = account.Login, employeeId = employee?.Id, recoveryCodes, session.IdleExpiresAt, session.ExpiresAt, otpEnabled = account.HasOtp, requireOtp, serverNow = DateTimeOffset.UtcNow });
+        return Ok(new
+        {
+            name, role, login = account.Login, account.EmployeeId, recoveryCodes,
+            session.IdleExpiresAt, session.ExpiresAt, otpEnabled = account.HasOtp, requireOtp, serverNow = DateTimeOffset.UtcNow
+        });
     }
 
     [EnableRateLimiting("signin"), HttpPost("two-factor/{operation}")]
@@ -277,10 +305,11 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
         account.PendingOtpUntil = null;
         AccountService.Revoke(account);
         RecordAuthEvent(account, operation == "disable" ? "AUTH_2FA_DISABLED" : "AUTH_2FA_ENABLED");
+        var replacement = await sessions.StartAsync(account.Id, DateTimeOffset.UtcNow, ct);
+        var requireOtp = await sessions.RequiresOtpAsync(ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        return NoContent();
+        return await IssueSessionCookieAsync(account, replacement, User.Identity!.Name!, requireOtp);
     }
 
     private void SetPendingOtp(Account account, DateTimeOffset now)

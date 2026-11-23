@@ -28,7 +28,7 @@ services:
       Backup__PreviewPassword: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       Authentication__BootstrapPassword: ${ZL_BOOTSTRAP_PASSWORD:-}
       Authentication__KeyDirectory: /app/keys
-      Authentication__AllowLocalHttp: ${ZL_ALLOW_LOCAL_HTTP:-false}
+      Authentication__AllowLocalHttp: ${ZL_ALLOW_LOCAL_HTTP:-true}
     ports: ["127.0.0.1:${API_HOST_PORT:-8080}:8080"]
     volumes:
       - backup_data:/app/backups

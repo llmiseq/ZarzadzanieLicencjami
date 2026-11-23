@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LicenseManager.Api.Services;
 
-public sealed record ValidatedSession(Guid Id, Guid AccountId, string Login, DateTimeOffset IdleExpiresAt, DateTimeOffset ExpiresAt, bool OtpEnabled, bool RequireOtp);
+public sealed record ValidatedSession(Guid Id, Guid AccountId, string Login, DateTimeOffset LastActiveAt, DateTimeOffset IdleExpiresAt, DateTimeOffset ExpiresAt, bool OtpEnabled, bool RequireOtp);
 
 public sealed class AccountSessions(AppDbContext db)
 {
@@ -58,7 +58,7 @@ public sealed class AccountSessions(AppDbContext db)
         if (result is null) return null;
         var deadline = result.LastActiveAt.AddMinutes(minutes);
         if (result.IdleExpiresAt < deadline) deadline = result.IdleExpiresAt;
-        return new(result.Id, result.AccountId, result.Login, deadline, result.ExpiresAt, result.OtpEnabled, requireOtp);
+        return new(result.Id, result.AccountId, result.Login, result.LastActiveAt, deadline, result.ExpiresAt, result.OtpEnabled, requireOtp);
     }
 
     public async Task<DateTimeOffset?> MarkActiveAsync(ValidatedSession session, CancellationToken ct)
@@ -72,11 +72,14 @@ public sealed class AccountSessions(AppDbContext db)
         var now = DateTimeOffset.UtcNow;
         var cutoff = now.AddMinutes(-minutes);
         var deadline = now.AddMinutes(minutes);
-        var changed = await db.AccountSessions.Where(row => row.Id == session.Id
-                && row.ExpiresAt > now && row.IdleExpiresAt > now && row.LastActiveAt > cutoff)
-            .ExecuteUpdateAsync(update => update
-                .SetProperty(row => row.LastActiveAt, row => row.LastActiveAt > now ? row.LastActiveAt : now)
-                .SetProperty(row => row.IdleExpiresAt, row => row.LastActiveAt > now ? row.IdleExpiresAt : deadline), ct);
+        var changed = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE "_zl_account_sessions" AS session
+            SET "LastActiveAt" = GREATEST(session."LastActiveAt", {now}),
+                "IdleExpiresAt" = GREATEST(session."IdleExpiresAt", {deadline})
+            WHERE session."Id" = {session.Id} AND session."AccountId" = {session.AccountId}
+              AND session."ExpiresAt" > {now} AND session."IdleExpiresAt" > {now}
+              AND session."LastActiveAt" > {cutoff}
+            """, ct);
         await transaction.CommitAsync(ct);
         return changed == 0 ? null : deadline;
     }

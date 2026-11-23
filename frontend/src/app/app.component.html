@@ -143,11 +143,45 @@
           </div>
         </section>
       </section>
-      <section *ngIf="workspaceMode==='employees'&&isAdmin" class="table-management-panel">
-        <div class="management-toolbar"><div><strong>Katalog użytkowników</strong><span>{{filteredEmployees.length}} z {{employees.length}}</span></div><button class="btn action-record" (click)="newEmployee()">＋ Dodaj użytkownika</button></div>
-        <div class="management-search-row"><span>⌕</span><input class="form-control" [(ngModel)]="employeeSearch" placeholder="Szukaj po nazwisku, dziale, stanowisku lub UUID…"></div>
-        <div *ngIf="filteredEmployees.length" class="table-wrap employee-table-wrap"><table class="table table-hover align-middle"><thead><tr><th>Użytkownik</th><th>UUID</th><th>Dział</th><th>Stanowisko</th><th>Dostęp</th><th></th></tr></thead><tbody><tr *ngFor="let e of filteredEmployees"><td><strong>{{e.firstName}} {{e.lastName}}</strong><small class="employee-position">{{e.login||'Brak konta logowania'}}</small></td><td><div class="employee-uuid-cell"><code>{{e.id}}</code><button class="btn btn-sm btn-outline-secondary" (click)="copy(e.id)">Kopiuj</button></div></td><td>{{e.department||'–'}}</td><td>{{e.position||'–'}}</td><td><span>{{e.grants?.length||0}} tabel</span><details class="employee-grant-preview"><summary>Kolumny i dostępy</summary><div *ngFor="let grant of e.grants"><strong>{{tableName(grant.managedTableId)}}</strong><small>{{employeeGrantedColumnNames(grant)}}</small></div></details><small class="employee-position">{{employeeGrantColumnSummary(e)}}</small></td><td class="text-end"><button class="btn btn-sm btn-outline-secondary" (click)="editEmployee(e)">Edytuj</button><button type="button" class="btn btn-sm btn-outline-secondary" (click)="resetEmployeeCredentials(e)">Wydaj / resetuj hasło</button><button *ngIf="e.otpEnabled" type="button" class="btn btn-sm btn-outline-secondary" (click)="resetEmployeeCredentials(e,true)">Resetuj hasło i 2FA</button><button type="button" class="btn btn-sm btn-outline-secondary" (click)="renewEmployeeRecovery(e)">Odnów kody</button><button class="btn btn-sm btn-outline-danger" (click)="removeEmployee(e)">Usuń</button></td></tr></tbody></table></div>
-        <div *ngIf="!filteredEmployees.length" class="empty-dashboard"><h2>{{employees.length?'Brak użytkowników pasujących do wyszukiwania':'Nie dodano jeszcze użytkowników'}}</h2><p>{{employees.length?'Spróbuj użyć innej frazy.':'Dodaj użytkownika i przypisz mu dostęp do wybranych tabel.'}}</p><button *ngIf="!employees.length" class="btn action-record" (click)="newEmployee()">＋ Dodaj użytkownika</button></div>
+      <section *ngIf="workspaceMode==='employees'&&isAdmin" class="table-management-panel employee-directory">
+        <div class="management-toolbar">
+          <div><strong>Katalog użytkowników</strong><span>{{filteredEmployees.length}} z {{employees.length}}</span></div>
+          <button type="button" class="btn action-record" (click)="newEmployee()">＋ Dodaj użytkownika</button>
+        </div>
+        <div class="management-search-row">
+          <span aria-hidden="true">⌕</span>
+          <input class="form-control" type="search" aria-label="Szukaj użytkownika" [(ngModel)]="employeeSearch"
+            (ngModelChange)="employeePage=1" placeholder="Szukaj po nazwisku, loginie, dziale lub UUID">
+        </div>
+        <div *ngIf="visibleEmployees.length" class="table-management-list">
+          <article *ngFor="let employee of visibleEmployees; trackBy: trackEmployee" class="table-management-item employee-directory-item">
+            <div class="table-management-info">
+              <span class="table-icon employee-avatar" aria-hidden="true">{{employee.firstName.charAt(0)}}{{employee.lastName.charAt(0)}}</span>
+              <div><strong>{{employee.firstName}} {{employee.lastName}}</strong><small>{{employee.login||'Brak konta logowania'}}</small></div>
+            </div>
+            <div class="employee-directory-department" *ngIf="employee.department||employee.position">
+              <strong>{{employee.department||employee.position}}</strong>
+              <small *ngIf="employee.department&&employee.position">{{employee.position}}</small>
+            </div>
+            <div class="employee-directory-status">
+              <span class="employee-status">{{employee.grants?.length||0}} · Tabele</span>
+              <span *ngIf="employee.otpEnabled" class="employee-status employee-status-secure">2FA aktywne</span>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-primary employee-directory-action"
+              [attr.aria-label]="'Zarządzaj kontem: '+employee.firstName+' '+employee.lastName" (click)="editEmployee(employee)">Zarządzaj</button>
+          </article>
+        </div>
+        <div *ngIf="employeePageCount>1" class="employee-directory-pagination">
+          <span>Strona {{currentEmployeePage}} z {{employeePageCount}}</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="currentEmployeePage<=1"
+            (click)="employeePage=currentEmployeePage-1">Poprzednia</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="currentEmployeePage>=employeePageCount"
+            (click)="employeePage=currentEmployeePage+1">Następna</button>
+        </div>
+        <div *ngIf="!filteredEmployees.length" class="empty-dashboard">
+          <h2>{{employees.length?'Brak pasujących użytkowników':'Nie dodano jeszcze użytkowników'}}</h2>
+          <p>{{employees.length?'Spróbuj użyć innej frazy.':'Dodaj użytkownika i przypisz mu dostęp do tabel.'}}</p>
+        </div>
       </section>
       <section *ngIf="workspaceMode==='audit'&&canAccess('archive.logs')" class="table-management-panel">
         <div class="management-toolbar"><div><strong>Aktywność</strong><span>{{auditRows.length}} zdarzeń · pogrupowane według dnia, użytkownika i 30-minutowych sesji</span></div></div>
@@ -156,7 +190,7 @@
         <div *ngIf="!filteredActivityDays.length" class="empty-dashboard"><h2>{{activityDays.length?'Brak wyników':'Brak zarejestrowanych zdarzeń'}}</h2><p>{{activityDays.length?'Zmień frazę wyszukiwania.':'Zdarzenia pojawią się tutaj, gdy ktoś wykona operację w aplikacji.'}}</p></div>
       </section>
     </section>
-    <footer class="app-footer"><span>Zarządzanie Licencjami</span><span>Wersja 1.4.0</span></footer>
+    <footer class="app-footer"><span>Zarządzanie Licencjami</span><span>Wersja 1.5.0</span></footer>
   </main>
 </div>
 
@@ -206,8 +240,8 @@
 <ng-container *ngIf="!tableFullscreen" [ngTemplateOutlet]="appModal"></ng-container>
 <ng-template #appModal>
 <div class="modal-backdrop-custom" *ngIf="modal" (click)="modal=''">
-  <section class="dialog" [class.dialog-wide]="modal==='create'||modal==='structure'||modal==='employees'||modal==='audit'||modal==='archive'||modal==='archiveSummary'||modal==='tableEdit'||modal==='auditDetail'||modal==='history'||modal==='simulateAccess'||modal==='savedViews'||modal==='resources'||modal==='rowReview'||modal==='rowChangeReview'" [class.dialog-history]="modal==='history'" (click)="$event.stopPropagation()">
-    <header class="dialog-head"><div><div class="eyebrow">{{modal==='resources'?'ZASOBY REKORDU':modal==='savedViews'?'TWOJA PRZESTRZEŃ ROBOCZA':modal==='create'?'KREATOR STRUKTURY':modal==='rowReview'?'PRZEGLĄD REKORDU':modal==='row'?'DANE REKORDU':modal==='archive'||modal==='archiveSummary'?'ARCHIWIZACJA LICENCJI':modal==='structure'||modal==='column'?'SCHEMAT TABELI':modal==='tableEdit'?'USTAWIENIA TABELI':modal==='changeType'?'ZMIANA TYPU':modal==='addColumn'?'NOWA KOLUMNA':modal==='employee'?'KATALOG UŻYTKOWNIKÓW':modal==='simulateAccess'?'SYMULACJA DOSTĘPU':modal==='auditDetail'?'DZIENNIK ZDARZEŃ':'ADMINISTRACJA'}}</div><h2>{{modal==='resources'?'Pliki i zasoby':modal==='savedViews'?'Zapisane widoki':modal==='create'?'Nowa tabela':modal==='rowReview'?'Przegląd rekordu':modal==='row'?(editingKey===null?'Dodaj rekord':'Edytuj rekord'):modal==='archive'?(archiveEditIndex===null?(archiveStep==='copy'?'Edytuj stary rekord':'Utwórz nowy rekord'):archiveStep==='copy'?'Edytuj stary rekord w paczce':'Edytuj nowy rekord w paczce'):modal==='archiveSummary'?'Podsumowanie paczki archiwizacji':modal==='tableEdit'?'Edytuj tabelę':modal==='structure'?'Struktura tabeli':modal==='column'?'Właściwości kolumny':modal==='changeType'?'Zmiana rodzaju danych':modal==='addColumn'?'Dodaj kolumnę':modal==='employees'?'Użytkownicy':modal==='employee'?(editingEmployeeId?'Edytuj użytkownika':'Dodaj użytkownika'):modal==='simulateAccess'?'Dostęp użytkownika w danych':modal==='auditDetail'?'Szczegóły zdarzenia':modal==='history'?'Historia powiązanych rekordów':'Zarządzanie'}}</h2></div><button class="close-dialog" (click)="modal==='archive'?cancelArchiveOperation():modal==='rowChangeReview'?modal='row':modal=''">×</button></header>
+  <section class="dialog" [class.dialog-wide]="modal==='create'||modal==='structure'||modal==='employee'||modal==='audit'||modal==='archive'||modal==='archiveSummary'||modal==='tableEdit'||modal==='auditDetail'||modal==='history'||modal==='simulateAccess'||modal==='savedViews'||modal==='resources'||modal==='rowReview'||modal==='rowChangeReview'" [class.dialog-history]="modal==='history'" (click)="$event.stopPropagation()">
+    <header class="dialog-head"><div><div class="eyebrow">{{modal==='resources'?'ZASOBY REKORDU':modal==='savedViews'?'TWOJA PRZESTRZEŃ ROBOCZA':modal==='create'?'KREATOR STRUKTURY':modal==='rowReview'?'PRZEGLĄD REKORDU':modal==='row'?'DANE REKORDU':modal==='archive'||modal==='archiveSummary'?'ARCHIWIZACJA LICENCJI':modal==='structure'||modal==='column'?'SCHEMAT TABELI':modal==='tableEdit'?'USTAWIENIA TABELI':modal==='changeType'?'ZMIANA TYPU':modal==='addColumn'?'NOWA KOLUMNA':modal==='employee'?'KATALOG UŻYTKOWNIKÓW':modal==='simulateAccess'?'SYMULACJA DOSTĘPU':modal==='auditDetail'?'DZIENNIK ZDARZEŃ':'ADMINISTRACJA'}}</div><h2>{{modal==='resources'?'Pliki i zasoby':modal==='savedViews'?'Zapisane widoki':modal==='create'?'Nowa tabela':modal==='rowReview'?'Przegląd rekordu':modal==='row'?(editingKey===null?'Dodaj rekord':'Edytuj rekord'):modal==='archive'?(archiveEditIndex===null?(archiveStep==='copy'?'Edytuj stary rekord':'Utwórz nowy rekord'):archiveStep==='copy'?'Edytuj stary rekord w paczce':'Edytuj nowy rekord w paczce'):modal==='archiveSummary'?'Podsumowanie paczki archiwizacji':modal==='tableEdit'?'Edytuj tabelę':modal==='structure'?'Struktura tabeli':modal==='column'?'Właściwości kolumny':modal==='changeType'?'Zmiana rodzaju danych':modal==='addColumn'?'Dodaj kolumnę':modal==='employee'?(editingEmployeeId?'Zarządzaj użytkownikiem':'Dodaj użytkownika'):modal==='simulateAccess'?'Dostęp użytkownika w danych':modal==='auditDetail'?'Szczegóły zdarzenia':modal==='history'?'Historia powiązanych rekordów':'Zarządzanie'}}</h2></div><button class="close-dialog" (click)="modal==='archive'?cancelArchiveOperation():modal==='rowChangeReview'?modal='row':modal=''">×</button></header>
     <div *ngIf="error&&modal!=='create'" class="column-error dialog-error" role="alert">{{error}}<button type="button" class="btn-close" aria-label="Zamknij" (click)="error=''"></button></div>
     <div class="dialog-body resource-list-dialog" *ngIf="modal==='resources'"><p class="resource-list-intro">Zasoby dołączone do tego rekordu. Wybierz pozycję, aby otworzyć ją w nowej karcie.</p><div class="resource-list-items"><article *ngFor="let item of resourceListItems"><span class="resource-list-icon">{{item.resourceUrl?'↗':'PDF'}}</span><div><strong>{{item.fileName}}</strong><small>{{item.resourceUrl?'Link do zasobu':attachmentSize(item.length)}}</small></div><button type="button" class="btn btn-outline-primary" (click)="openResourceItem(item)">Otwórz w nowej karcie ↗</button></article></div></div>
     <div class="dialog-body saved-views-dialog" *ngIf="modal==='savedViews'"><div class="saved-view-current"><div><span class="saved-view-step">WIDOK AKTUALNY</span><strong>{{currentSavedViewName}}</strong><small>Filtry, widoczne kolumny, sortowanie i rozmiar strony</small></div><button type="button" class="btn btn-primary" (click)="saveCurrentView()">＋ Zapisz ten widok</button></div><div class="saved-view-list" *ngIf="savedViews.length;else noSavedViews"><article *ngFor="let view of savedViews;let i=index" [class.current]="view.id===selectedSavedViewId"><span class="saved-view-index">{{i+1}}</span><div><strong>{{view.name}}</strong><small>{{view.filters.length}} filtrów · {{view.visibleColumns?.length||0}} kolumn · {{view.sort?('sortowanie: '+view.sort):'bez sortowania'}}</small></div><button type="button" class="btn btn-outline-primary" (click)="chooseSavedView(view.id)">Otwórz widok</button><button type="button" class="btn btn-outline-danger" (click)="deleteSavedView(view.id)" [attr.aria-label]="'Usuń widok '+view.name">Usuń</button></article></div><ng-template #noSavedViews><div class="saved-views-empty"><span>▤</span><strong>Nie masz jeszcze zapisanych widoków</strong><p>Zapisz układ tabeli, aby później jednym kliknięciem wrócić do tych samych filtrów i kolumn.</p></div></ng-template><p class="saved-views-note">Widoki są zapisane dla Twojego konta w tej przeglądarce.</p></div>
@@ -246,7 +280,100 @@
     <div class="dialog-body" *ngIf="modal==='addColumn'"><label class="form-label">Nazwa kolumny</label><input class="form-control mb-3" [(ngModel)]="newColumnDraft.name" placeholder="np. Data ważności"><div class="hint-box mb-3">Nazwa techniczna: <code>{{columnIdentifier(newColumnDraft.name)||'–'}}</code></div><label class="form-label">Rodzaj danych</label><select class="form-select mb-3" [ngModel]="newColumnDraft.dataType" (ngModelChange)="setNewColumnType($event)"><option *ngFor="let type of dataTypes" [value]="type.value">{{type.label}}</option></select><label class="form-check mb-2"><input class="form-check-input" type="checkbox" [(ngModel)]="newColumnDraft.isNullable" [disabled]="newColumnDraft.isPrimaryKey"><span class="form-check-label">Puste wartości dozwolone</span></label><label class="form-check mb-2"><input class="form-check-input" type="checkbox" [(ngModel)]="newColumnDraft.isUnique"><span class="form-check-label">Wartość musi być unikalna</span></label><label *ngIf="newColumnDraft.dataType==='CHOICE'" class="form-label">Opcje listy (jedna w wierszu)<textarea class="form-control" [ngModel]="(newColumnDraft.options||[]).join('\n')" (ngModelChange)="setChoiceOptions(newColumnDraft,$event)" placeholder="Warszawa&#10;Kraków&#10;Poznań"></textarea></label><label class="form-label mt-2">Wartość domyślna</label><input class="form-control" [ngModel]="manualDefaultValue(newColumnDraft)" (ngModelChange)="newColumnDraft.defaultValue=$event||null" [disabled]="isCurrentDefault(newColumnDraft)" placeholder="Opcjonalnie"><label *ngIf="hasCurrentDefault(newColumnDraft.dataType)" class="current-default-option"><input type="checkbox" [checked]="isCurrentDefault(newColumnDraft)" (change)="setCurrentDefault(newColumnDraft,$any($event.target).checked)">{{currentDefaultLabel(newColumnDraft.dataType)}} <span>(według strefy {{timezoneId}})</span></label></div>
     <div class="dialog-body" *ngIf="modal==='changeType'"><p>Kolumna <strong>{{changingColumn?.name}}</strong></p><label class="form-label">Nowy rodzaj danych</label><select class="form-select" [(ngModel)]="changeTypeDraft"><option *ngFor="let type of changeTypeOptionsFor(changingColumn)" [value]="type.value">{{type.label}}</option></select><div class="hint-box warning-box">Wartości w kolumnie zostaną przekonwertowane. Zmiana nie powiedzie się, jeśli choć jedna wartość nie pasuje do wybranego rodzaju.</div></div>
     <div class="dialog-body" *ngIf="modal==='column'"><p>Kolumna <strong>{{editingColumn?.name}}</strong> · {{editingColumn?.dataType}}</p><label class="form-check mb-3"><input class="form-check-input" type="checkbox" [(ngModel)]="columnDraft.isPrimaryKey" [disabled]="editingColumn?.isAutoIncrement ?? false"><span class="form-check-label">PRIMARY KEY</span></label><label class="form-check mb-3"><input class="form-check-input" type="checkbox" [(ngModel)]="columnDraft.isNullable" [disabled]="columnDraft.isPrimaryKey"><span class="form-check-label">NULL dozwolony</span></label><label class="form-check mb-3"><input class="form-check-input" type="checkbox" [(ngModel)]="columnDraft.isUnique"><span class="form-check-label">UNIQUE</span></label><label class="form-label">Wartość domyślna</label><input class="form-control" [ngModel]="isColumnDraftCurrentDefault()?'':columnDraft.defaultValue" (ngModelChange)="columnDraft.defaultValue=$event||''" [disabled]="isColumnDraftCurrentDefault()" placeholder="Wartość domyślna"><label *ngIf="editingColumn&&hasCurrentDefault(editingColumn.dataType)" class="current-default-option"><input type="checkbox" [checked]="isColumnDraftCurrentDefault()" (change)="setColumnDraftDefault($any($event.target).checked)">{{currentDefaultLabel(editingColumn.dataType)}} <span>(według strefy {{timezoneId}})</span></label><div class="hint-box warning-box">Ustawienie klucza głównego lub UNIQUE wymaga zgodnych, niepowielających się danych w istniejących rekordach.</div></div>
-    <div class="dialog-body" *ngIf="modal==='employee'||modal==='employees'"><div *ngIf="modal==='employee'"><div *ngIf="editingEmployeeId" class="employee-id-card"><div><span class="eyebrow">UUID UŻYTKOWNIKA</span><code>{{editingEmployeeId}}</code></div><button class="btn btn-sm btn-outline-secondary" (click)="copy(editingEmployeeId)">Kopiuj UUID</button></div><div class="row g-3"><div class="col-md-6"><label class="form-label">Imię</label><input class="form-control" [(ngModel)]="employeeDraft.firstName"></div><div class="col-md-6"><label class="form-label">Nazwisko</label><input class="form-control" [(ngModel)]="employeeDraft.lastName"></div><div class="col-md-6"><label class="form-label">Dział</label><input class="form-control" [(ngModel)]="employeeDraft.department"></div><div class="col-md-6"><label class="form-label">Stanowisko</label><input class="form-control" [(ngModel)]="employeeDraft.position"></div><div class="col-12"><label class="form-label">Opis</label><textarea class="form-control" [(ngModel)]="employeeDraft.description"></textarea></div><div class="col-12"></div></div><section class="employee-access"><div class="employee-access-heading"><h3>Dostęp do tabel i kolumn</h3><span>Wybierz tabele i widoczne kolumny. Przy edycji lub archiwizacji zaznacz także klucz główny (zwykle ID).</span></div><article class="employee-table-grant" *ngFor="let table of tables"><label class="employee-table-choice"><input type="checkbox" [checked]="employeeDraft.tableIds?.includes(table.id)" (change)="toggleEmployeeTableAccess(table.id)"><span><strong>{{table.name}}</strong><small>{{table.description||'Brak opisu'}}</small></span></label><details *ngIf="employeeDraft.tableIds?.includes(table.id)" class="employee-column-access"><summary>{{employeeColumnSummary(table.id)}} <span>Wybierz kolumny⌄</span></summary><div class="employee-column-list"><label *ngFor="let column of table.columns"><input type="checkbox" [checked]="employeeColumnChecked(table.id,column.name)" (change)="setEmployeeColumnAccess(table.id,column.name,$any($event.target).checked)"><span>{{column.name}}</span><small>{{typeLabel(column.dataType)}}</small></label><p *ngIf="!table.columns.length" class="empty-small">Wszystkie kolumny tej tabeli są ograniczone.</p></div></details></article><div *ngIf="!tables.length" class="empty-small">Najpierw utwórz tabelę.</div></section><section class="employee-permissions"><h3>Dostęp do funkcji</h3><p>Włącz sekcję suwakiem. Rozwiń ją, aby wybrać konkretne czynności.</p><details *ngFor="let group of permissionGroups" class="permission-group"><summary><span><strong>{{group.label}}</strong><small>{{group.description}}</small></span><label class="boolean-switch permission-main-switch" (click)="$event.stopPropagation()"><input type="checkbox" [checked]="permissionGroupEnabled(group.keys)" (change)="setPermissionGroup(group.keys,$any($event.target).checked)"><span class="boolean-switch-track"></span></label></summary><label *ngFor="let permission of group.keys" class="permission-suboption"><input type="checkbox" [checked]="permissionEnabled(permission[0])" (change)="setPermission(permission[0],$any($event.target).checked)"><span>{{permission[1]}}</span></label></details><div class="hint-box">Samouczek pokazuje wyłącznie tematy funkcji przydzielonych temu użytkownikowi. Dostęp do tabel nadal wybierasz osobno powyżej.</div></section></div><div *ngIf="modal==='employees'"><div class="employee-list-toolbar"><label class="employee-search"><span>Znajdź użytkownika</span><input class="form-control" [(ngModel)]="employeeSearch" placeholder="Imię, nazwisko, dział lub UUID"></label><button class="btn btn-primary" (click)="newEmployee()">＋ Dodaj użytkownika</button></div><div class="table-wrap"><table class="table"><thead><tr><th>Imię i nazwisko</th><th>UUID użytkownika</th><th>Dział</th><th>Dostęp</th><th></th></tr></thead><tbody><tr *ngFor="let e of filteredEmployees"><td><strong>{{e.firstName}} {{e.lastName}}</strong><small class="employee-position">{{e.position}}</small></td><td><div class="employee-uuid-cell"><code>{{e.id}}</code><button class="btn btn-sm btn-outline-secondary" (click)="copy(e.id)">Kopiuj</button></div></td><td>{{e.department||'–'}}</td><td><span>{{e.grants?.length||0}} tabel</span><details class="employee-grant-preview"><summary>Kolumny i dostępy</summary><div *ngFor="let grant of e.grants"><strong>{{tableName(grant.managedTableId)}}</strong><small>{{employeeGrantedColumnNames(grant)}}</small></div></details><small class="employee-position">{{employeeGrantColumnSummary(e)}}</small></td><td class="text-end"><button class="btn btn-sm btn-outline-secondary" (click)="editEmployee(e)">Edytuj</button><button class="btn btn-sm btn-outline-danger" (click)="removeEmployee(e)">Usuń</button></td></tr></tbody></table></div><div *ngIf="employees.length&&!filteredEmployees.length" class="empty-small">Brak użytkowników pasujących do wyszukiwania.</div><div *ngIf="!employees.length" class="empty-small">Nie dodano jeszcze użytkowników.</div></div></div>
+    <div class="dialog-body employee-editor" *ngIf="modal==='employee'&&isAdmin">
+      <div class="employee-editor-heading" *ngIf="editedEmployee as employee">
+        <strong>{{employee.firstName}} {{employee.lastName}}</strong>
+        <span>{{employee.login||'Brak konta logowania'}}</span>
+      </div>
+      <div class="history-view-switch employee-editor-navigation" role="group" aria-label="Sekcja ustawień użytkownika">
+        <button type="button" class="btn" [class.active]="employeePanel==='profile'" [attr.aria-pressed]="employeePanel==='profile'" (click)="employeePanel='profile'">Profil</button>
+        <button type="button" class="btn" [class.active]="employeePanel==='tables'" [attr.aria-pressed]="employeePanel==='tables'" (click)="employeePanel='tables'">Tabele</button>
+        <button type="button" class="btn" [class.active]="employeePanel==='permissions'" [attr.aria-pressed]="employeePanel==='permissions'" (click)="employeePanel='permissions'">Uprawnienia</button>
+        <button *ngIf="editingEmployeeId" type="button" class="btn" [class.active]="employeePanel==='security'" [attr.aria-pressed]="employeePanel==='security'" (click)="employeePanel='security'">Logowanie i bezpieczeństwo</button>
+      </div>
+
+      <section *ngIf="employeePanel==='profile'" class="employee-editor-section">
+        <h3>Dane użytkownika</h3>
+        <div class="employee-profile-grid">
+          <label>Imię<input class="form-control" [(ngModel)]="employeeDraft.firstName" maxlength="100" autocomplete="off"></label>
+          <label>Nazwisko<input class="form-control" [(ngModel)]="employeeDraft.lastName" maxlength="100" autocomplete="off"></label>
+          <label>Dział<input class="form-control" [(ngModel)]="employeeDraft.department" maxlength="100"></label>
+          <label>Stanowisko<input class="form-control" [(ngModel)]="employeeDraft.position" maxlength="100"></label>
+          <label class="employee-profile-description">Opis<textarea class="form-control" rows="3" [(ngModel)]="employeeDraft.description"></textarea></label>
+        </div>
+      </section>
+
+      <section *ngIf="employeePanel==='tables'" class="employee-editor-section">
+        <div class="employee-editor-section-heading">
+          <div><h3>Dostęp do tabel</h3><p>Zaznacz tabelę, a następnie wybierz widoczne kolumny. Edycja lub archiwizacja wymaga dostępu do klucza głównego.</p></div>
+          <span class="employee-status">{{employeeDraft.tableIds?.length||0}} z {{tables.length}}</span>
+        </div>
+        <input *ngIf="tables.length>6" class="form-control employee-table-search" type="search" aria-label="Szukaj tabeli"
+          placeholder="Znajdź tabelę" [(ngModel)]="employeeTableSearch">
+        <article *ngFor="let table of filteredEmployeeTables" class="employee-table-grant">
+          <label class="employee-table-choice">
+            <input type="checkbox" [checked]="employeeDraft.tableIds?.includes(table.id)" (change)="toggleEmployeeTableAccess(table.id)">
+            <span><strong>{{table.name}}</strong><small *ngIf="table.description">{{table.description}}</small></span>
+          </label>
+          <details *ngIf="employeeDraft.tableIds?.includes(table.id)" class="employee-column-access">
+            <summary>{{employeeColumnSummary(table.id)}} <span>Wybierz kolumny ⌄</span></summary>
+            <div class="employee-column-list">
+              <label *ngFor="let column of table.columns">
+                <input type="checkbox" [checked]="employeeColumnChecked(table.id,column.name)" (change)="setEmployeeColumnAccess(table.id,column.name,$any($event.target).checked)">
+                <span>{{column.name}}</span><small>{{column.isPrimaryKey?'Klucz główny':typeLabel(column.dataType)}}</small>
+              </label>
+              <p *ngIf="!table.columns.length" class="empty-small">Ta tabela nie ma dostępnych kolumn.</p>
+            </div>
+          </details>
+        </article>
+        <p *ngIf="!filteredEmployeeTables.length" class="empty-small">{{tables.length?'Brak tabel pasujących do wyszukiwania.':'Najpierw utwórz tabelę.'}}</p>
+      </section>
+
+      <section *ngIf="employeePanel==='permissions'" class="employee-editor-section">
+        <h3>Dostęp do funkcji</h3>
+        <p>Rozwiń grupę, aby wybrać uprawnienia. Dostęp do danych ustawisz w sekcji Tabele.</p>
+        <details *ngFor="let group of permissionGroups" class="permission-group employee-permission-group">
+          <summary>
+            <span><strong>{{group.label}}</strong><small>{{group.description}}</small></span>
+            <span class="employee-status">{{employeePermissionCount(group.keys)}} z {{group.keys.length}} · ⌄</span>
+          </summary>
+          <label class="permission-suboption employee-permission-all">
+            <input type="checkbox" [checked]="employeePermissionCount(group.keys)===group.keys.length"
+              [indeterminate]="employeePermissionCount(group.keys)>0&&employeePermissionCount(group.keys)<group.keys.length"
+              (change)="setPermissionGroup(group.keys,$any($event.target).checked)">
+            <strong>Wszystkie w tej grupie</strong>
+          </label>
+          <label *ngFor="let permission of group.keys" class="permission-suboption">
+            <input type="checkbox" [checked]="permissionEnabled(permission[0])" (change)="setPermission(permission[0],$any($event.target).checked)">
+            <span>{{permission[1]}}</span>
+          </label>
+        </details>
+      </section>
+
+      <ng-container *ngIf="employeePanel==='security'">
+        <ng-container *ngIf="editedEmployee as employee">
+          <section class="employee-editor-section">
+            <h3>Dane logowania</h3>
+            <dl class="employee-login-summary">
+              <div><dt>Login</dt><dd>{{employee.login||'Jeszcze nie wydano'}}</dd></div>
+              <div><dt>2FA</dt><dd>{{employee.otpEnabled?'Włączone':'Wyłączone'}}</dd></div>
+              <div class="employee-account-id"><dt>Identyfikator</dt><dd><code>{{employee.id}}</code><button type="button" class="btn btn-sm btn-outline-secondary" (click)="copy(employee.id)">Kopiuj</button></dd></div>
+            </dl>
+          </section>
+          <section class="employee-editor-section employee-account-actions">
+            <h3>Odzyskiwanie dostępu</h3>
+            <p>Wydanie hasła tymczasowego kończy istniejące sesje. Nowe kody odzyskiwania użytkownik zobaczy po zalogowaniu.</p>
+            <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="employeeAccountBusy" (click)="resetEmployeeCredentials(employee)">{{employee.login?'Resetuj hasło':'Wydaj dane logowania'}}</button>
+            <button *ngIf="employee.otpEnabled" type="button" class="btn btn-sm btn-outline-secondary" [disabled]="employeeAccountBusy" (click)="resetEmployeeCredentials(employee,true)">Resetuj hasło i 2FA</button>
+            <button *ngIf="employee.login" type="button" class="btn btn-sm btn-outline-secondary" [disabled]="employeeAccountBusy" (click)="renewEmployeeRecovery(employee)">Odnów kody odzyskiwania</button>
+          </section>
+          <section class="employee-editor-section employee-remove-section">
+            <div><h3>Usuń konto</h3><p>Użytkownik utraci możliwość logowania i dostęp do tabel.</p></div>
+            <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="employeeAccountBusy" (click)="removeEmployee(employee)">Usuń użytkownika</button>
+          </section>
+        </ng-container>
+      </ng-container>
+    </div>
 
     <div class="dialog-body" *ngIf="modal==='history'&&historyResult">
       <div class="history-source-title">{{historyResult.sourceTable}} · rekord {{historyResult.sourceKey}}</div>
@@ -275,7 +402,7 @@
     <div class="dialog-body" *ngIf="modal==='audit'"><div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Tożsamość</th><th>Operacja</th><th>Tabela</th></tr></thead><tbody><tr *ngFor="let e of auditRows"><td>{{auditDateTime(e.createdAt)}}</td><td>{{e.actor||'Administrator'}}</td><td>{{e.operation}}</td><td>{{e.tableName||'–'}}</td></tr></tbody></table></div></div>
     <div class="dialog-body" *ngIf="modal==='simulateAccess'&&simulatedAccess"><div class="hint-box"><strong>{{simulatedAccess.employee}}</strong> · {{simulatedAccess.department||'Brak działu'}} · UUID {{simulatedAccess.employeeId}}<br>{{simulatedAccess.note}}<br><strong>Funkcje:</strong> {{simulatedAccess.permissions.length?simulatedAccess.permissions.map(permissionLabel).join(', '):'brak dodatkowych uprawnień'}}</div><section *ngFor="let table of simulatedAccess.tables" class="simulation-table"><header><strong>{{table.tableName}}</strong><span>{{table.total}} rekordów dostępnych</span></header><p>Kolumny widoczne: {{table.columns.join(', ')||'brak'}}</p><div class="table-wrap"><table class="table table-sm"><thead><tr><th *ngFor="let column of table.columns">{{column}}</th></tr></thead><tbody><tr *ngFor="let row of table.rows"><td *ngFor="let column of table.columns">{{formatTableCell(table.tableId,column,row[column])}}</td></tr><tr *ngIf="!table.rows.length"><td [attr.colspan]="table.columns.length||1">Brak rekordów dostępnych do podglądu.</td></tr></tbody></table></div></section><p *ngIf="!simulatedAccess.tables.length" class="empty-small">Ten użytkownik nie ma przydzielonych tabel.</p></div>
     <div class="dialog-body" *ngIf="modal==='auditDetail'&&selectedAuditEvent"><div class="audit-detail-grid"><div><span>Wykonawca</span><strong>{{selectedAuditEvent.actor||'Administrator'}}</strong></div><div><span>Dział</span><strong>{{selectedAuditEvent.department||'–'}}</strong></div><div><span>UUID użytkownika</span><code>{{selectedAuditEvent.employeeId||'Brak powiązanej tożsamości'}}</code></div><div><span>Czynność</span><strong>{{auditSummary(selectedAuditEvent)}}</strong></div><div><span>Tabela</span><strong>{{selectedAuditEvent.tableName||'Aplikacja'}}</strong></div><div><span>Data i godzina</span><strong>{{auditDateTime(selectedAuditEvent.createdAt)}}</strong></div></div><h3 class="audit-detail-title">Informacje o zdarzeniu</h3><pre class="audit-detail-json">{{auditDetails(selectedAuditEvent)|json}}</pre></div>
-    <footer class="dialog-foot"><button *ngIf="modal==='archive'" class="btn btn-outline-secondary" (click)="cancelArchiveOperation()">Anuluj operację</button><button *ngIf="modal!=='archive'&&modal!=='rowChangeReview'" class="btn btn-outline-secondary" (click)="modal==='addColumn'||modal==='changeType'||modal==='column'?modal='structure':modal=''">Zamknij</button><button *ngIf="modal==='archive'&&archiveStep==='current'" class="btn btn-outline-secondary" (click)="archiveStep='copy'">Wstecz</button><button *ngIf="modal==='create'" class="btn action-table" (click)="createTable()" [disabled]="!!createValidation">Utwórz tabelę</button><button *ngIf="modal==='rowReview'&&reviewRecord&&(isAdmin||canAccess('records.history'))" class="btn btn-outline-secondary" (click)="openRowHistory(reviewRecord)">Historia zmian</button><button *ngIf="modal==='rowChangeReview'" class="btn btn-outline-secondary" (click)="pendingRecordChanges=[];modal='row'">Wróć do edycji</button><button *ngIf="modal==='rowChangeReview'" class="btn btn-primary" (click)="confirmRecordChanges()">Zatwierdź zmiany</button><button *ngIf="modal==='row'&&editingKey!==null&&canAccess('records.delete')" class="btn btn-outline-danger me-auto" (click)="removeRow(draft)">Usuń rekord</button><button *ngIf="modal==='row'&&(editingKey===null||canAccess('records.edit'))" class="btn action-record" (click)="saveRow()" [disabled]="attachmentBusy||pendingRecordKey!==null&&(pendingRecordFiles.length>0||pendingRecordLinks.length>0)">Zapisz rekord</button><button *ngIf="modal==='tableEdit'" class="btn btn-primary" (click)="saveTableMetadata()">Zapisz zmiany</button><button *ngIf="modal==='archive'&&archiveStep==='copy'" class="btn btn-warning" (click)="continueArchive()">Dalej: utwórz nowy rekord</button><button *ngIf="modal==='archive'&&archiveStep==='current'" class="btn btn-warning" (click)="addArchiveToQueue()">{{archiveEditIndex===null?'Dodaj parę do paczki':'Zapisz zmiany pary'}}</button><button *ngIf="modal==='archiveSummary'" class="btn btn-outline-secondary" (click)="modal=''">＋ Archiwizuj kolejny rekord</button><button *ngIf="modal==='archiveSummary'" class="btn btn-outline-danger" (click)="cancelArchiveBatch()">Anuluj paczkę</button><button *ngIf="modal==='archiveSummary'&&archiveQueue.length" class="btn btn-warning" (click)="finishArchiveBatch()">Zatwierdź i zapisz paczkę</button><button *ngIf="modal==='column'" class="btn btn-primary" (click)="saveColumnProperties()">Zapisz właściwości</button><button *ngIf="modal==='addColumn'" class="btn btn-primary" (click)="saveNewColumn()" [disabled]="!columnIdentifier(newColumnDraft.name)">Dodaj kolumnę</button><button *ngIf="modal==='changeType'" class="btn btn-primary" (click)="saveColumnType()" [disabled]="changeTypeDraft===changingColumn?.dataType">Zmień rodzaj danych</button><button *ngIf="modal==='employee'" class="btn btn-primary" (click)="saveEmployee()">Zapisz użytkownika</button></footer>
+    <footer class="dialog-foot"><button *ngIf="modal==='archive'" class="btn btn-outline-secondary" (click)="cancelArchiveOperation()">Anuluj operację</button><button *ngIf="modal!=='archive'&&modal!=='rowChangeReview'" class="btn btn-outline-secondary" (click)="modal==='addColumn'||modal==='changeType'||modal==='column'?modal='structure':modal=''">Zamknij</button><button *ngIf="modal==='archive'&&archiveStep==='current'" class="btn btn-outline-secondary" (click)="archiveStep='copy'">Wstecz</button><button *ngIf="modal==='create'" class="btn action-table" (click)="createTable()" [disabled]="!!createValidation">Utwórz tabelę</button><button *ngIf="modal==='rowReview'&&reviewRecord&&(isAdmin||canAccess('records.history'))" class="btn btn-outline-secondary" (click)="openRowHistory(reviewRecord)">Historia zmian</button><button *ngIf="modal==='rowChangeReview'" class="btn btn-outline-secondary" (click)="pendingRecordChanges=[];modal='row'">Wróć do edycji</button><button *ngIf="modal==='rowChangeReview'" class="btn btn-primary" (click)="confirmRecordChanges()">Zatwierdź zmiany</button><button *ngIf="modal==='row'&&editingKey!==null&&canAccess('records.delete')" class="btn btn-outline-danger me-auto" (click)="removeRow(draft)">Usuń rekord</button><button *ngIf="modal==='row'&&(editingKey===null||canAccess('records.edit'))" class="btn action-record" (click)="saveRow()" [disabled]="attachmentBusy||pendingRecordKey!==null&&(pendingRecordFiles.length>0||pendingRecordLinks.length>0)">Zapisz rekord</button><button *ngIf="modal==='tableEdit'" class="btn btn-primary" (click)="saveTableMetadata()">Zapisz zmiany</button><button *ngIf="modal==='archive'&&archiveStep==='copy'" class="btn btn-warning" (click)="continueArchive()">Dalej: utwórz nowy rekord</button><button *ngIf="modal==='archive'&&archiveStep==='current'" class="btn btn-warning" (click)="addArchiveToQueue()">{{archiveEditIndex===null?'Dodaj parę do paczki':'Zapisz zmiany pary'}}</button><button *ngIf="modal==='archiveSummary'" class="btn btn-outline-secondary" (click)="modal=''">＋ Archiwizuj kolejny rekord</button><button *ngIf="modal==='archiveSummary'" class="btn btn-outline-danger" (click)="cancelArchiveBatch()">Anuluj paczkę</button><button *ngIf="modal==='archiveSummary'&&archiveQueue.length" class="btn btn-warning" (click)="finishArchiveBatch()">Zatwierdź i zapisz paczkę</button><button *ngIf="modal==='column'" class="btn btn-primary" (click)="saveColumnProperties()">Zapisz właściwości</button><button *ngIf="modal==='addColumn'" class="btn btn-primary" (click)="saveNewColumn()" [disabled]="!columnIdentifier(newColumnDraft.name)">Dodaj kolumnę</button><button *ngIf="modal==='changeType'" class="btn btn-primary" (click)="saveColumnType()" [disabled]="changeTypeDraft===changingColumn?.dataType">Zmień rodzaj danych</button><button *ngIf="modal==='employee'&&employeePanel!=='security'" class="btn btn-primary" [disabled]="employeeAccountBusy" (click)="saveEmployee()">Zapisz użytkownika</button></footer>
   </section>
 </div>
 </ng-template>
@@ -345,7 +472,7 @@
       </dl>
       <fieldset [disabled]="accountBusy">
         <legend>Zmień hasło</legend>
-        <p>Po zmianie hasła zaloguj się ponownie. Pozostałe sesje też zostaną zakończone.</p>
+        <p>Po zmianie hasła możesz pracować dalej w tej karcie. Pozostałe sesje zostaną zakończone.</p>
         <input class="visually-hidden" name="username" autocomplete="username" [value]="accountLogin" readonly tabindex="-1" aria-hidden="true">
         <label>Bieżące hasło<input class="form-control" name="currentPassword" type="password" autocomplete="current-password" [(ngModel)]="currentPassword" maxlength="256" required></label>
         <label>Nowe hasło<input class="form-control" name="newPassword" type="password" autocomplete="new-password" [(ngModel)]="newPassword" maxlength="256" required></label>
@@ -376,7 +503,8 @@
       <label>Wyloguj po tylu minutach bezczynności
         <input class="form-control" name="idleMinutes" type="number" min="1" max="60" step="1" [(ngModel)]="sessionPolicyMinutes" [disabled]="sessionPolicyBusy" required>
       </label>
-      <label class="zl-policy-check"><input type="checkbox" name="requireOtp" [(ngModel)]="sessionPolicyRequireOtp" [disabled]="sessionPolicyBusy"> Wymagaj 2FA na wszystkich kontach</label>
+      <label class="zl-policy-check"><input type="checkbox" name="requireOtp" [(ngModel)]="sessionPolicyRequireOtp" [disabled]="sessionPolicyBusy||!otpEnabled"> Wymagaj 2FA na wszystkich kontach</label>
+      <p *ngIf="!otpEnabled">Aby wymagać 2FA od wszystkich, najpierw włącz je w ustawieniach swojego konta.</p>
       <p *ngIf="sessionPolicyRequireOtp">Osoby bez 2FA zostaną wylogowane i skonfigurują je przy następnym logowaniu.</p>
       <p *ngIf="sessionPolicyError" class="alert alert-danger" role="alert">{{sessionPolicyError}}</p>
     </div>
@@ -401,7 +529,7 @@
       <label *ngIf="twoFactorMode==='disable'||twoFactorEnrollment">Kod z aplikacji uwierzytelniającej
         <input class="form-control" name="twoFactorCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" [(ngModel)]="twoFactorCode" required>
       </label>
-      <p>Po zapisaniu zmiany zaloguj się ponownie.</p>
+      <p>Po zapisaniu zmiany możesz pracować dalej w tej karcie. Pozostałe sesje zostaną zakończone.</p>
       <p *ngIf="twoFactorError" class="alert alert-danger" role="alert">{{twoFactorError}}</p>
     </div>
     <footer class="dialog-foot">

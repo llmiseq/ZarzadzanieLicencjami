@@ -1,4 +1,5 @@
-import { Observable, timeout } from 'rxjs';
+import { Observable, catchError, throwError, timeout } from 'rxjs';
+import { recordInteractiveActivity } from './auth.interceptor';
 import { ReportsComponent } from './reports.component';
 import { GeneralSettingsComponent } from './general-settings.component';
 import { AdminArchiveComponent } from './admin-archive.component';
@@ -58,7 +59,13 @@ export class AppComponent implements OnInit, OnDestroy {
   filterDrafts:QueryFilter[]=[]; filterLogic:'AND'|'OR'='AND'; createError='';
   sidebarCollapsed=localStorage.getItem(this.sidebarPreferenceKey())==='true'; tableListCollapsed=localStorage.getItem('zl-table-list-collapsed')==='true'; tablePickerSearch=''; draggedColumnIndex=-1;
   editingColumn:Column|null=null; changingColumn:Column|null=null; changeTypeDraft=''; newColumnDraft:Column=NEW_COLUMN(); columnDraft={isPrimaryKey:false,isNullable:true,isUnique:false,defaultValue:''};
-  editingEmployeeId:string|null=null; employeeColumnDraft:Record<string,string[]>={};
+  editingEmployeeId:string|null=null;
+  employeeColumnDraft:Record<string,string[]>={};
+  employeePanel:'profile'|'tables'|'permissions'|'security'='profile';
+  employeeTableSearch='';
+  employeeAccountBusy=false;
+  employeePage=1;
+  readonly employeePageSize=20;
   draft:Record<string,unknown>={}; editingKey:unknown=null; originalRecord:Record<string,unknown>|null=null; pendingRecordChanges:{name:string;before:unknown;after:unknown;type:string}[]=[]; confirmingRecordChanges=false; employees:Employee[]=[]; employeeSearch=''; tableManagementSearch=''; auditSearch=''; employeeDraft:Partial<Employee>={firstName:'',lastName:'',department:'',position:'',description:'',extraFields:'{}',tableIds:[]}; auditRows:AuditItem[]=[]; activityDays:ActivityDay[]=[]; selectedAuditEvent:AuditItem|null=null; readonly permissionGroups=PERMISSION_GROUPS; currentPermissions:string[]=[]; simulatedAccess:{employee:string;employeeId:string;department:string;note:string;permissions:string[];tables:{tableId:string;tableName:string;total:number;columns:string[];rows:Record<string,unknown>[]}[]}|null=null; simulatingAccess=false;
   recordAttachments:RecordAttachment[]=[]; pendingRecordFiles:File[]=[]; pendingRecordLinks:{name:string;url:string}[]=[]; pendingRecordKey:unknown=null; attachmentPreviewUrl=''; attachmentPreviewName=''; attachmentsLoading=false; attachmentBusy=false; attachmentMessage=''; showResourceLinkForm=false; resourceLinkName=''; resourceLinkUrl='';
   manageSection:'tables'|'archive'='tables'; archiveConfigTableId=''; archiveSettings:ArchiveFieldRule[]=[]; archiveConfigLoading=false; archiveConfigDirty=false; archiveTableSearch='';
@@ -133,12 +140,14 @@ export class AppComponent implements OnInit, OnDestroy {
     if(!event.isTrusted||!this.loggedIn||document.visibilityState!=='visible'||now-this.pointerSampleAt<2000)return;
     this.pointerSampleAt=now;
     this.activityPending=true;
+    recordInteractiveActivity();
   };
   private idleDeadline=0;
   private sessionDeadline=0;
   private sessionTimer:number|undefined;
   private activityPending=false;
   private sessionCheckBusy=false;
+  private sessionGeneration=0;
   private lastSessionCheck=0;
   private signingOut=false;
 
@@ -154,9 +163,11 @@ export class AppComponent implements OnInit, OnDestroy {
   @HostListener('document:pointerdown',['$event'])
   @HostListener('document:keydown',['$event'])
   @HostListener('document:wheel',['$event'])
+  @HostListener('document:input',['$event'])
   noteSessionActivity(event:Event){
     if(!this.loggedIn||!event.isTrusted||document.visibilityState!=='visible')return;
     this.activityPending=true;
+    recordInteractiveActivity();
     this.checkSession();
   }
 
@@ -175,19 +186,30 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   private checkSession(force=false){
-    if(!this.loggedIn||this.signingOut||this.sessionCheckBusy||document.visibilityState!=='visible')return;
+    if(!this.loggedIn||this.signingOut||this.accountBusy||this.twoFactorBusy||this.sessionCheckBusy||document.visibilityState!=='visible')return;
     const now=performance.now();
     const expiredLocally=now>=Math.min(this.idleDeadline,this.sessionDeadline);
     const activityNearExpiry=this.activityPending&&this.idleDeadline-now<=30_000;
-    if(!expiredLocally&&!activityNearExpiry&&!force&&now-this.lastSessionCheck<25_000)return;
+    if(!expiredLocally&&!activityNearExpiry&&!force&&now-this.lastSessionCheck<(this.activityPending?15_000:30_000))return;
     this.lastSessionCheck=now;
     this.sessionCheckBusy=true;
     const active=this.activityPending;
     this.activityPending=false;
+    const generation=this.sessionGeneration;
     const request:Observable<SessionDeadlines>=active?this.api.markActive():this.api.session();
-    request.pipe(timeout(10_000)).subscribe({
-      next:session=>{this.sessionCheckBusy=false;this.setSessionDeadlines(session);},
+    request.pipe(
+      timeout(10_000),
+      catchError(error=>active&&error.status===401
+        ? this.api.session().pipe(timeout(10_000))
+        : throwError(()=>error))
+    ).subscribe({
+      next:session=>{
+        if(generation!==this.sessionGeneration)return;
+        this.sessionCheckBusy=false;
+        this.setSessionDeadlines(session);
+      },
       error:error=>{
+        if(generation!==this.sessionGeneration)return;
         this.sessionCheckBusy=false;
         if(error.status===401)this.leaveSession('expired');
         else this.activityPending||=active;
@@ -195,7 +217,18 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
-  private leaveSession(reason:'expired'|'password'|'two-factor'|'logout'){
+  private invalidateSessionCheck(){
+    this.sessionGeneration++;
+    this.sessionCheckBusy=false;
+  }
+
+  private acceptReplacementSession(session:AuthSession){
+    this.setSessionDeadlines(session);
+    this.activityPending=false;
+    this.lastSessionCheck=performance.now();
+  }
+
+  private leaveSession(reason:'expired'|'logout'){
     this.signingOut=true;
     this.accountHandoff=null;
     this.recoveryCodes=[];
@@ -224,8 +257,14 @@ export class AppComponent implements OnInit, OnDestroy {
       return;
     }
     this.accountBusy=true;
+    this.invalidateSessionCheck();
     this.api.changePassword(this.currentPassword,this.newPassword,this.otpEnabled?this.accountOtp:null).subscribe({
-      next:()=>this.leaveSession('password'),
+      next:session=>{
+        this.acceptReplacementSession(session);
+        this.accountBusy=false;
+        this.closeAccount();
+        this.ok('Zmieniono hasło. Pozostałe sesje zostały zakończone.');
+      },
       error:error=>{
         this.accountBusy=false;
         if(error.status===401){this.leaveSession('expired');return;}
@@ -241,7 +280,10 @@ export class AppComponent implements OnInit, OnDestroy {
     this.sessionPolicyMinutes=null;
     this.api.sessionPolicy().subscribe({
       next:policy=>{this.sessionPolicyMinutes=policy.idleMinutes;this.sessionPolicyRequireOtp=policy.requireOtp;this.sessionPolicyBusy=false;},
-      error:error=>{this.sessionPolicyError=this.requestMessage(error,'Nie udało się odczytać ustawień.');this.sessionPolicyBusy=false;}
+      error:error=>{
+        this.sessionPolicyBusy=false;
+        this.showSessionPolicyError(error,'Nie udało się odczytać ustawień.');
+      }
     });
   }
 
@@ -263,9 +305,18 @@ export class AppComponent implements OnInit, OnDestroy {
       },
       error:error=>{
         this.sessionPolicyBusy=false;
-        this.sessionPolicyError=this.requestMessage(error,'Nie udało się zapisać limitu.');
+        this.showSessionPolicyError(error,'Nie udało się zapisać limitu.');
       }
     });
+  }
+
+  private showSessionPolicyError(error:HttpErrorResponse,fallback:string){
+    if(error.status===401){
+      this.sessionPolicyError='Sesja nie jest już aktywna. Zaloguj się ponownie.';
+      this.checkSession(true);
+    }else if(error.status===403){
+      this.sessionPolicyError='Tylko administrator może zmieniać ustawienia sesji.';
+    }else this.sessionPolicyError=this.requestMessage(error,fallback);
   }
 
   openTwoFactor(mode:'enable'|'disable'){
@@ -300,8 +351,14 @@ export class AppComponent implements OnInit, OnDestroy {
       });
       return;
     }
+    this.invalidateSessionCheck();
     this.api.changeTwoFactor(mode,this.twoFactorPassword,this.twoFactorCode).subscribe({
-      next:()=>this.leaveSession('two-factor'),
+      next:session=>{
+        this.acceptReplacementSession(session);
+        this.twoFactorBusy=false;
+        this.closeTwoFactor();
+        this.ok(session.otpEnabled?'Włączono 2FA.':'Wyłączono 2FA.');
+      },
       error:onError
     });
   }
@@ -311,8 +368,6 @@ export class AppComponent implements OnInit, OnDestroy {
     this.zone.runOutsideAngular(()=>document.addEventListener('pointermove',this.trackPointer,{passive:true}));
     const reason=new URLSearchParams(window.location.search).get('session');
     if(reason==='expired')this.authError='Sesja wygasła. Zaloguj się ponownie.';
-    if(reason==='password')this.authError='Hasło zostało zmienione. Zaloguj się ponownie.';
-    if(reason==='two-factor')this.authError='Zapisano ustawienia 2FA. Zaloguj się ponownie. Jeśli 2FA jest włączone, użyj następnego kodu z aplikacji.';
     this.api.session().subscribe({
       next:session=>this.applySession(session),
       error:error=>{
@@ -373,7 +428,21 @@ export class AppComponent implements OnInit, OnDestroy {
         this.newPasswordRequired=this.recoveryMode=this.otpRequired=false;
         this.otpCode=this.otpEnrollmentKey='';
         this.otpEnrollmentQr=null;
-        this.applySession(result);
+        // A successful password response alone does not prove the browser stored the cookie.
+        this.authBusy=true;
+        this.api.session().pipe(timeout(10_000)).subscribe({
+          next:session=>{
+            this.authBusy=false;
+            this.applySession({...session,recoveryCodes:result.recoveryCodes});
+          },
+          error:error=>{
+            this.authBusy=false;
+            this.recoveryCodes=result.recoveryCodes||[];
+            this.authError=error.status===401
+              ? 'Przeglądarka nie przekazała ciasteczka sesji. Lokalnie otwórz aplikację pod http://localhost:4200. Na serwerze użyj adresu HTTPS.'
+              : 'Nie udało się potwierdzić sesji. Sprawdź połączenie i spróbuj ponownie.';
+          }
+        });
       },
       error:error=>{
         this.authBusy=false;
@@ -396,16 +465,30 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   resetEmployeeCredentials(employee:Employee,resetOtp=false){
+    if(this.employeeAccountBusy)return;
     if(resetOtp&&!confirm('Potwierdź tożsamość pracownika przed usunięciem jego 2FA. Kontynuować?'))return;
     if(!confirm('Wydać nowe hasło tymczasowe? Dotychczasowe sesje i kody odzyskiwania przestaną działać.'))return;
-    this.api.resetEmployeeCredentials(employee.id,resetOtp).subscribe({next:handoff=>this.accountHandoff=handoff,error:error=>this.fail(error)});
+    this.employeeAccountBusy=true;
+    this.api.resetEmployeeCredentials(employee.id,resetOtp).subscribe({
+      next:handoff=>{
+        this.employeeAccountBusy=false;
+        this.accountHandoff=handoff;
+        this.loadEmployees();
+      },
+      error:error=>this.failEmployeeAction(error)
+    });
   }
 
   renewEmployeeRecovery(employee:Employee){
+    if(this.employeeAccountBusy)return;
     if(!confirm('Unieważnić dotychczasowe kody odzyskiwania tego użytkownika?'))return;
+    this.employeeAccountBusy=true;
     this.api.renewEmployeeRecovery(employee.id).subscribe({
-      next:()=>this.ok('Użytkownik otrzyma nowe kody po zalogowaniu.'),
-      error:error=>this.fail(error)
+      next:()=>{
+        this.employeeAccountBusy=false;
+        this.ok('Użytkownik otrzyma nowe kody po zalogowaniu.');
+      },
+      error:error=>this.failEmployeeAction(error)
     });
   }
 
@@ -469,7 +552,7 @@ export class AppComponent implements OnInit, OnDestroy {
   loadCurrentAccess(){if(this.isAdmin){this.currentPermissions=[];this.loadDashboardActivity();return;}this.api.currentAccess().subscribe({next:value=>{this.currentPermissions=value.permissions||[];this.loadDashboardActivity();if(this.workspaceMode==='reports'&&!this.canExport||this.workspaceMode==='notifications'&&!this.canAccess('notifications.view')||this.workspaceMode==='audit'&&!this.canAccess('archive.logs')||this.workspaceMode==='archive'&&!this.canAccess('archive.documents.preview')&&!this.canAccess('archive.documents.download')&&!this.canAccess('archive.documents'))this.showBrowse();},error:()=>{this.currentPermissions=[];this.dashboardActivity=[];}});}
   permissionEnabled(permission:string){try{return (JSON.parse(this.employeeDraft.permissionsJson||'[]') as string[]).includes(permission);}catch{return false;}}
   setPermission(permission:string,enabled:boolean){let values:string[];try{values=JSON.parse(this.employeeDraft.permissionsJson||'[]');}catch{values=[];}values=enabled?[...new Set([...values,permission])]:values.filter(value=>value!==permission);this.employeeDraft.permissionsJson=JSON.stringify(values);}
-  permissionGroupEnabled(keys:[string,string][]){return keys.some(([key])=>this.permissionEnabled(key));}
+  employeePermissionCount(keys:[string,string][]){return keys.filter(([key])=>this.permissionEnabled(key)).length;}
   permissionLabel(permission:string){return PERMISSION_GROUPS.flatMap(group=>group.keys).find(([key])=>key===permission)?.[1]||permission;}
   setPermissionGroup(keys:[string,string][],enabled:boolean){keys.forEach(([key])=>this.setPermission(key,enabled));if(!enabled){if(keys.some(([key])=>key.startsWith('tables.columns.')))this.setPermission('tables.structure',false);if(keys.some(([key])=>key.startsWith('archive.documents.')))this.setPermission('archive.documents',false);}}
   setTheme(){document.documentElement.setAttribute('data-bs-theme',this.dark?'dark':'light');localStorage.setItem('zl-theme',this.dark?'dark':'light');}
@@ -695,7 +778,27 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
   archiveDefaultLabel(value:unknown){if(value===null||value===undefined)return 'Brak wartości';if(typeof value==='boolean')return value?'Tak':'Nie';if(value==='CURRENT_DATE')return 'Aktualna data';if(value==='CURRENT_TIME')return 'Aktualna godzina';if(value==='CURRENT_TIMESTAMP')return 'Aktualna data i godzina';return String(value);}
-  get filteredEmployees(){const query=this.employeeSearch.trim().toLocaleLowerCase();return this.employees.filter(employee=>!query||`${employee.firstName} ${employee.lastName} ${employee.department} ${employee.position} ${employee.id} ${employee.description}`.toLocaleLowerCase().includes(query));}
+  get filteredEmployees(){
+    const query=this.employeeSearch.trim().toLocaleLowerCase('pl');
+    return this.employees.filter(employee=>!query
+      ||[employee.firstName,employee.lastName,employee.login,employee.department,employee.position,employee.id,employee.description]
+        .join(' ').toLocaleLowerCase('pl').includes(query));
+  }
+
+  get employeePageCount(){return Math.max(1,Math.ceil(this.filteredEmployees.length/this.employeePageSize));}
+  get currentEmployeePage(){return Math.min(this.employeePage,this.employeePageCount);}
+  get visibleEmployees(){
+    const start=(this.currentEmployeePage-1)*this.employeePageSize;
+    return this.filteredEmployees.slice(start,start+this.employeePageSize);
+  }
+
+  get editedEmployee(){return this.employees.find(employee=>employee.id===this.editingEmployeeId);}
+  get filteredEmployeeTables(){
+    const query=this.employeeTableSearch.trim().toLocaleLowerCase('pl');
+    return this.tables.filter(table=>!query||[table.name,table.description].join(' ').toLocaleLowerCase('pl').includes(query));
+  }
+
+  trackEmployee(_index:number,employee:Employee){return employee.id;}
   get filteredActivityDays(){const query=this.auditSearch.trim().toLocaleLowerCase();if(!query)return this.activityDays;return this.activityDays.map(day=>({...day,users:day.users.map(user=>({...user,sessions:user.sessions.filter(session=>`${user.actor||'nieustalona tożsamość'} ${user.department||''} ${user.employeeId||''} ${session.events.map(event=>`${this.operationLabel(event.operation)} ${event.operation} ${event.tableName||''} ${event.details}`).join(' ')}`.toLocaleLowerCase().includes(query))})).filter(user=>user.sessions.length)})).filter(day=>day.users.length);}
   operationLabel(operation:string){return ({READ:'odczytał dane',SEARCH:'wyszukał dane',EXPORT:'wyeksportował dane',ROW_CREATE:'dodał rekord',ROW_UPDATE:'edytował rekord',ROW_DELETE:'usunął rekord',ROW_ARCHIVE_BATCH:'zarchiwizował rekordy',ARCHIVE_CONFIG_CHANGE:'zmienił reguły archiwizacji',TABLE_CREATE:'utworzył tabelę',TABLE_UPDATE:'zmienił tabelę',TABLE_DELETE:'usunął tabelę',SCHEMA_ADD_COLUMN:'dodał kolumnę',SCHEMA_DROP_COLUMN:'usunął kolumnę',SCHEMA_RENAME_COLUMN:'zmienił nazwę kolumny',SCHEMA_CHANGE_TYPE:'zmienił typ kolumny',SCHEMA_COLUMN_PROPERTIES:'zmienił właściwości kolumny',SCHEMA_REORDER_COLUMNS:'zmienił kolejność kolumn',EMPLOYEE_CREATE:'dodał użytkownika',EMPLOYEE_ACCESS_CHANGE:'zmienił dostęp użytkownika'} as Record<string,string>)[operation]||operation;}
   private buildActivityDays(events:AuditItem[]):ActivityDay[]{
@@ -846,16 +949,97 @@ export class AppComponent implements OnInit, OnDestroy {
   openResourceValue(value:unknown){if(typeof value==='string'&&/^https:\/\//i.test(value))window.open(value,'_blank','noopener,noreferrer');}
   exportCsv(){if(!this.selected)return;this.api.export(this.selected.id,this.search,this.sort,this.descending,this.effectiveFilters(),this.filterLogic,this.viewSettings.activeOnlyByDefault&&!this.showOnlyActive).subscribe({next:blob=>{const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download=this.selected!.name+'.csv';anchor.click();URL.revokeObjectURL(url);this.ok('Eksport CSV został pobrany.');},error:e=>this.fail(e)});}
   loadEmployees(){this.api.employees().subscribe({next:v=>this.employees=v,error:e=>this.fail(e)});}
-  newEmployee(){this.closeAttachmentPreview();this.editingEmployeeId=null;this.employeeColumnDraft={};this.employeeDraft={firstName:'',lastName:'',department:'',position:'',description:'',extraFields:'{}',permissionsJson:'["records.edit","records.archive"]',tableIds:[]};this.modal='employee';}
-  editEmployee(e:Employee){this.editingEmployeeId=e.id;this.employeeColumnDraft={};for(const grant of e.grants||[])if(grant.columnsJson){try{this.employeeColumnDraft[grant.managedTableId]=JSON.parse(grant.columnsJson);}catch{this.employeeColumnDraft[grant.managedTableId]=[];}}this.employeeDraft={...e,tableIds:e.grants?.map(g=>g.managedTableId)||[]};this.modal='employee';}
+  private openEmployeeEditor(){
+    this.employeePanel='profile';
+    this.employeeTableSearch='';
+    this.dismissAlert();
+    this.modal='employee';
+  }
+
+  newEmployee(){
+    this.closeAttachmentPreview();
+    this.editingEmployeeId=null;
+    this.employeeColumnDraft={};
+    this.employeeDraft={firstName:'',lastName:'',department:'',position:'',description:'',extraFields:'{}',
+      permissionsJson:'["records.edit","records.archive"]',tableIds:[]};
+    this.openEmployeeEditor();
+  }
+
+  editEmployee(employee:Employee){
+    this.editingEmployeeId=employee.id;
+    this.employeeColumnDraft={};
+    for(const grant of employee.grants||[]){
+      if(!grant.columnsJson)continue;
+      try{this.employeeColumnDraft[grant.managedTableId]=JSON.parse(grant.columnsJson);}
+      catch{this.employeeColumnDraft[grant.managedTableId]=[];}
+    }
+    this.employeeDraft={...employee,tableIds:employee.grants?.map(grant=>grant.managedTableId)||[]};
+    this.openEmployeeEditor();
+  }
+
   toggleEmployeeTableAccess(tableId:string){const current=this.employeeDraft.tableIds||[];const removing=current.includes(tableId);this.employeeDraft.tableIds=removing?current.filter(id=>id!==tableId):[...current,tableId];if(removing){const next={...this.employeeColumnDraft};delete next[tableId];this.employeeColumnDraft=next;}}
   employeeColumnChecked(tableId:string,columnName:string){if(!(this.employeeDraft.tableIds||[]).includes(tableId))return false;const explicit=this.employeeColumnDraft[tableId];return explicit===undefined||explicit.includes(columnName);}
   setEmployeeColumnAccess(tableId:string,columnName:string,checked:boolean){const table=this.tables.find(item=>item.id===tableId);if(!table)return;const existing=this.employeeColumnDraft[tableId]??table.columns.map(column=>column.name);const values=checked?[...new Set([...existing,columnName])]:existing.filter(name=>name!==columnName);const next={...this.employeeColumnDraft};if(values.length===table.columns.length)delete next[tableId];else next[tableId]=values;this.employeeColumnDraft=next;}
   employeeColumnSummary(tableId:string){const table=this.tables.find(item=>item.id===tableId);if(!table)return 'Brak kolumn';const explicit=this.employeeColumnDraft[tableId];return explicit===undefined?'Wszystkie kolumny':`${explicit.length} z ${table.columns.length} kolumn`;}
-  employeeGrantColumnSummary(employee:Employee){const limited=(employee.grants||[]).filter(grant=>!!grant.columnsJson).length;return limited?`${limited} tabel z ograniczonymi kolumnami`:'Pełny dostęp do kolumn';}
-  employeeGrantedColumnNames(grant:{managedTableId:string;columnsJson?:string|null}){const table=this.tables.find(item=>item.id===grant.managedTableId);if(!grant.columnsJson)return table?.columns.map(column=>column.name).join(', ')||'Wszystkie kolumny';try{const names=JSON.parse(grant.columnsJson) as string[];return names.length?names.join(', '):'Brak przyznanych kolumn';}catch{return 'Nieprawidłowa konfiguracja';}}
-  saveEmployee(){let permissions:string[]=[];try{permissions=JSON.parse(this.employeeDraft.permissionsJson||'[]');}catch{this.fail({error:{message:'Ustawienia uprawnień są nieprawidłowe.'}});return;}const body={firstName:this.employeeDraft.firstName||'',lastName:this.employeeDraft.lastName||'',department:this.employeeDraft.department||'',position:this.employeeDraft.position||'',description:this.employeeDraft.description||'',extraFields:this.employeeDraft.extraFields||'{}',tableIds:this.employeeDraft.tableIds||[],tableColumns:this.employeeColumnDraft,permissions};if(this.editingEmployeeId){this.api.updateEmployee(this.editingEmployeeId,body).subscribe({next:()=>{this.modal='';this.loadEmployees();this.ok('Dane użytkownika i uprawnienia zostały zapisane.');},error:e=>this.fail(e)});return;}this.api.addEmployee(body).subscribe({next:e=>{this.modal='';this.loadEmployees();this.accountHandoff=e.handoff;this.ok('Dodano użytkownika.');},error:e=>this.fail(e)});}
-  removeEmployee(e:Employee){if(!confirm(`Usunąć ${e.firstName} ${e.lastName}?`))return;this.api.removeEmployee(e.id).subscribe({next:()=>this.loadEmployees(),error:x=>this.fail(x)});}
+  private failEmployeeAction(error:unknown){
+    this.employeeAccountBusy=false;
+    this.fail(error);
+  }
+
+  saveEmployee(){
+    if(this.employeeAccountBusy)return;
+    const firstName=this.employeeDraft.firstName?.trim()||'';
+    const lastName=this.employeeDraft.lastName?.trim()||'';
+    if(!firstName||!lastName){
+      this.employeePanel='profile';
+      this.fail({error:{message:'Wpisz imię i nazwisko użytkownika.'}});
+      return;
+    }
+    let permissions:string[];
+    try{permissions=JSON.parse(this.employeeDraft.permissionsJson||'[]');}
+    catch{
+      this.employeePanel='permissions';
+      this.fail({error:{message:'Ustawienia uprawnień są nieprawidłowe.'}});
+      return;
+    }
+    const body={
+      firstName,lastName,department:this.employeeDraft.department||'',position:this.employeeDraft.position||'',
+      description:this.employeeDraft.description||'',extraFields:this.employeeDraft.extraFields||'{}',
+      tableIds:this.employeeDraft.tableIds||[],tableColumns:this.employeeColumnDraft,permissions
+    };
+    this.employeeAccountBusy=true;
+    if(this.editingEmployeeId){
+      this.api.updateEmployee(this.editingEmployeeId,body).subscribe({
+        next:()=>this.finishEmployeeSave('Dane użytkownika i uprawnienia zostały zapisane.'),
+        error:error=>this.failEmployeeAction(error)
+      });
+    }else{
+      this.api.addEmployee(body).subscribe({
+        next:result=>{
+          this.accountHandoff=result.handoff;
+          this.finishEmployeeSave('Dodano użytkownika.');
+        },
+        error:error=>this.failEmployeeAction(error)
+      });
+    }
+  }
+
+  private finishEmployeeSave(message:string){
+    this.employeeAccountBusy=false;
+    this.modal='';
+    this.loadEmployees();
+    this.ok(message);
+  }
+
+  removeEmployee(employee:Employee){
+    if(this.employeeAccountBusy||!confirm(`Usunąć konto: ${employee.firstName} ${employee.lastName}?`))return;
+    this.employeeAccountBusy=true;
+    this.api.removeEmployee(employee.id).subscribe({
+      next:()=>this.finishEmployeeSave('Usunięto konto użytkownika.'),
+      error:error=>this.failEmployeeAction(error)
+    });
+  }
+
   loadAudit(){this.api.audit(1,500).subscribe({next:r=>{this.auditRows=r.items;this.activityDays=this.buildActivityDays(r.items);},error:e=>this.fail(e)});}
   simulateUserAccess(event:AuditItem){if(!event.employeeId)return;this.simulatingAccess=true;this.simulatedAccess=null;this.api.simulateAccess(event.employeeId).subscribe({next:value=>{this.simulatedAccess=value;this.simulatingAccess=false;this.modal='simulateAccess';},error:e=>{this.simulatingAccess=false;this.fail(e);}});}
   copy(value:unknown){navigator.clipboard.writeText(String(value??''));this.ok('Wartość skopiowana.');}

@@ -1,5 +1,12 @@
 # Historia zmian
 
+## 1.5.0
+
+- Uporządkowano katalog użytkowników. Lista ma wyszukiwanie po loginie i stronicowanie, a okno zarządzania rozdziela profil, dostęp do tabel, uprawnienia i bezpieczeństwo konta.
+- Uporządkowano wybór kolumn i funkcji. Operacje resetowania hasła, 2FA i kodów odzyskiwania są dostępne w zakładce bezpieczeństwa konta.
+- Poprawiono obsługę ciasteczek na lokalnym adresie HTTP w trybie Development. Pulpit otwiera się po potwierdzeniu sesji przez API.
+- Zmiana hasła lub 2FA wydaje nową sesję w bieżącej przeglądarce i unieważnia poprzednie sesje. Zapis limitu bezczynności aktualizuje sesję administratora.
+
 ## 1.4.0 · 23 listopada 2026
 
 - Dodano reguły powiadomień o interakcjach i incydentach, pogrupowane na aktywność użytkowników, zmiany danych i bezpieczeństwo. Reguły mogą reagować na progi liczby zdarzeń lub rekordów w konfigurowanym oknie czasu i są oceniane osobno dla każdego wykonawcy.

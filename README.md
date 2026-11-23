@@ -2,7 +2,7 @@
 
 Aplikacja do katalogowania licencji w **tabelach definiowanych przez administratora**. Nie narzuca wspólnego schematu licencji dla wszystkich usług. Administrator projektuje kolumny w interfejsie, a backend tworzy fizyczną tabelę PostgreSQL i zapisuje jej metadane w tabelach systemowych.
 
-> **Wersja 1.4.0.** Aplikacja obejmuje dynamiczne tabele i rekordy, uprawnienia użytkowników, konfigurowalne powiadomienia, bufor zmian, archiwizację, historię, dziennik zdarzeń, załączniki oraz eksporty PDF/CSV. Pakiet przekazania klientowi zawiera [dokumentację techniczną i wdrożeniową w Wordzie](docs/DOKUMENTACJA_TECHNICZNA.docx), [instrukcję obsługi w Wordzie](docs/INSTRUKCJA_OBSLUGI.docx), [prezentację klienta w PowerPoint](docs/PREZENTACJA_KLIENTA.pptx) oraz [pakiet ZIP](docs/PAKIET_KLIENTA_LICENSE_MANAGER_1.3.0.zip) (przed przekazaniem zaktualizuj pakiet do 1.4.0). Zakres i historia wydania są opisane również w [CHANGELOG.md](docs/CHANGELOG.md).
+> **Wersja 1.5.0.** Aplikacja obejmuje dynamiczne tabele i rekordy, uprawnienia użytkowników, konfigurowalne powiadomienia, bufor zmian, archiwizację, historię, dziennik zdarzeń, załączniki oraz eksporty PDF/CSV. Pakiet przekazania klientowi zawiera [dokumentację techniczną i wdrożeniową w Wordzie](docs/DOKUMENTACJA_TECHNICZNA.docx), [instrukcję obsługi w Wordzie](docs/INSTRUKCJA_OBSLUGI.docx), [prezentację klienta w PowerPoint](docs/PREZENTACJA_KLIENTA.pptx) oraz [pakiet ZIP](docs/PAKIET_KLIENTA_LICENSE_MANAGER_1.3.0.zip) (archiwalne wydanie 1.3.0). Zakres i historia wydania są opisane również w [CHANGELOG.md](docs/CHANGELOG.md).
 
 ## Technologie
 

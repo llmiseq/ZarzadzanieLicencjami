@@ -25,10 +25,10 @@ export class ApiService {
     return this.http.post<OtpEnrollment>(`${this.base}/auth/two-factor/begin`,{currentPassword});
   }
   changeTwoFactor(operation:'enable'|'disable',currentPassword:string,otp:string) {
-    return this.http.post<void>(`${this.base}/auth/two-factor/${operation}`,{currentPassword,otp});
+    return this.http.post<AuthSession>(`${this.base}/auth/two-factor/${operation}`,{currentPassword,otp});
   }
   changePassword(currentPassword:string,newPassword:string,otp:string|null) {
-    return this.http.post<void>(`${this.base}/auth/password`,{currentPassword,newPassword,otp});
+    return this.http.post<AuthSession>(`${this.base}/auth/password`,{currentPassword,newPassword,otp});
   }
   logout() { return this.http.post<void>(`${this.base}/auth/logout`,{}); }
   resetEmployeeCredentials(id:string,resetOtp=false) { return this.http.post<AccountHandoff>(`${this.base}/auth/employees/${id}/reset`,{},{params:{resetOtp}}); }

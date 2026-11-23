@@ -1,6 +1,6 @@
 # Dokumentacja techniczna Zarządzanie Licencjami
 
-**Stan kodu:** wydanie 1.4.0.
+**Stan kodu:** wydanie 1.5.0.
 
 **Zakres:** aplikacja webowa, REST API, model PostgreSQL, wdrożenie kontenerowe i główne przepływy danych.
 

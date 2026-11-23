@@ -30,17 +30,45 @@ builder.Services.AddSingleton<OtpQr>();
 var dataProtection = builder.Services.AddDataProtection().SetApplicationName("Zarządzanie Licencjami");
 if (builder.Configuration["Authentication:KeyDirectory"] is { Length: > 0 } keyDirectory)
     dataProtection.PersistKeysToFileSystem(Directory.CreateDirectory(keyDirectory));
-var secureCookies = !builder.Environment.IsDevelopment() || !builder.Configuration.GetValue<bool>("Authentication:AllowLocalHttp");
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
+const string loopbackCookieScheme = "ZL.LocalDevelopment";
+var allowLoopbackHttp = builder.Environment.IsDevelopment()
+    && builder.Configuration.GetValue("Authentication:AllowLocalHttp", true);
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        ConfigureSessionCookie(options);
+        options.Cookie.Name = "__Host-ZL.Session";
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        if (allowLoopbackHttp)
+            options.ForwardDefaultSelector = context => IsHttpLoopback(context.Request) ? loopbackCookieScheme : null;
+    })
+    .AddCookie(loopbackCookieScheme, options =>
+    {
+        ConfigureSessionCookie(options);
+        options.Cookie.Name = "ZL.DevSession";
+        options.Cookie.SecurePolicy = CookieSecurePolicy.None;
+    });
+
+static bool IsHttpLoopback(HttpRequest request)
 {
-    options.Cookie.Name = secureCookies ? "__Host-ZL.Session" : "ZL.DevSession";
+    if (request.IsHttps) return false;
+    var host = request.Host.Host.Trim('[', ']');
+    return string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+        || System.Net.IPAddress.TryParse(host, out var address) && System.Net.IPAddress.IsLoopback(address);
+}
+
+static void ConfigureSessionCookie(CookieAuthenticationOptions options)
+{
     options.Cookie.HttpOnly = true;
-    options.Cookie.SecurePolicy = secureCookies ? CookieSecurePolicy.Always : CookieSecurePolicy.None;
     options.Cookie.SameSite = SameSiteMode.Strict;
     options.Cookie.Path = "/";
     options.ExpireTimeSpan = AccountSessions.MaximumLifetime;
     options.SlidingExpiration = false;
-    options.Events.OnRedirectToLogin = context => { context.Response.StatusCode = 401; return Task.CompletedTask; };
+    options.Events.OnRedirectToLogin = async context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        await context.Response.WriteAsJsonAsync(new { code = "SESSION_ENDED", message = "Sesja nie jest już aktywna. Zaloguj się ponownie." });
+    };
     options.Events.OnRedirectToAccessDenied = context => { context.Response.StatusCode = 403; return Task.CompletedTask; };
     options.Events.OnValidatePrincipal = async context =>
     {
@@ -49,7 +77,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         if (session is null) context.RejectPrincipal();
         else context.HttpContext.Items[typeof(ValidatedSession)] = session;
     };
-});
+}
 builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(options =>
 {
@@ -94,6 +122,27 @@ app.Use(async (context, next) =>
     }
 });
 app.UseAuthorization();
+app.Use(async (context, next) =>
+{
+    // Requests started by a recent browser interaction provide a backup to the heartbeat.
+    if (context.Request.Path.StartsWithSegments("/api") && !context.Request.Path.StartsWithSegments("/api/auth")
+        && context.Request.Headers["X-ZL-Interactive"] == "1"
+        && context.Items[typeof(ValidatedSession)] is ValidatedSession session
+        && DateTimeOffset.UtcNow - session.LastActiveAt >= TimeSpan.FromSeconds(10))
+    {
+        try
+        {
+            var sessions = context.RequestServices.GetRequiredService<AccountSessions>();
+            await sessions.MarkActiveAsync(session, context.RequestAborted);
+        }
+        catch (Exception ex) when (!context.RequestAborted.IsCancellationRequested)
+        {
+            context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("SessionActivity")
+                .LogWarning(ex, "Could not record interaction for API request {RequestId}.", context.TraceIdentifier);
+        }
+    }
+    await next();
+});
 app.MapControllers();
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 using (var scope = app.Services.CreateScope())
