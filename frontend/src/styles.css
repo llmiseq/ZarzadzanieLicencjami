@@ -804,15 +804,22 @@ body { font-size: 14px; line-height: 1.5; }
 .employee-status-secure { color: var(--accent); }
 .employee-directory-pagination { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 .employee-editor { display: grid; gap: 14px; }
-.employee-editor-heading { display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; }
+.employee-editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.employee-editor-heading > div { display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; }
 .employee-editor-heading span { color: var(--muted); }
-.employee-editor-navigation { justify-self: start; flex-wrap: wrap; margin-bottom: 0; }
+.employee-editor-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.employee-editor-steps li { display: flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 6px; color: var(--muted); }
+.employee-editor-steps li[aria-current="step"] { color: var(--accent); background: var(--accent-soft); font-weight: 650; }
+.employee-editor-steps li span { font-size: .8rem; }
 .employee-editor-section { padding: 15px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-muted); }
 .employee-editor-section h3 { margin: 0 0 8px; font-size: 1rem; }
 .employee-editor-section p { color: var(--muted); margin: 0 0 10px; }
 .employee-editor-section-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .employee-profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.employee-profile-grid label { display: grid; gap: 5px; font-weight: 600; min-width: 0; }
+.employee-profile-grid > div { display: grid; align-content: start; gap: 5px; min-width: 0; }
+.employee-profile-grid label { font-weight: 600; }
+.employee-profile-grid .invalid-feedback { margin: 0; }
+.employee-review dd { white-space: pre-wrap; overflow-wrap: anywhere; }
 .employee-profile-description { grid-column: 1 / -1; }
 .employee-table-search { max-width: 380px; margin-bottom: 10px; }
 .employee-permission-group + .employee-permission-group { margin-top: 8px; }

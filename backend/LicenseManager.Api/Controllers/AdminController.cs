@@ -378,6 +378,8 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
 
     [HttpPost("employees"), Authorize(Roles = "Admin")] public async Task<IActionResult> CreateEmployee(EmployeeInput input, CancellationToken ct)
     {
+        input = TrimEmployeeProfile(input);
+        if (EmployeeProfileError(input) is { } profileError) return BadRequest(new { message = profileError });
         var tableIds = (input.TableIds ?? []).Distinct().ToList();
         var validTableIds = await db.ManagedTables.Where(t => tableIds.Contains(t.Id)).Select(t => t.Id).ToListAsync(ct);
         if (validTableIds.Count != tableIds.Count) return BadRequest(new { message = "Jeden z wybranych dostępów wskazuje nieistniejącą tabelę." });
@@ -395,6 +397,8 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
     }
     [HttpPut("employees/{id:guid}"), Authorize(Roles = "Admin")] public async Task<IActionResult> UpdateEmployee(Guid id, EmployeeInput input, CancellationToken ct)
     {
+        input = TrimEmployeeProfile(input);
+        if (EmployeeProfileError(input) is { } profileError) return BadRequest(new { message = profileError });
         var employee = await db.Employees.Include(e => e.Grants).SingleOrDefaultAsync(e => e.Id == id, ct);
         if (employee is null) return NotFound();
         var tableIds = (input.TableIds ?? []).Distinct().ToList();
@@ -729,6 +733,25 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
     {
         var allowed = new HashSet<string>(StringComparer.Ordinal) { "records.create", "records.edit", "records.archive", "records.delete", "records.restore", "records.history", "tables.structure", "tables.columns.add", "tables.columns.delete", "tables.columns.reorder", "tables.columns.rename", "tables.columns.type", "tables.columns.properties", "export.csv", "export.pdf", "export.expert", "archive.documents", "archive.documents.preview", "archive.documents.download", "archive.logs", "backups.preview", "backups.download", "backups.restore.upload", "backups.restore.saved", "notifications.view" };
         return (permissions ?? []).Where(allowed.Contains).Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    private static EmployeeInput TrimEmployeeProfile(EmployeeInput input) => input with
+    {
+        FirstName = input.FirstName?.Trim() ?? "",
+        LastName = input.LastName?.Trim() ?? "",
+        Department = input.Department?.Trim() ?? "",
+        Position = input.Position?.Trim() ?? "",
+        Description = input.Description?.Trim() ?? ""
+    };
+
+    private static string? EmployeeProfileError(EmployeeInput input)
+    {
+        string[] shortFields = [input.FirstName, input.LastName, input.Department, input.Position];
+        if (shortFields.Any(string.IsNullOrEmpty) || input.Description.Length == 0)
+            return "Uzupełnij imię, nazwisko, dział, stanowisko i opis użytkownika.";
+        return shortFields.Any(value => value.Length > 100)
+            ? "Imię, nazwisko, dział i stanowisko mogą mieć maksymalnie po 100 znaków."
+            : null;
     }
 
     private async Task<Dictionary<Guid, string?>> ValidateTableColumnAccess(List<Guid> tableIds, Dictionary<Guid, List<string>>? requested, bool requiresRecordKey, CancellationToken ct)

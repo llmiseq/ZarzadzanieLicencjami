@@ -48,6 +48,13 @@ type HistoryTimelineEntry=HistoryPathItem&{relationLabel:string;depth:number;ind
 type SavedTableView={id:string;name:string;search:string;sort:string;descending:boolean;filters:QueryFilter[];filterLogic:'AND'|'OR';visibleColumns:string[]|null;showOnlyActive:boolean;pageSize:number};
 type WorkspaceMode='dashboard'|'account'|'browse'|'manage'|'employees'|'audit'|'tutorial'|'settings'|'general-settings'|'archive'|'archive-home'|'settings-home'|'reports'|'notifications'|'notification-settings'|'buffer'|'backups'|'backup-settings'|'backup-retention';
 type AccountPanel='overview'|'profile'|'password'|'two-factor'|'display';
+type EmployeeProfileField='firstName'|'lastName'|'department'|'position'|'description';
+const EMPLOYEE_STEPS=[
+  {id:'profile',label:'Profil'},
+  {id:'tables',label:'Tabele'},
+  {id:'permissions',label:'Uprawnienia'},
+  {id:'review',label:'Podsumowanie'}
+] as const;
 @Component({ selector:'zl-root', standalone:true, imports:[CommonModule,FormsModule,ReportsComponent,GeneralSettingsComponent,AdminArchiveComponent,TutorialComponent,NotificationsComponent,ChangeBufferComponent,BackupComponent], templateUrl:'./app.component.html' })
 /** Main workspace shell: coordinates the selected table, current view, dialogs and dashboard state. */
 export class AppComponent implements OnInit, OnDestroy {
@@ -69,7 +76,15 @@ export class AppComponent implements OnInit, OnDestroy {
   editingColumn:Column|null=null; changingColumn:Column|null=null; changeTypeDraft=''; newColumnDraft:Column=NEW_COLUMN(); columnDraft={isPrimaryKey:false,isNullable:true,isUnique:false,defaultValue:''};
   editingEmployeeId:string|null=null;
   employeeColumnDraft:Record<string,string[]>={};
-  employeePanel:'profile'|'tables'|'permissions'|'security'='profile';
+  readonly employeeSteps=EMPLOYEE_STEPS;
+  readonly employeeProfileFields:{key:EmployeeProfileField;label:string}[]=[
+    {key:'firstName',label:'Imię'}, {key:'lastName',label:'Nazwisko'},
+    {key:'department',label:'Dział'}, {key:'position',label:'Stanowisko'},
+    {key:'description',label:'Opis'}
+  ];
+  employeeStepIndex=0;
+  employeeProfileValidationVisible=false;
+  employeeSecurityOpen=false;
   employeeTableSearch='';
   employeeAccountBusy=false;
   employeePage=1;
@@ -1064,11 +1079,40 @@ export class AppComponent implements OnInit, OnDestroy {
   openResourceValue(value:unknown){if(typeof value==='string'&&/^https:\/\//i.test(value))window.open(value,'_blank','noopener,noreferrer');}
   exportCsv(){if(!this.selected)return;this.api.export(this.selected.id,this.search,this.sort,this.descending,this.effectiveFilters(),this.filterLogic,this.viewSettings.activeOnlyByDefault&&!this.showOnlyActive).subscribe({next:blob=>{const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download=this.selected!.name+'.csv';anchor.click();URL.revokeObjectURL(url);this.ok('Eksport CSV został pobrany.');},error:e=>this.fail(e)});}
   loadEmployees(){this.api.employees().subscribe({next:v=>this.employees=v,error:e=>this.fail(e)});}
+  get employeePanel(){return this.employeeSteps[this.employeeStepIndex].id;}
+
   private openEmployeeEditor(){
-    this.employeePanel='profile';
+    this.employeeStepIndex=0;
+    this.employeeProfileValidationVisible=false;
+    this.employeeSecurityOpen=false;
     this.employeeTableSearch='';
     this.dismissAlert();
     this.modal='employee';
+  }
+
+  employeeProfileFieldError(key:EmployeeProfileField){
+    const value=this.employeeDraft[key]?.trim()||'';
+    if(!value)return 'Uzupełnij to pole.';
+    return key!=='description'&&value.length>100?'Wpisz maksymalnie 100 znaków.':'';
+  }
+
+  private validateEmployeeProfile(){
+    const missing=this.employeeProfileFields.find(field=>this.employeeProfileFieldError(field.key));
+    if(!missing)return true;
+    this.employeeStepIndex=0;
+    this.employeeProfileValidationVisible=true;
+    requestAnimationFrame(()=>document.getElementById(`employee-profile-${missing.key}`)?.focus());
+    return false;
+  }
+
+  moveEmployeeStep(direction:-1|1){
+    if(this.employeeAccountBusy||this.employeeSecurityOpen)return;
+    const index=this.employeeStepIndex+direction;
+    if(index<0||index>=this.employeeSteps.length)return;
+    if(direction===1&&this.employeePanel==='profile'&&!this.validateEmployeeProfile())return;
+    this.employeeStepIndex=index;
+    this.dismissAlert();
+    requestAnimationFrame(()=>document.getElementById('employee-current-step')?.focus());
   }
 
   newEmployee(){
@@ -1102,24 +1146,18 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   saveEmployee(){
-    if(this.employeeAccountBusy)return;
-    const firstName=this.employeeDraft.firstName?.trim()||'';
-    const lastName=this.employeeDraft.lastName?.trim()||'';
-    if(!firstName||!lastName){
-      this.employeePanel='profile';
-      this.fail({error:{message:'Wpisz imię i nazwisko użytkownika.'}});
-      return;
-    }
+    if(this.employeeAccountBusy||this.employeeSecurityOpen||this.employeePanel!=='review'||!this.validateEmployeeProfile())return;
     let permissions:string[];
     try{permissions=JSON.parse(this.employeeDraft.permissionsJson||'[]');}
     catch{
-      this.employeePanel='permissions';
+      this.employeeStepIndex=this.employeeSteps.findIndex(step=>step.id==='permissions');
       this.fail({error:{message:'Ustawienia uprawnień są nieprawidłowe.'}});
       return;
     }
     const body={
-      firstName,lastName,department:this.employeeDraft.department||'',position:this.employeeDraft.position||'',
-      description:this.employeeDraft.description||'',extraFields:this.employeeDraft.extraFields||'{}',
+      firstName:this.employeeDraft.firstName?.trim()||'',lastName:this.employeeDraft.lastName?.trim()||'',
+      department:this.employeeDraft.department?.trim()||'',position:this.employeeDraft.position?.trim()||'',
+      description:this.employeeDraft.description?.trim()||'',extraFields:this.employeeDraft.extraFields||'{}',
       tableIds:this.employeeDraft.tableIds||[],tableColumns:this.employeeColumnDraft,permissions
     };
     this.employeeAccountBusy=true;
