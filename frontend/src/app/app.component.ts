@@ -61,6 +61,7 @@ const LEGACY_EMPLOYEE_PERMISSIONS:[string,string][]=[
   ['tables.structure','Pełna edycja struktury tabel'],
   ['archive.documents','Dostęp do archiwum dokumentów']
 ];
+const FLOW_DIALOGS=new Set(['create','structure','column','addColumn','changeType','row','rowReview','rowChangeReview','archive','archiveSummary','employee','history']);
 const EMPLOYEE_STEPS=[
   {id:'profile',label:'Profil'},
   {id:'tables',label:'Tabele'},
@@ -1131,6 +1132,7 @@ export class AppComponent implements OnInit, OnDestroy {
   get employeePanel(){return this.employeeSteps[this.employeeStepIndex].id;}
   get employeeStepLabel(){return this.employeeSteps[this.employeeStepIndex].label;}
   get employeeDialogBusy(){return this.employeeAccountBusy&&(this.modal==='employee'||this.modal==='employeeCredentials');}
+  get isFlowDialog(){return FLOW_DIALOGS.has(this.modal);}
 
   get employeeReviewTables(){
     const selected=new Set(this.employeeDraft.tableIds);
