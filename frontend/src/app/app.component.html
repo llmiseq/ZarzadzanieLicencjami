@@ -41,6 +41,11 @@
     <button class="side-link" [class.active]="workspaceMode==='browse'" (click)="showBrowse();modal=''" title="Przeglądaj tabele"><span>▦</span><span class="nav-copy">Przeglądaj tabele</span><span class="count">{{tables.length}}</span></button>
     <button class="side-link" *ngIf="canAccess('notifications.view')" [class.active]="workspaceMode==='notifications'" (click)="workspaceMode='notifications';modal=''" title="Powiadomienia"><span>◷</span><span class="nav-copy">Powiadomienia</span></button>
     <button class="side-link" *ngIf="canExport" [class.active]="workspaceMode==='reports'" (click)="workspaceMode='reports';modal=''"><span>⇩</span><span class="nav-copy">Eksport danych</span></button>
+    <div class="side-section-label account-nav-label">KONTO</div>
+    <button type="button" class="side-link account-nav-link" [class.active]="workspaceMode==='account'"
+      [attr.aria-current]="workspaceMode==='account'?'page':null" (click)="openAccount()" aria-label="Konto" title="Konto">
+      <span aria-hidden="true">♙</span><span class="nav-copy">Ustawienia konta</span>
+    </button>
     <div class="side-section-label admin-nav-label" *ngIf="isAdmin||canAccess('records.restore')||canAccess('archive.documents.preview')||canAccess('archive.documents.download')||canAccess('archive.documents')||canAccess('archive.logs')||canAccess('backups.preview')||canAccess('backups.download')||canAccess('backups.restore.upload')||canAccess('backups.restore.saved')">ZARZĄDZANIE</div>
     <details class="side-nav-group" *ngIf="isAdmin||canAccess('records.restore')||canAccess('archive.documents.preview')||canAccess('archive.documents.download')||canAccess('archive.documents')||canAccess('archive.logs')||canAccess('backups.preview')||canAccess('backups.download')||canAccess('backups.restore.upload')||canAccess('backups.restore.saved')" [open]="workspaceMode==='buffer'||workspaceMode==='manage'||workspaceMode==='employees'||workspaceMode==='archive-home'||workspaceMode==='archive'||workspaceMode==='audit'||workspaceMode==='settings-home'||workspaceMode==='general-settings'||workspaceMode==='settings'||workspaceMode==='notification-settings'||workspaceMode==='backup-settings'||workspaceMode==='backup-retention'||workspaceMode==='backups'"><summary><span class="side-nav-group-icon">⌘</span><span class="nav-copy">Zarządzanie</span><span class="side-nav-chevron">⌄</span></summary>
       <button class="side-link" *ngIf="isAdmin" [class.active]="workspaceMode==='manage'" (click)="showTableManagement();modal=''" title="Zarządzaj tabelami"><span>▤</span><span class="nav-copy">Zarządzaj tabelami</span></button>
@@ -52,15 +57,84 @@
     </details>
     <div class="side-section-label help-nav-label">POMOC</div>
     <button class="side-link" [class.active]="workspaceMode==='tutorial'" (click)="workspaceMode='tutorial';modal=''" title="Samouczek"><span aria-hidden="true">?</span><span class="nav-copy">Samouczek</span></button>
-    <div class="sidebar-bottom">
-      <div class="theme-control"><span>{{dark?'Ciemny motyw':'Jasny motyw'}}</span><button class="theme-switch" type="button" role="switch" [attr.aria-checked]="dark" [attr.aria-label]="dark?'Włącz jasny motyw':'Włącz ciemny motyw'" (click)="toggleTheme()"></button></div>
-    </div>
   </aside>
   <main class="main-area" id="main-content" tabindex="-1" aria-label="Główna treść aplikacji">
-    <header class="topbar"><div class="topbar-context"><button class="panel-toggle" type="button" (click)="toggleSidebar()" [attr.aria-label]="sidebarCollapsed?'Rozwiń menu':'Zwiń menu'" [title]="sidebarCollapsed?'Rozwiń menu':'Zwiń menu'">{{sidebarCollapsed?'›':'‹'}}</button><span class="breadcrumb-label">Dane /</span> <strong>{{workspaceMode==='dashboard'?'Pulpit':workspaceMode==='buffer'?'Bufor danych':workspaceMode==='backups'?'Kopie zapasowe':workspaceMode==='backup-settings'?'Harmonogram kopii':workspaceMode==='backup-retention'?'Retencja kopii':workspaceMode==='reports'?'Eksport danych':workspaceMode==='tutorial'?'Samouczek':workspaceMode==='notification-settings'?'Ustawienia powiadomień':workspaceMode==='notifications'?'Powiadomienia':workspaceMode==='settings'||workspaceMode==='general-settings'?'Ustawienia':workspaceMode==='archive'||workspaceMode==='audit'||workspaceMode==='archive-home'?'Archiwum':workspaceMode==='settings-home'?'Ustawienia':selected?.name||'Tabele'}}</strong></div><button class="top-user zl-account-trigger" type="button" (click)="openAccount()" aria-haspopup="dialog" aria-label="Ustawienia osobiste"><span class="status-dot" aria-hidden="true"></span><span>{{identity}}</span><span class="role-badge">{{isAdmin?'Administrator':'Użytkownik'}}</span><span aria-hidden="true">⌄</span></button></header>
+    <header class="topbar"><div class="topbar-context"><button class="panel-toggle" type="button" (click)="toggleSidebar()" [attr.aria-label]="sidebarCollapsed?'Rozwiń menu':'Zwiń menu'" [title]="sidebarCollapsed?'Rozwiń menu':'Zwiń menu'">{{sidebarCollapsed?'›':'‹'}}</button><span class="breadcrumb-label">Dane /</span> <strong>{{workspaceMode==='dashboard'?'Pulpit':workspaceMode==='account'?'Konto':workspaceMode==='buffer'?'Bufor danych':workspaceMode==='backups'?'Kopie zapasowe':workspaceMode==='backup-settings'?'Harmonogram kopii':workspaceMode==='backup-retention'?'Retencja kopii':workspaceMode==='reports'?'Eksport danych':workspaceMode==='tutorial'?'Samouczek':workspaceMode==='notification-settings'?'Ustawienia powiadomień':workspaceMode==='notifications'?'Powiadomienia':workspaceMode==='settings'||workspaceMode==='general-settings'?'Ustawienia':workspaceMode==='archive'||workspaceMode==='audit'||workspaceMode==='archive-home'?'Archiwum':workspaceMode==='settings-home'?'Ustawienia':selected?.name||'Tabele'}}</strong></div><button class="top-user zl-account-trigger" type="button" (click)="openAccount()" aria-label="Przejdź do ustawień konta"><span class="status-dot" aria-hidden="true"></span><span>{{identity}}</span><span class="role-badge">{{isAdmin?'Administrator':'Użytkownik'}}</span><span aria-hidden="true">›</span></button></header>
     <section class="content">
       <ng-container *ngIf="!tableFullscreen" [ngTemplateOutlet]="appAlerts"></ng-container><ng-template #appAlerts><div class="alerts" aria-live="polite"><div *ngIf="error" class="alert alert-danger alert-dismissible py-2"><span>{{error}}</span><button type="button" class="alert-dismiss" aria-label="Zamknij komunikat" (click)="dismissAlert()">×</button></div><div *ngIf="notice" class="alert alert-success alert-dismissible py-2"><span>{{notice}}</span><button type="button" class="alert-dismiss" aria-label="Zamknij komunikat" (click)="dismissAlert()">×</button></div></div></ng-template>
-      <div class="page-heading"><button *ngIf="isAdmin&&(workspaceMode==='backups'||workspaceMode==='backup-settings'||workspaceMode==='backup-retention'||workspaceMode==='general-settings'||workspaceMode==='settings'||workspaceMode==='notification-settings')" class="btn settings-back-button" (click)="showSettingsHome()"><span aria-hidden="true">←</span> Powrót do ustawień</button><div><div class="eyebrow">OBSZAR ROBOCZY</div><h1>{{workspaceMode==='dashboard'?'Pulpit':workspaceMode==='buffer'?'Bufor danych':workspaceMode==='backups'?'Kopie zapasowe':workspaceMode==='backup-settings'?'Harmonogram kopii':workspaceMode==='backup-retention'?'Retencja kopii':workspaceMode==='reports'?'Eksport danych':workspaceMode==='tutorial'?'Samouczek':workspaceMode==='notification-settings'?'Ustawienia powiadomień':workspaceMode==='notifications'?'Powiadomienia':workspaceMode==='settings'||workspaceMode==='general-settings'?'Ustawienia':workspaceMode==='archive'||workspaceMode==='audit'||workspaceMode==='archive-home'?'Archiwum':workspaceMode==='settings-home'?'Ustawienia':workspaceMode==='manage'?'Zarządzaj tabelami':workspaceMode==='employees'?'Użytkownicy':selected?.name||'Twoje tabele'}}</h1><p *ngIf="workspaceMode!=='tutorial'&&workspaceMode!=='reports'">{{workspaceMode==='dashboard'?'Twoje tabele i ważne informacje w jednym miejscu.':workspaceMode==='settings-home'?'Wybierz osobny panel konfiguracji aplikacji.':workspaceMode==='buffer'?'Przywracaj usunięte rekordy lub cofaj modyfikacje w okresie retencji.':workspaceMode==='backups'?'Przeglądaj, pobieraj i odtwarzaj kopie bazy danych.':workspaceMode==='backup-settings'?'Ustaw częstotliwość tworzenia kopii automatycznych.':workspaceMode==='backup-retention'?'Ustaw liczbę kopii przechowywanych na serwerze.':workspaceMode==='notification-settings'?'Twórz własne powiadomienia dla dowolnych tabel i danych.':workspaceMode==='notifications'?'Rekordy spełniające skonfigurowane warunki powiadomień.':workspaceMode==='manage'?(manageSection==='archive'?'Wybierz pola dostępne podczas archiwizacji i ustaw opcjonalne wartości automatyczne.':'Utwórz tabelę, zmień jej nazwę i opis, edytuj strukturę albo usuń dane.'):workspaceMode==='employees'?'Katalog użytkowników, ich dane i przypisane dostępy.':workspaceMode==='general-settings'?'Ustawienia ogólne lub wybrany panel retencji i bufora danych.':workspaceMode==='settings'?'Ustawienia wyglądu tabel i historii rekordów.':workspaceMode==='archive-home'?'Wybierz archiwum dokumentów albo dziennik bezpieczeństwa.':workspaceMode==='audit'?'Archiwum logów bezpieczeństwa, pogrupowane według dnia i aktywności.':workspaceMode==='archive'?'Archiwum wygenerowanych dokumentów PDF.':selected?.description||'Przeglądaj przypisane zasoby i zarządzaj ich strukturą.'}}</p></div><button *ngIf="isAdmin&&workspaceMode!=='browse'&&workspaceMode!=='dashboard'&&workspaceMode!=='backups'&&workspaceMode!=='backup-settings'&&workspaceMode!=='general-settings'&&workspaceMode!=='settings'&&workspaceMode!=='notification-settings'" class="btn btn-outline-secondary mobile-mode-toggle" (click)="showBrowse()">Przeglądaj tabele</button></div>
+      <div class="page-heading"><button *ngIf="isAdmin&&(workspaceMode==='backups'||workspaceMode==='backup-settings'||workspaceMode==='backup-retention'||workspaceMode==='general-settings'||workspaceMode==='settings'||workspaceMode==='notification-settings')" class="btn settings-back-button" (click)="showSettingsHome()"><span aria-hidden="true">←</span> Powrót do ustawień</button><div><div class="eyebrow">OBSZAR ROBOCZY</div><h1>{{workspaceMode==='dashboard'?'Pulpit':workspaceMode==='account'?'Konto':workspaceMode==='buffer'?'Bufor danych':workspaceMode==='backups'?'Kopie zapasowe':workspaceMode==='backup-settings'?'Harmonogram kopii':workspaceMode==='backup-retention'?'Retencja kopii':workspaceMode==='reports'?'Eksport danych':workspaceMode==='tutorial'?'Samouczek':workspaceMode==='notification-settings'?'Ustawienia powiadomień':workspaceMode==='notifications'?'Powiadomienia':workspaceMode==='settings'||workspaceMode==='general-settings'?'Ustawienia':workspaceMode==='archive'||workspaceMode==='audit'||workspaceMode==='archive-home'?'Archiwum':workspaceMode==='settings-home'?'Ustawienia':workspaceMode==='manage'?'Zarządzaj tabelami':workspaceMode==='employees'?'Użytkownicy':selected?.name||'Twoje tabele'}}</h1><p *ngIf="workspaceMode!=='tutorial'&&workspaceMode!=='reports'">{{workspaceMode==='dashboard'?'Twoje tabele i ważne informacje w jednym miejscu.':workspaceMode==='account'?'Zarządzaj bezpieczeństwem konta i wyglądem aplikacji.':workspaceMode==='settings-home'?'Wybierz osobny panel konfiguracji aplikacji.':workspaceMode==='buffer'?'Przywracaj usunięte rekordy lub cofaj modyfikacje w okresie retencji.':workspaceMode==='backups'?'Przeglądaj, pobieraj i odtwarzaj kopie bazy danych.':workspaceMode==='backup-settings'?'Ustaw częstotliwość tworzenia kopii automatycznych.':workspaceMode==='backup-retention'?'Ustaw liczbę kopii przechowywanych na serwerze.':workspaceMode==='notification-settings'?'Twórz własne powiadomienia dla dowolnych tabel i danych.':workspaceMode==='notifications'?'Rekordy spełniające skonfigurowane warunki powiadomień.':workspaceMode==='manage'?(manageSection==='archive'?'Wybierz pola dostępne podczas archiwizacji i ustaw opcjonalne wartości automatyczne.':'Utwórz tabelę, zmień jej nazwę i opis, edytuj strukturę albo usuń dane.'):workspaceMode==='employees'?'Katalog użytkowników, ich dane i przypisane dostępy.':workspaceMode==='general-settings'?'Ustawienia ogólne lub wybrany panel retencji i bufora danych.':workspaceMode==='settings'?'Ustawienia wyglądu tabel i historii rekordów.':workspaceMode==='archive-home'?'Wybierz archiwum dokumentów albo dziennik bezpieczeństwa.':workspaceMode==='audit'?'Archiwum logów bezpieczeństwa, pogrupowane według dnia i aktywności.':workspaceMode==='archive'?'Archiwum wygenerowanych dokumentów PDF.':selected?.description||'Przeglądaj przypisane zasoby i zarządzaj ich strukturą.'}}</p></div><button *ngIf="isAdmin&&workspaceMode!=='browse'&&workspaceMode!=='dashboard'&&workspaceMode!=='account'&&workspaceMode!=='backups'&&workspaceMode!=='backup-settings'&&workspaceMode!=='general-settings'&&workspaceMode!=='settings'&&workspaceMode!=='notification-settings'" class="btn btn-outline-secondary mobile-mode-toggle" (click)="showBrowse()">Przeglądaj tabele</button></div>
+      <section *ngIf="workspaceMode==='account'" class="account-page" aria-label="Ustawienia konta">
+        <div class="account-page-toolbar">
+          <div class="history-view-switch account-tabs" role="group" aria-label="Sekcja konta">
+            <button type="button" class="btn" [class.active]="personalSettingsPanel==='account'"
+              [attr.aria-pressed]="personalSettingsPanel==='account'" [disabled]="accountBusy"
+              (click)="openAccount()">Profil i bezpieczeństwo</button>
+            <button type="button" class="btn" [class.active]="personalSettingsPanel==='display'"
+              [attr.aria-pressed]="personalSettingsPanel==='display'" [disabled]="accountBusy"
+              (click)="openAccount('display')">Wyświetlanie</button>
+          </div>
+          <button type="button" class="btn btn-outline-secondary" [disabled]="accountBusy" (click)="logout()">Wyloguj się</button>
+        </div>
+        <p *ngIf="accountError" class="alert alert-danger mb-0" role="alert">{{accountError}}</p>
+
+        <ng-container *ngIf="personalSettingsPanel==='account'; else accountDisplay">
+          <section class="account-card" aria-labelledby="account-profile-title">
+            <h2 id="account-profile-title">Twój profil</h2>
+            <dl class="account-profile-details">
+              <div><dt>Użytkownik</dt><dd>{{identity}}</dd></div>
+              <div><dt>Login</dt><dd>{{accountLogin}}</dd></div>
+              <div><dt>Rola</dt><dd>{{isAdmin?'Administrator':'Użytkownik'}}</dd></div>
+              <div><dt>Wylogowanie bez aktywności</dt><dd>{{sessionIdleExpiry | date:'HH:mm'}}</dd></div>
+            </dl>
+          </section>
+          <div class="account-security-grid">
+            <section class="account-card" aria-labelledby="account-password-title">
+              <h2 id="account-password-title">Zmiana hasła</h2>
+              <p>Zmiana hasła zakończy pozostałe sesje.</p>
+              <form #passwordForm="ngForm" (ngSubmit)="passwordForm.valid && savePassword()">
+                <fieldset class="account-password-fields" [disabled]="accountBusy">
+                  <input class="visually-hidden" name="username" autocomplete="username" [value]="accountLogin" readonly tabindex="-1" aria-hidden="true">
+                  <label>Bieżące hasło<input class="form-control" name="currentPassword" type="password" autocomplete="current-password" [(ngModel)]="currentPassword" maxlength="256" required></label>
+                  <label>Nowe hasło<input class="form-control" name="newPassword" type="password" autocomplete="new-password" [(ngModel)]="newPassword" maxlength="256" required></label>
+                  <label>Powtórz nowe hasło<input class="form-control" name="confirmNewPassword" type="password" autocomplete="new-password" [(ngModel)]="confirmNewPassword" maxlength="256" required></label>
+                  <label *ngIf="otpEnabled">Kod z aplikacji uwierzytelniającej<input class="form-control" name="accountOtp" inputmode="numeric" autocomplete="one-time-code" [(ngModel)]="accountOtp" maxlength="6" pattern="[0-9]{6}" required></label>
+                  <button type="submit" class="btn btn-primary" [disabled]="passwordForm.invalid">Zmień hasło</button>
+                </fieldset>
+              </form>
+            </section>
+            <section class="account-card" aria-labelledby="account-two-factor-title">
+              <h2 id="account-two-factor-title">Uwierzytelnianie dwuskładnikowe</h2>
+              <p><span class="account-status" [class.account-status-enabled]="otpEnabled">{{otpEnabled?'Włączone':'Wyłączone'}}</span>
+                {{otpEnforced?'Wymagane przez administratora':'Opcjonalne'}}</p>
+              <button *ngIf="!otpEnabled" type="button" class="btn btn-outline-primary" [disabled]="accountBusy" (click)="openTwoFactor('enable')">Włącz 2FA</button>
+              <button *ngIf="otpEnabled&&!otpEnforced" type="button" class="btn btn-outline-secondary" [disabled]="accountBusy" (click)="openTwoFactor('disable')">Wyłącz 2FA</button>
+            </section>
+          </div>
+        </ng-container>
+
+        <ng-template #accountDisplay>
+          <section class="account-card">
+            <fieldset class="account-display-fieldset">
+              <legend>Format pól Tak / Nie</legend>
+              <p>Wybór zapisuje się automatycznie dla Twojego konta w tej przeglądarce.</p>
+              <div class="account-display-options">
+                <label *ngFor="let option of booleanDisplayOptions" class="account-display-option" [class.selected]="booleanDisplay===option.value">
+                  <input type="radio" name="booleanDisplay" [checked]="booleanDisplay===option.value" (change)="setBooleanDisplay(option.value)">
+                  <strong>{{option.label}}</strong>
+                  <span class="account-display-example">
+                    <span [class.value-boolean-yes]="option.value==='symbols'" aria-label="Tak">{{option.yes}}</span>
+                    <span [class.value-boolean-no]="option.value==='symbols'" aria-label="Nie">{{option.no}}</span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+          </section>
+          <section class="account-card account-theme" aria-labelledby="account-theme-title">
+            <div><h2 id="account-theme-title">Motyw aplikacji</h2><p>{{dark?'Ciemny':'Jasny'}}</p></div>
+            <button type="button" class="theme-switch" role="switch" [attr.aria-checked]="dark" aria-label="Ciemny motyw" (click)="toggleTheme()"></button>
+          </section>
+        </ng-template>
+      </section>
       <section *ngIf="workspaceMode==='dashboard'" class="dashboard-home">
         <div class="dashboard-welcome"><div class="dashboard-welcome-copy"><h2>Dzień dobry,&nbsp;{{identity||'Użytkowniku'}}</h2><p>Wybierz tabelę lub przejdź do zarządzania danymi.</p></div><details class="dashboard-customize"><summary>Personalizuj pulpit <span>⌄</span></summary><div><label><input type="checkbox" [checked]="dashboardCards.tables" (change)="toggleDashboardCard('tables')"> Skróty do tabel</label><label *ngIf="canAccess('notifications.view')"><input type="checkbox" [checked]="dashboardCards.notifications" (change)="toggleDashboardCard('notifications')"> Powiadomienia</label><label *ngIf="canAccess('archive.logs')"><input type="checkbox" [checked]="dashboardCards.activity" (change)="toggleDashboardCard('activity')"> Ostatnia aktywność</label></div></details></div>
         <section *ngIf="dashboardCards.tables" class="dashboard-card"><header><div><h2>Twoje tabele</h2><p>Wybierz tabelę, aby otworzyć rekordy i filtry.</p></div><div class="dashboard-table-actions"><button *ngIf="isAdmin" type="button" class="btn btn-sm btn-outline-secondary" (click)="showTableManagement()">Zarządzaj tabelami</button><button type="button" class="btn btn-sm btn-outline-primary" (click)="showBrowse()">Wszystkie tabele</button></div></header><div class="dashboard-table-shortcuts"><button *ngFor="let table of tables.slice(0,8)" type="button" (click)="selectTable(table);showBrowse()"><span class="table-icon">▤</span><strong>{{table.name}}</strong><small>{{table.columns.length}} pól</small><span aria-hidden="true">›</span></button><p *ngIf="!tables.length" class="empty-small">Nie masz jeszcze dostępnych tabel.</p></div></section>
@@ -474,65 +548,6 @@
   </section>
 </div>
 
-
-<div *ngIf="accountPanelOpen" class="modal-backdrop-custom" (click)="closeAccount()">
-  <form class="dialog zl-account-dialog" role="dialog" aria-modal="true" aria-labelledby="zl-account-title"
-    (click)="$event.stopPropagation()" (keydown.escape)="closeAccount()" (ngSubmit)="savePassword()">
-    <header class="dialog-head">
-      <div><h2 id="zl-account-title">Ustawienia osobiste</h2><p>{{identity}} · {{isAdmin?'Administrator':'Użytkownik'}}</p></div>
-      <button type="button" class="close-dialog" aria-label="Zamknij" (click)="closeAccount()">×</button>
-    </header>
-    <div class="dialog-body zl-account-fields">
-      <div class="history-view-switch personal-settings-tabs" role="group" aria-label="Sekcja ustawień osobistych">
-        <button type="button" class="btn" [class.active]="personalSettingsPanel==='account'"
-          [attr.aria-pressed]="personalSettingsPanel==='account'" (click)="personalSettingsPanel='account'">Konto</button>
-        <button type="button" class="btn" [class.active]="personalSettingsPanel==='display'"
-          [attr.aria-pressed]="personalSettingsPanel==='display'" (click)="personalSettingsPanel='display'">Wyświetlanie</button>
-      </div>
-      <section *ngIf="personalSettingsPanel==='display'" class="personal-display-panel">
-        <label for="personal-boolean-display">Pola Tak / Nie</label>
-        <select id="personal-boolean-display" class="form-select" [ngModel]="booleanDisplay"
-          (ngModelChange)="setBooleanDisplay($event)" name="booleanDisplay">
-          <option value="symbols">Symbole ✓ / ✕</option>
-          <option value="labels">Tekst Tak / Nie</option>
-          <option value="technical">Tekst true / false</option>
-        </select>
-        <p class="personal-display-preview">Podgląd
-          <span [ngClass]="booleanSymbolClass(true,'BOOLEAN')" aria-label="Tak">{{booleanLabel(true)}}</span>
-          <span [ngClass]="booleanSymbolClass(false,'BOOLEAN')" aria-label="Nie">{{booleanLabel(false)}}</span>
-        </p>
-        <p>Wybór zapisuje się dla Twojego konta w tej przeglądarce.</p>
-      </section>
-      <ng-container *ngIf="personalSettingsPanel==='account'">
-      <dl class="zl-account-summary">
-        <dt>Login</dt><dd>{{accountLogin}}</dd>
-        <dt>Wylogowanie bez dalszej aktywności</dt><dd>{{sessionIdleExpiry|date:'HH:mm'}}</dd>
-      </dl>
-      <fieldset [disabled]="accountBusy">
-        <legend>Zmień hasło</legend>
-        <p>Po zmianie hasła możesz pracować dalej w tej karcie. Pozostałe sesje zostaną zakończone.</p>
-        <input class="visually-hidden" name="username" autocomplete="username" [value]="accountLogin" readonly tabindex="-1" aria-hidden="true">
-        <label>Bieżące hasło<input class="form-control" name="currentPassword" type="password" autocomplete="current-password" [(ngModel)]="currentPassword" maxlength="256" required></label>
-        <label>Nowe hasło<input class="form-control" name="newPassword" type="password" autocomplete="new-password" [(ngModel)]="newPassword" maxlength="256" required></label>
-        <label>Powtórz nowe hasło<input class="form-control" name="confirmNewPassword" type="password" autocomplete="new-password" [(ngModel)]="confirmNewPassword" maxlength="256" required></label>
-        <label *ngIf="otpEnabled">Kod z aplikacji uwierzytelniającej<input class="form-control" name="accountOtp" inputmode="numeric" autocomplete="one-time-code" [(ngModel)]="accountOtp" maxlength="6" required></label>
-      </fieldset>
-      <section class="zl-account-2fa">
-        <h3>Uwierzytelnianie dwuskładnikowe (2FA)</h3>
-        <p>{{otpEnabled?'Włączone':'Wyłączone'}} · {{otpEnforced?'Wymagane przez administratora':'Opcjonalne'}}</p>
-        <button *ngIf="!otpEnabled" type="button" class="btn btn-outline-primary" [disabled]="accountBusy" (click)="openTwoFactor('enable')">Włącz 2FA</button>
-        <button *ngIf="otpEnabled&&!otpEnforced" type="button" class="btn btn-outline-secondary" [disabled]="accountBusy" (click)="openTwoFactor('disable')">Wyłącz 2FA</button>
-      </section>
-      </ng-container>
-      <p *ngIf="accountError" class="alert alert-danger" role="alert">{{accountError}}</p>
-    </div>
-    <footer class="dialog-foot">
-      <button type="button" class="btn btn-outline-secondary me-auto" [disabled]="accountBusy" (click)="logout()">Wyloguj się</button>
-      <button type="button" class="btn btn-outline-secondary" [disabled]="accountBusy" (click)="closeAccount()">Zamknij</button>
-      <button *ngIf="personalSettingsPanel==='account'" type="submit" class="btn btn-primary" [disabled]="accountBusy||!currentPassword||!newPassword||!confirmNewPassword||(otpEnabled&&accountOtp.length!==6)">Zmień hasło</button>
-    </footer>
-  </form>
-</div>
 
 <div *ngIf="sessionPolicyOpen" class="modal-backdrop-custom">
   <form class="dialog zl-account-dialog" role="dialog" aria-modal="true" aria-labelledby="zl-policy-title" (ngSubmit)="saveSessionPolicy()">

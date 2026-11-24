@@ -46,6 +46,7 @@ type HistoryPreview={index:number;loading:boolean;message:string;matches:{value:
 type HistoryPathItem={item:HistoryItemResult;tableId:string;tableName:string};
 type HistoryTimelineEntry=HistoryPathItem&{relationLabel:string;depth:number;index:number};
 type SavedTableView={id:string;name:string;search:string;sort:string;descending:boolean;filters:QueryFilter[];filterLogic:'AND'|'OR';visibleColumns:string[]|null;showOnlyActive:boolean;pageSize:number};
+type WorkspaceMode='dashboard'|'account'|'browse'|'manage'|'employees'|'audit'|'tutorial'|'settings'|'general-settings'|'archive'|'archive-home'|'settings-home'|'reports'|'notifications'|'notification-settings'|'buffer'|'backups'|'backup-settings'|'backup-retention';
 @Component({ selector:'zl-root', standalone:true, imports:[CommonModule,FormsModule,ReportsComponent,GeneralSettingsComponent,AdminArchiveComponent,TutorialComponent,NotificationsComponent,ChangeBufferComponent,BackupComponent], templateUrl:'./app.component.html' })
 /** Main workspace shell: coordinates the selected table, current view, dialogs and dashboard state. */
 export class AppComponent implements OnInit, OnDestroy {
@@ -53,7 +54,13 @@ export class AppComponent implements OnInit, OnDestroy {
   private alertTimer:ReturnType<typeof setTimeout>|null=null;
   // The local demo starts with the development administrator so the first screen
   // is usable immediately. The API accepts this test identity only in Development.
-  role=''; identity=''; employeeId=''; dark=localStorage.getItem('zl-theme')==='dark'; loading=false; error=''; notice=''; modal=''; backupPreviewFile=''; workspaceMode:'dashboard'|'browse'|'manage'|'employees'|'audit'|'tutorial'|'settings'|'general-settings'|'archive'|'archive-home'|'settings-home'|'reports'|'notifications'|'notification-settings'|'buffer'|'backups'|'backup-settings'|'backup-retention'='dashboard';
+  role=''; identity=''; employeeId=''; dark=localStorage.getItem('zl-theme')==='dark'; loading=false; error=''; notice=''; modal=''; backupPreviewFile='';
+  private activeWorkspace:WorkspaceMode='dashboard';
+  get workspaceMode(){return this.activeWorkspace;}
+  set workspaceMode(mode:WorkspaceMode){
+    if(this.activeWorkspace==='account'&&mode!=='account')this.resetAccountPasswordDraft();
+    this.activeWorkspace=mode;
+  }
   readonly dataTypes=DATA_TYPES; newTable={name:'licenses_custom',description:''}; newColumns:Column[]=[{...NEW_COLUMN(),name:'id',dataType:'BIGINT',isPrimaryKey:true,isAutoIncrement:true,isNullable:false},{...NEW_COLUMN(),name:'license_key',dataType:'TEXT',isNullable:false}];
   tableDraft={id:'',name:'',description:''}; recordEditMode=false;
   filterDrafts:QueryFilter[]=[]; filterLogic:'AND'|'OR'='AND'; createError='';
@@ -115,7 +122,11 @@ export class AppComponent implements OnInit, OnDestroy {
   accountLogin='';
   personalSettingsPanel:'account'|'display'='account';
   booleanDisplay:'symbols'|'labels'|'technical'='labels';
-  accountPanelOpen=false;
+  readonly booleanDisplayOptions=[
+    {value:'labels',label:'Polskie etykiety',yes:'Tak',no:'Nie'},
+    {value:'symbols',label:'Symbole',yes:'✓',no:'✕'},
+    {value:'technical',label:'Wartości logiczne',yes:'true',no:'false'}
+  ] as const;
   accountBusy=false;
   accountError='';
   currentPassword='';
@@ -240,10 +251,12 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   openAccount(panel:'account'|'display'='account'){
+    if(this.workspaceMode==='account'&&this.personalSettingsPanel===panel)return;
+    this.workspaceMode='account';
+    this.modal='';
     this.personalSettingsPanel=panel;
     this.accountError='';
-    this.currentPassword=this.newPassword=this.confirmNewPassword=this.accountOtp='';
-    this.accountPanelOpen=true;
+    this.resetAccountPasswordDraft();
   }
 
   private booleanPreferenceKey(){return `zl-boolean-display:${this.employeeId||this.accountLogin}`;}
@@ -279,9 +292,7 @@ export class AppComponent implements OnInit, OnDestroy {
     return state===null?'':state?'value-boolean-yes':'value-boolean-no';
   }
 
-  closeAccount(){
-    if(this.accountBusy)return;
-    this.accountPanelOpen=false;
+  private resetAccountPasswordDraft(){
     this.currentPassword=this.newPassword=this.confirmNewPassword=this.accountOtp='';
   }
 
@@ -298,7 +309,7 @@ export class AppComponent implements OnInit, OnDestroy {
       next:session=>{
         this.acceptReplacementSession(session);
         this.accountBusy=false;
-        this.closeAccount();
+        this.resetAccountPasswordDraft();
         this.ok('Zmieniono hasło. Pozostałe sesje zostały zakończone.');
       },
       error:error=>{
@@ -356,7 +367,8 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   openTwoFactor(mode:'enable'|'disable'){
-    this.closeAccount();
+    this.resetAccountPasswordDraft();
+    this.accountError='';
     this.twoFactorMode=mode;
     this.twoFactorError=this.twoFactorPassword=this.twoFactorCode='';
     this.twoFactorEnrollment=null;
@@ -367,7 +379,6 @@ export class AppComponent implements OnInit, OnDestroy {
     this.twoFactorMode=null;
     this.twoFactorPassword=this.twoFactorCode='';
     this.twoFactorEnrollment=null;
-    this.openAccount();
   }
 
   submitTwoFactor(){
