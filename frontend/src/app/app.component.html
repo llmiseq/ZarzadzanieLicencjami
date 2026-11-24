@@ -529,11 +529,13 @@
             </table>
           </div>
           <div class="employee-confirmation">
-            <label for="employee-confirmation-input">Przepisz kod, aby potwierdzić zmiany</label>
-            <code id="employee-confirmation-code" (copy)="$event.preventDefault()" (cut)="$event.preventDefault()">{{employeeConfirmationCode}}</code>
-            <input id="employee-confirmation-input" class="form-control" type="text" autocomplete="off" autocapitalize="characters"
-              spellcheck="false" maxlength="7" aria-describedby="employee-confirmation-code" [(ngModel)]="employeeConfirmationInput"
-              [disabled]="employeeAccountBusy" (paste)="$event.preventDefault()" (drop)="$event.preventDefault()">
+            <div class="employee-confirmation-prompt">
+              <label for="employee-confirmation-input">Przepisz kod, aby potwierdzić zmiany</label>
+              <input id="employee-confirmation-input" class="form-control" type="text" autocomplete="off" autocapitalize="characters"
+                spellcheck="false" maxlength="7" aria-describedby="employee-confirmation-code" [(ngModel)]="employeeConfirmationInput"
+                [class.is-valid]="employeeEditConfirmed" [disabled]="employeeAccountBusy" (paste)="$event.preventDefault()" (drop)="$event.preventDefault()">
+            </div>
+            <code id="employee-confirmation-code" class="employee-confirmation-code" (copy)="$event.preventDefault()" (cut)="$event.preventDefault()">{{employeeConfirmationCode}}</code>
           </div>
         </ng-container>
       </section>

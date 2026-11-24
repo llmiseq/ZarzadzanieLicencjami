@@ -1,38 +1,134 @@
 <div class="guide">
-  <nav class="guide-topics" aria-label="Tematy samouczka">
-    <section class="guide-topic-group" *ngFor="let group of topicGroups; trackBy: trackTopicGroup">
-      <h3>{{group.name}}</h3>
-      <button type="button" *ngFor="let topic of group.items" (click)="select(topic)"
-        [attr.aria-current]="lesson===topic?'page':null">{{topic.title}}</button>
-    </section>
-  </nav>
+  <aside class="guide-directory">
+    <label for="guide-search">Znajdź zadanie</label>
+    <input id="guide-search" type="search" class="form-control" placeholder="Np. raport, 2FA, tabele"
+      [value]="topicQuery" (input)="topicQuery=$any($event.target).value">
+    <nav aria-label="Tematy samouczka">
+      @for (group of topicGroups; track group.name) {
+        <section class="guide-topic-group">
+          <h3>{{group.name}}</h3>
+          @for (topic of group.items; track topic.title) {
+            <button type="button" (click)="select(topic)" [attr.aria-current]="lesson===topic?'page':null">{{topic.title}}</button>
+          }
+        </section>
+      } @empty {
+        <p class="guide-no-results">Brak pasujących zadań.</p>
+      }
+    </nav>
+  </aside>
 
   <article class="guide-content" aria-labelledby="guide-topic-title">
-    <h2 id="guide-topic-title">{{lesson.title}}</h2>
-    <ng-container *ngIf="lesson.steps.length>1">
-      <progress class="guide-progress" [value]="currentIndex+1" [max]="lesson.steps.length"
+    <header class="guide-task-head">
+      <h2 id="guide-topic-title">{{lesson.title}}</h2>
+      <progress *ngIf="lesson.steps.length>1" [value]="currentIndex+1" [max]="lesson.steps.length"
         aria-label="Postęp instrukcji" [attr.aria-valuetext]="step[0]"></progress>
-      <nav class="guide-steps" aria-label="Kroki instrukcji">
-        <button type="button" *ngFor="let item of lesson.steps; index as i" (click)="index=i"
-          [attr.aria-current]="i===currentIndex?'step':null">{{item[0]}}</button>
-      </nav>
-    </ng-container>
+    </header>
 
-    <section class="guide-instruction" aria-live="polite">
-      <h3>{{step[0]}}</h3>
-      <p>{{step[1]}}</p>
-      <div class="motion-demo" role="img" [attr.aria-label]="'Ścieżka w aplikacji: ' + step[2]">
-        <span *ngFor="let node of flowNodes; index as i; last as last" class="motion-item" aria-hidden="true">
-          <span class="motion-node" [style.animation-delay.ms]="i*480">{{node}}</span>
-          <span *ngIf="!last" class="motion-arrow">›</span>
-        </span>
+    <div class="guide-workspace">
+      <div class="guide-instructions">
+        <ol class="guide-step-list" aria-label="Kroki instrukcji">
+          @for (item of lesson.steps; track $index) {
+            <li>
+              <button type="button" (click)="goToStep($index)" [attr.aria-current]="$index===currentIndex?'step':null">
+                <span class="guide-step-dot" aria-hidden="true">{{ $index < currentIndex ? '✓' : '' }}</span>
+                <span>{{item[0]}}</span>
+              </button>
+              <p *ngIf="$index===currentIndex">{{item[1]}}</p>
+            </li>
+          }
+        </ol>
+        <footer *ngIf="lesson.steps.length>1">
+          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="currentIndex===0" (click)="goToStep(currentIndex-1)">Wstecz</button>
+          <button type="button" class="btn btn-sm btn-primary" *ngIf="currentIndex+1<lesson.steps.length" (click)="goToStep(currentIndex+1)">Dalej</button>
+          <button type="button" class="btn btn-sm btn-outline-primary" *ngIf="currentIndex+1===lesson.steps.length" (click)="goToStep(0)">Od początku</button>
+        </footer>
       </div>
-    </section>
 
-    <footer *ngIf="lesson.steps.length>1">
-      <button type="button" class="btn btn-outline-secondary" [disabled]="currentIndex===0" (click)="index=currentIndex-1">Wstecz</button>
-      <button type="button" *ngIf="currentIndex+1<lesson.steps.length" class="btn btn-primary" (click)="index=currentIndex+1">Dalej</button>
-      <button type="button" *ngIf="currentIndex+1===lesson.steps.length" class="btn btn-outline-primary" (click)="index=0">Od początku</button>
-    </footer>
+      <section class="guide-practice" aria-labelledby="guide-practice-title">
+        <header class="practice-heading">
+          <div><h3 id="guide-practice-title">Przećwicz w podglądzie</h3><p>Przykładowe dane</p></div>
+          <button *ngIf="demoIndex>0" type="button" class="btn btn-sm btn-outline-secondary" (click)="replayDemo()">Od nowa</button>
+        </header>
+
+        <div class="practice-window">
+          <div class="practice-window-bar"><span class="practice-brand" aria-hidden="true">ZL</span><strong>Zarządzanie Licencjami</strong></div>
+          <div class="practice-window-body">
+            <aside class="practice-navigation">
+              <button *ngIf="demoOpensTable; else practiceSection" type="button" class="practice-action practice-side-action"
+                [class.practice-current]="demoIndex===0" [disabled]="demoIndex!==0" (click)="advanceDemo(0)">Przeglądaj tabele</button>
+              <ng-template #practiceSection><span>{{demoMenuLabel}}</span></ng-template>
+            </aside>
+
+            <div class="practice-content">
+              <h4>{{demoOpensTable && !demoComplete ? 'Tabele' : demoHeading}}</h4>
+              @if (demoOpensTable && !demoComplete) {
+                <div class="practice-table-picker">
+                  <button type="button" class="practice-action practice-current" *ngIf="demoIndex===1"
+                    (click)="advanceDemo(1)"><span>▤</span> Rejestr licencji <span>›</span></button>
+                  <p *ngIf="demoIndex===0">Otwórz listę tabel z menu obok.</p>
+                </div>
+              } @else {
+                <div *ngIf="!demoOpensTable && !demoSortsRows && !demoCopiesCell" class="practice-toolbar">
+                  @for (action of demoActions; track $index) {
+                    <button type="button" class="practice-action" [class.practice-current]="$index===demoIndex"
+                      [disabled]="$index!==demoIndex" (click)="advanceDemo($index)">
+                      <span *ngIf="$index<demoIndex" aria-hidden="true">✓ </span>{{action}}
+                    </button>
+                  }
+                </div>
+
+                @switch (demoSurface) {
+                  @case ('tables') {
+                    <div class="practice-data-table">
+                      <table>
+                        <thead><tr><th scope="col">Nazwa</th><th scope="col">Numer</th><th scope="col">
+                          <button *ngIf="demoSortsRows; else dateHeading" type="button" class="practice-action"
+                            [class.practice-current]="demoIndex===0" [disabled]="demoIndex!==0"
+                            (click)="advanceDemo(0)">Ważna do {{demoIndex>0?'↓':'↑'}}</button>
+                          <ng-template #dateHeading>Ważna do</ng-template>
+                        </th><th scope="col">Stan</th></tr></thead>
+                        <tbody>
+                          @for (row of demoRowsInView; track row.code) {
+                            <tr><td>{{row.name}}</td><td>
+                              <button *ngIf="demoCopiesCell && row.code==='LIC-014'; else code" type="button" class="practice-action"
+                                [class.practice-current]="demoIndex===0" [disabled]="demoIndex!==0"
+                                (click)="advanceDemo(0)">{{row.code}}</button>
+                              <ng-template #code>{{row.code}}</ng-template>
+                            </td><td>{{row.date}}</td><td><span class="practice-state" [class.practice-state-warning]="row.status==='Wygasa'">{{row.status}}</span></td></tr>
+                          }
+                        </tbody>
+                      </table>
+                      <div *ngIf="demoSortsRows" class="practice-table-footer">
+                        <button type="button" class="practice-action" [class.practice-current]="demoIndex===1"
+                          [disabled]="demoIndex!==1" (click)="advanceDemo(1)">Wiersze na stronę · {{demoComplete?50:25}}</button>
+                      </div>
+                    </div>
+                  }
+                  @case ('people') {
+                    <div class="practice-item"><span class="practice-item-icon">AN</span><div><strong>Anna Nowak</strong><small>Serwis · użytkownik</small></div></div>
+                  }
+                  @case ('account') {
+                    <div class="practice-item"><span class="practice-item-icon">♙</span><div><strong>Anna Nowak</strong><small>Profil i ustawienia konta</small></div></div>
+                  }
+                  @case ('notifications') {
+                    <div class="practice-item"><span class="practice-item-icon practice-item-warning">◷</span><div><strong>Wygasa licencja</strong><small>Rejestr licencji · LIC-036</small></div></div>
+                  }
+                  @case ('reports') {
+                    <div class="practice-item"><span class="practice-item-icon">↓</span><div><strong>Rejestr licencji</strong><small>Przykładowy zakres raportu</small></div></div>
+                  }
+                }
+              }
+            </div>
+          </div>
+        </div>
+        <p class="practice-feedback" role="status" [class.practice-finished]="demoComplete">
+          @if (demoComplete) {
+            <span aria-hidden="true">✓</span> {{demoCopiesCell ? 'W podglądzie skopiowano LIC-014.' : 'Ćwiczenie ukończone.'}}
+          } @else {
+            <span aria-hidden="true">›</span> {{demoOpensTable && demoIndex===1 ? 'Otwórz Rejestr licencji' : 'Wybierz: '+demoActions[demoIndex]}}
+          }
+        </p>
+      </section>
+    </div>
   </article>
 </div>

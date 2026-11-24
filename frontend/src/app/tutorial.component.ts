@@ -129,10 +129,20 @@ export class TutorialComponent {
   @Input() permissions: string[] = [];
   selected = lessons[0];
   index = 0;
+  topicQuery = '';
+  demoIndex = 0;
+  readonly demoRows = [
+    {name:'Licencja biurowa', code:'LIC-014', date:'15.03.2027', status:'Aktywna'},
+    {name:'Licencja serwisowa', code:'LIC-028', date:'20.04.2027', status:'Aktywna'},
+    {name:'Licencja raportowa', code:'LIC-036', date:'30.06.2027', status:'Wygasa'}
+  ];
+
   get topics() { return lessons.filter(lesson => this.isAdmin ? true : !lesson.admin && (!lesson.features || lesson.features.some(feature => this.permissions.includes(feature)))); }
   get topicGroups() {
+    const query = this.topicQuery.trim().toLocaleLowerCase('pl');
     const groups = new Map<string, Lesson[]>();
     for (const topic of this.topics) {
+      if (![topic.title, ...topic.steps.map(([title]) => title)].some(title => title.toLocaleLowerCase('pl').includes(query))) continue;
       const name = this.topicGroup(topic);
       const items = groups.get(name) ?? [];
       items.push(topic);
@@ -140,8 +150,6 @@ export class TutorialComponent {
     }
     return [...groups].map(([name, items]) => ({name, items}));
   }
-
-  trackTopicGroup(_index: number, group: {name: string}) { return group.name; }
 
   private topicGroup(lesson: Lesson) {
     if (['Przeglądanie i kopiowanie','Edycja rekordów','Archiwizacja rekordów','Powiadomienia','Widok, aktywne rekordy i historia','Konto i wygląd'].includes(lesson.title))
@@ -153,9 +161,36 @@ export class TutorialComponent {
 
   get lesson() { return this.topics.includes(this.selected) ? this.selected : lessons[0]; }
   get step() { return this.lesson.steps[this.currentIndex]; }
-  // Turn the lesson's concise route into a visual sequence; the same source text
-  // keeps the animation and the written instruction from drifting apart.
-  get flowNodes() { return this.step[2].split(/\s*(?:→|\+)\s*/).filter(Boolean); }
+  get demoActions() { return this.demoCopiesCell?['LIC-014']:this.demoSortsRows?['Ważna do','Wiersze na stronę']:this.step[2].split(/\s*(?:→|\+)\s*/).filter(Boolean); }
+  get demoComplete() { return this.demoIndex>=this.demoActions.length; }
+  get demoOpensTable() { return this.lesson===lessons[0]&&this.currentIndex===0; }
+  get demoSortsRows() { return this.lesson===lessons[0]&&this.currentIndex===1; }
+  get demoCopiesCell() { return this.lesson===lessons[0]&&this.currentIndex===4; }
+  get demoSurface(): 'tables'|'account'|'people'|'reports'|'notifications'|'settings' {
+    if (this.lesson.title==='Konto i wygląd') return 'account';
+    if (this.lesson.title==='Użytkownicy i dostępy') return 'people';
+    if (this.lesson.title==='Powiadomienia') return 'notifications';
+    if (this.topicGroup(this.lesson)==='Raporty i dokumenty') return 'reports';
+    return this.topicGroup(this.lesson)==='Administracja i konfiguracja'?'settings':'tables';
+  }
+  get demoHeading() {
+    return {
+      tables:'Rejestr licencji',account:'Konto',people:'Użytkownicy',
+      reports:'Eksport i dokumenty',notifications:'Powiadomienia',settings:'Zarządzanie'
+    }[this.demoSurface];
+  }
+  get demoMenuLabel() { return this.demoSurface==='tables'?'Przeglądaj tabele':this.demoHeading; }
+  get demoRowsInView() {
+    return this.demoSortsRows&&this.demoIndex>0?[...this.demoRows].reverse():this.demoRows;
+  }
   get currentIndex() { return Math.min(this.index, this.lesson.steps.length - 1); }
-  select(topic: Lesson) { this.selected = topic; this.index = 0; }
+  select(topic: Lesson) { this.selected = topic; this.goToStep(0); }
+  goToStep(index: number) {
+    this.index = Math.max(0, Math.min(index, this.lesson.steps.length - 1));
+    this.demoIndex = 0;
+  }
+  advanceDemo(index: number) {
+    if (index===this.demoIndex&&!this.demoComplete) this.demoIndex++;
+  }
+  replayDemo() { this.demoIndex = 0; }
 }
