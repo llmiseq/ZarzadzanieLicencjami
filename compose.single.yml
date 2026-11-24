@@ -1,0 +1,35 @@
+name: zl-standalone
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: standalone
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-license_manager}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-license_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in .env}
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      Authentication__BootstrapPassword: ${ZL_BOOTSTRAP_PASSWORD:-}
+      Authentication__AllowLocalHttp: ${ZL_ALLOW_LOCAL_HTTP:-true}
+    ports:
+      - "127.0.0.1:${FRONTEND_HOST_PORT:-4200}:80"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - backup_data:/app/backups
+      - authentication_keys:/app/keys
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1/api/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 45s
+    stop_grace_period: 60s
+
+volumes:
+  postgres_data:
+  backup_data:
+  authentication_keys:

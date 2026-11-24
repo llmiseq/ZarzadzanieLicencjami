@@ -3,6 +3,7 @@ using LicenseManager.Api.Data;
 using LicenseManager.Api.Models;
 using LicenseManager.Api.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Xunit;
 
@@ -15,7 +16,10 @@ public sealed class DynamicTablePostgresTests
     {
         var connectionString = Environment.GetEnvironmentVariable("LICENSE_TEST_CONNECTION");
         Assert.False(string.IsNullOrWhiteSpace(connectionString), "Set LICENSE_TEST_CONNECTION to a disposable PostgreSQL database.");
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString).Options;
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseNpgsql(connectionString)
+            .ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning))
+            .Options;
         await using var db = new AppDbContext(options);
         await db.Database.MigrateAsync();
         var service = new DynamicTableService(db, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Default"] = connectionString }).Build());
@@ -24,6 +28,14 @@ public sealed class DynamicTablePostgresTests
         Employee? employee = null;
         try
         {
+            // This check runs after database name validation in the normal create flow.
+            var unsupportedIdentity = new CreateTableInput(tableName, "", [
+                new ColumnInput("id", "UUID", IsPrimaryKey: true, IsAutoIncrement: true)
+            ]);
+            var validation = await Assert.ThrowsAsync<ArgumentException>(
+                () => service.CreateAsync(unsupportedIdentity, CancellationToken.None));
+            Assert.Equal("AUTO INCREMENT wymaga INTEGER lub BIGINT.", validation.Message);
+
             table = await service.CreateAsync(new CreateTableInput(tableName, "integration test", [
                 new ColumnInput("id", "BIGINT", IsPrimaryKey: true, IsAutoIncrement: true, IsNullable: false),
                 new ColumnInput("license_key", "TEXT", IsNullable: false),
@@ -41,7 +53,7 @@ public sealed class DynamicTablePostgresTests
             Assert.Single(visibleTables);
             Assert.Equal(table.Id, visibleTables[0].Id);
             using var values = JsonDocument.Parse("{\"license_key\":\"integration-smoke\",\"expires_on\":\"2026-12-31\",\"seats\":42}");
-            await service.InsertAsync(table.Id, values.RootElement, CancellationToken.None);
+            await service.InsertAsync(table.Id, values.RootElement, employeeId: null, isAdmin: true, ct: CancellationToken.None);
             await service.UpdateColumnPropertiesAsync(table.Id, "license_key", new ColumnPropertiesInput(false, false, true, null), CancellationToken.None);
             await service.AddColumnAsync(table.Id, new ColumnInput("enabled", "BOOLEAN", IsNullable: false, DefaultValue: "false"), CancellationToken.None);
             await service.AddColumnAsync(table.Id, new ColumnInput("converted_value", "TEXT", IsNullable: false, DefaultValue: "not-a-number"), CancellationToken.None);
@@ -66,7 +78,7 @@ public sealed class DynamicTablePostgresTests
 
             using var archivedValues = JsonDocument.Parse("{\"license_key\":\"integration-archived\",\"expires_on\":\"2025-12-31\",\"seat_count\":42,\"is_current\":false}");
             using var newValues = JsonDocument.Parse("{\"license_key\":\"integration-current\",\"expires_on\":\"2027-12-31\",\"seat_count\":42,\"is_current\":true}");
-            var newIds = await service.ApplyArchiveBatchAsync(table.Id, [new ArchiveBatchItem("1", archivedValues.RootElement, newValues.RootElement)], CancellationToken.None);
+            var newIds = await service.ApplyArchiveBatchAsync(table.Id, [new ArchiveBatchItem("1", archivedValues.RootElement, newValues.RootElement)], employeeId: null, isAdmin: true, ct: CancellationToken.None);
             var afterArchive = await service.ReadFilteredAsync(table.Id, null, true, 1, 25, null, "id", false, null, "AND", CancellationToken.None);
             Assert.Equal(2, afterArchive.Total);
             Assert.Equal(2L, Convert.ToInt64(newIds[0]));
@@ -75,7 +87,7 @@ public sealed class DynamicTablePostgresTests
             Assert.Equal("integration-current", afterArchive.Items[1]["license_key"]);
             using var rollbackOld = JsonDocument.Parse("{\"license_key\":\"must-roll-back\",\"is_current\":false}");
             using var duplicateNew = JsonDocument.Parse("{\"license_key\":\"integration-current\"}");
-            await Assert.ThrowsAsync<ArgumentException>(() => service.ApplyArchiveBatchAsync(table.Id, [new ArchiveBatchItem("1", rollbackOld.RootElement, duplicateNew.RootElement)], CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentException>(() => service.ApplyArchiveBatchAsync(table.Id, [new ArchiveBatchItem("1", rollbackOld.RootElement, duplicateNew.RootElement)], employeeId: null, isAdmin: true, ct: CancellationToken.None));
             var afterRollback = await service.ReadFilteredAsync(table.Id, null, true, 1, 25, null, "id", false, null, "AND", CancellationToken.None);
             Assert.Equal(2, afterRollback.Total);
             Assert.Equal("integration-archived", afterRollback.Items[0]["license_key"]);
@@ -85,7 +97,8 @@ public sealed class DynamicTablePostgresTests
         finally
         {
             if (table is not null) await service.DeleteTableAsync(table.Id, CancellationToken.None);
-            if (employee is not null) { db.Employees.Remove(employee); await db.SaveChangesAsync(); }
+            // Dropping the table already deletes its grants from the database.
+            if (employee is not null) await db.Employees.Where(person => person.Id == employee.Id).ExecuteDeleteAsync();
         }
     }
 }

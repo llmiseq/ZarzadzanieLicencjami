@@ -72,8 +72,7 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         var raw = await db.AuditEvents.AsNoTracking()
             .Where(item => item.TableName == snapshot.TableName && item.Details.Contains("\"recordKey\":" + quotedKey))
             .OrderByDescending(item => item.CreatedAt).Take(100).ToListAsync(ct);
-        var actorIds = raw.Select(item => EmployeeIdFromActor(item.Actor)).Where(value => value.HasValue).Select(value => value!.Value).Distinct().ToList();
-        var people = await db.Employees.AsNoTracking().Where(person => actorIds.Contains(person.Id)).ToDictionaryAsync(person => person.Id, ct);
+        var people = await LoadAuditEmployeesAsync(raw, ct);
         return Ok(raw.Select(item =>
         {
             var actorId = EmployeeIdFromActor(item.Actor);
@@ -438,11 +437,10 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 500);
         var events = db.AuditEvents.AsNoTracking().OrderByDescending(e => e.CreatedAt);
         var pageItems = await events.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
-        var employeeIds = pageItems.Select(e => e.Actor is { } value && value.StartsWith("employee:", StringComparison.Ordinal) && Guid.TryParse(value[9..], out var id) ? (Guid?)id : null).Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
-        var employees = await db.Employees.AsNoTracking().Where(e => employeeIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, ct);
+        var employees = await LoadAuditEmployeesAsync(pageItems, ct);
         var items = pageItems.Select(e =>
         {
-            Guid? employeeId = e.Actor is { } value && value.StartsWith("employee:", StringComparison.Ordinal) && Guid.TryParse(value[9..], out var id) ? id : null;
+            var employeeId = EmployeeIdFromActor(e.Actor);
             employees.TryGetValue(employeeId ?? Guid.Empty, out var employee);
             return new AuditEventDto(e.Id, employee is null ? "Administrator" : $"{employee.FirstName} {employee.LastName}".Trim(), employeeId, employee?.Department, e.Operation, e.TableName, e.Details, e.CreatedAt);
         }).ToList();
@@ -495,24 +493,7 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         if (search?.Length > 200 || operation?.Length > 80 || tableName?.Length > 100) return BadRequest(new { message = "Wartości filtrów są zbyt długie." });
         if (sortBy is not ("createdAt" or "actor" or "operation" or "tableName")) return BadRequest(new { message = "Nieobsługiwane sortowanie dziennika." });
         if (from.HasValue && to.HasValue && from.Value > to.Value) return BadRequest(new { message = "Data początkowa nie może być późniejsza od końcowej." });
-        var query = db.AuditEvents.AsNoTracking().AsQueryable();
-        if (from is { } start) query = query.Where(item => item.CreatedAt >= new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)));
-        if (to is { } end) query = query.Where(item => item.CreatedAt < new DateTimeOffset(end.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)));
-        if (employeeId is { } id) query = query.Where(item => item.Actor == "employee:" + id);
-        if (!string.IsNullOrWhiteSpace(operation)) query = query.Where(item => item.Operation == operation);
-        if (!string.IsNullOrWhiteSpace(tableName)) query = query.Where(item => item.TableName != null && item.TableName.Contains(tableName.Trim()));
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var term = search.Trim();
-            var matchingEmployeeIds = await db.Employees.AsNoTracking()
-                .Where(person => (person.FirstName + " " + person.LastName).Contains(term) || person.FirstName.Contains(term) || person.LastName.Contains(term))
-                .Select(person => person.Id).ToListAsync(ct);
-            var matchingActors = matchingEmployeeIds.Select(id => "employee:" + id).ToList();
-            query = query.Where(item => item.Operation.Contains(term)
-                || (item.TableName != null && item.TableName.Contains(term))
-                || item.Details.Contains(term)
-                || matchingActors.Contains(item.Actor ?? ""));
-        }
+        var query = await QueryAuditAsync(from, to, employeeId, search, operation, tableName, ct);
         var ordered = (sortBy, descending) switch
         {
             ("actor", true) => query.OrderByDescending(item => item.Actor),
@@ -525,8 +506,7 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
             _ => query.OrderByDescending(item => item.CreatedAt)
         };
         var rows = await ordered.ThenByDescending(item => item.Id).Take(500).ToListAsync(ct);
-        var ids = rows.Select(item => EmployeeIdFromActor(item.Actor)).Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
-        var people = await db.Employees.AsNoTracking().Where(person => ids.Contains(person.Id)).ToDictionaryAsync(person => person.Id, ct);
+        var people = await LoadAuditEmployeesAsync(rows, ct);
         return Ok(rows.Select(item =>
         {
             var id = EmployeeIdFromActor(item.Actor);
@@ -541,23 +521,10 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         if (!await access.HasAsync(User, "archive.logs", ct)) return Forbid();
         if (search?.Length > 200 || operation?.Length > 80 || tableName?.Length > 100) return BadRequest(new { message = "Wartości filtrów są zbyt długie." });
         if (from.HasValue && to.HasValue && from.Value > to.Value) return BadRequest(new { message = "Data początkowa nie może być późniejsza od końcowej." });
-        var events = db.AuditEvents.AsNoTracking().AsQueryable();
-        if (from is { } start) events = events.Where(e => e.CreatedAt >= new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)));
-        if (to is { } end) events = events.Where(e => e.CreatedAt < new DateTimeOffset(end.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)));
-        if (employeeId is { } actorId) events = events.Where(e => e.Actor == "employee:" + actorId);
-        if (!string.IsNullOrWhiteSpace(operation)) events = events.Where(e => e.Operation == operation);
-        if (!string.IsNullOrWhiteSpace(tableName)) events = events.Where(e => e.TableName != null && e.TableName.Contains(tableName.Trim()));
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var term = search.Trim();
-            var matchingIds = await db.Employees.AsNoTracking().Where(person => (person.FirstName + " " + person.LastName).Contains(term) || person.FirstName.Contains(term) || person.LastName.Contains(term)).Select(person => person.Id).ToListAsync(ct);
-            var matchingActors = matchingIds.Select(id => "employee:" + id).ToList();
-            events = events.Where(item => item.Operation.Contains(term) || item.Details.Contains(term) || (item.TableName != null && item.TableName.Contains(term)) || matchingActors.Contains(item.Actor ?? ""));
-        }
+        var events = await QueryAuditAsync(from, to, employeeId, search, operation, tableName, ct);
         var rows = await events.OrderBy(e => e.CreatedAt).Take(100_001).ToListAsync(ct);
         if (rows.Count > 100_000) return BadRequest(new { message = "Eksport przekracza 100 000 wpisów. Zawęź zakres dat." });
-        var employeeIds = rows.Select(e => EmployeeIdFromActor(e.Actor)).Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
-        var employees = await db.Employees.AsNoTracking().Where(e => employeeIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, ct);
+        var employees = await LoadAuditEmployeesAsync(rows, ct);
         static string Csv(string? value)
         {
             var text = value ?? "";
@@ -588,23 +555,10 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         if (!await access.HasAsync(User, "archive.logs", ct)) return Forbid();
         if (search?.Length > 200 || operation?.Length > 80 || tableName?.Length > 100) return BadRequest(new { message = "Wartości filtrów są zbyt długie." });
         if (from.HasValue && to.HasValue && from.Value > to.Value) return BadRequest(new { message = "Data początkowa nie może być późniejsza od końcowej." });
-        var query = db.AuditEvents.AsNoTracking().AsQueryable();
-        if (from is { } start) query = query.Where(item => item.CreatedAt >= new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)));
-        if (to is { } end) query = query.Where(item => item.CreatedAt < new DateTimeOffset(end.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)));
-        if (employeeId is { } id) query = query.Where(item => item.Actor == "employee:" + id);
-        if (!string.IsNullOrWhiteSpace(operation)) query = query.Where(item => item.Operation == operation);
-        if (!string.IsNullOrWhiteSpace(tableName)) query = query.Where(item => item.TableName != null && item.TableName.Contains(tableName.Trim()));
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var term = search.Trim();
-            var matchingIds = await db.Employees.AsNoTracking().Where(person => (person.FirstName + " " + person.LastName).Contains(term) || person.FirstName.Contains(term) || person.LastName.Contains(term)).Select(person => person.Id).ToListAsync(ct);
-            var actors = matchingIds.Select(id => "employee:" + id).ToList();
-            query = query.Where(item => item.Operation.Contains(term) || item.Details.Contains(term) || (item.TableName != null && item.TableName.Contains(term)) || actors.Contains(item.Actor ?? ""));
-        }
+        var query = await QueryAuditAsync(from, to, employeeId, search, operation, tableName, ct);
         var events = await query.OrderBy(item => item.CreatedAt).Take(10_001).ToListAsync(ct);
         if (events.Count > 10_000) return BadRequest(new { message = "Raport PDF przekracza 10 000 zdarzeń. Zawęź daty lub wyszukaj wykonawcę." });
-        var employeeIds = events.Select(item => EmployeeIdFromActor(item.Actor)).Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
-        var people = await db.Employees.AsNoTracking().Where(person => employeeIds.Contains(person.Id)).ToDictionaryAsync(person => person.Id, ct);
+        var people = await LoadAuditEmployeesAsync(events, ct);
         var headers = new[] { "Data i godzina UTC", "Użytkownik", "UUID użytkownika", "Dział", "Czynność", "Tabela", "Szczegóły" };
         var rows = events.Select(item =>
         {
@@ -725,6 +679,41 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync("DOCUMENT_RETENTION_CHANGE", null, new { tables = input }, ct);
         return NoContent();
+    }
+
+    private async Task<IQueryable<AuditEvent>> QueryAuditAsync(
+        DateOnly? from, DateOnly? to, Guid? employeeId, string? search, string? operation, string? tableName,
+        CancellationToken ct)
+    {
+        // All views and exports treat the final selected UTC day as inclusive.
+        var query = db.AuditEvents.AsNoTracking().AsQueryable();
+        if (from is { } start) query = query.Where(item => item.CreatedAt >= new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)));
+        if (to is { } end) query = query.Where(item => item.CreatedAt < new DateTimeOffset(end.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)));
+        if (employeeId is { } id) query = query.Where(item => item.Actor == "employee:" + id);
+        if (!string.IsNullOrWhiteSpace(operation)) query = query.Where(item => item.Operation == operation);
+        if (!string.IsNullOrWhiteSpace(tableName)) query = query.Where(item => item.TableName != null && item.TableName.Contains(tableName.Trim()));
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            var matchingEmployeeIds = await db.Employees.AsNoTracking()
+                .Where(person => (person.FirstName + " " + person.LastName).Contains(term) || person.FirstName.Contains(term) || person.LastName.Contains(term))
+                .Select(person => person.Id).ToListAsync(ct);
+            var matchingActors = matchingEmployeeIds.Select(id => "employee:" + id).ToList();
+            query = query.Where(item => item.Operation.Contains(term)
+                || (item.TableName != null && item.TableName.Contains(term))
+                || item.Details.Contains(term)
+                || matchingActors.Contains(item.Actor ?? ""));
+        }
+        return query;
+    }
+
+    private Task<Dictionary<Guid, Employee>> LoadAuditEmployeesAsync(IEnumerable<AuditEvent> events, CancellationToken ct)
+    {
+        // Resolve current names in one query while keeping IDs in older audit entries.
+        var ids = events.Select(item => EmployeeIdFromActor(item.Actor))
+            .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
+        return db.Employees.AsNoTracking().Where(person => ids.Contains(person.Id))
+            .ToDictionaryAsync(person => person.Id, ct);
     }
 
     private static Guid? EmployeeIdFromActor(string? actor) => actor is { } value && value.StartsWith("employee:", StringComparison.Ordinal) && Guid.TryParse(value[9..], out var id) ? id : null;

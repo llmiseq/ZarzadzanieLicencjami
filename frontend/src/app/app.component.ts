@@ -1,5 +1,6 @@
+import { ActivityDay, AuditItem, buildActivityDays } from './audit-activity';
 import { appPreferences, isTutorialPreview, sendTutorialAction, tutorialPreviewView } from './tutorial-preview';
-import { Observable, catchError, throwError, timeout } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, throwError, timeout } from 'rxjs';
 import { recordInteractiveActivity } from './auth.interceptor';
 import { ReportsComponent } from './reports.component';
 import { GeneralSettingsComponent } from './general-settings.component';
@@ -13,7 +14,6 @@ import { Component, HostListener, NgZone, OnDestroy, OnInit, inject } from '@ang
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { forkJoin, map, of } from 'rxjs';
 import { AccountHandoff, ApiService, AuthSession, OtpEnrollment, SessionDeadlines, TableBackupFile, TableBackupSettings } from './api.service';
 import { Column, Employee, ManagedTable, PageResult, QueryFilter, TableViewSettings, HistoryRelation, HistoryGroupResult, HistoryItemResult } from './models';
 import { columnIdentifier, inputTypeFor, makeConfirmationCode, pageCount } from './helpers';
@@ -37,10 +37,6 @@ const PERMISSION_GROUPS:PermissionGroup[]=[
   {label:'Kopie zapasowe',description:'Uprawnienia są rozdzielone: podgląd danych, pobieranie i odtwarzanie plików.',keys:[['backups.preview','Podgląd zawartości kopii'],['backups.download','Pobieranie pliku kopii'],['backups.restore.upload','Odtwarzanie z pliku komputera'],['backups.restore.saved','Odtwarzanie zapisanej kopii']]},
   {label:'Powiadomienia',description:'Pokaż rekordy spełniające skonfigurowane reguły dla tabel.',keys:[['notifications.view','Podgląd powiadomień']]}
 ];
-type AuditItem={id:number;actor:string|null;employeeId:string|null;department:string|null;operation:string;tableName:string|null;createdAt:string;details:string};
-type ActivitySession={events:AuditItem[];startAt:string;endAt:string};
-type ActivityUser={actor:string|null;employeeId:string|null;department:string|null;sessions:ActivitySession[];eventCount:number};
-type ActivityDay={key:string;label:string;users:ActivityUser[];eventCount:number};
 type RecordAttachment={id:string;fileName:string;contentType:string;length:number;createdAt:string;resourceUrl:string|null};
 type ResourceListItem={id:string|null;fileName:string;resourceUrl:string|null;length:number};
 type HistoryPreview={index:number;loading:boolean;message:string;matches:{value:string;count:number}[]};
@@ -73,8 +69,7 @@ const EMPLOYEE_STEPS=[
 export class AppComponent implements OnInit, OnDestroy {
   private api=inject(ApiService); tables:ManagedTable[]=[]; selected:ManagedTable|null=null; data:PageResult|null=null; page=1; pageSize=25; search=''; sort=''; descending=false; filters:QueryFilter[]=[];
   private alertTimer:ReturnType<typeof setTimeout>|null=null;
-  // The local demo starts with the development administrator so the first screen
-  // is usable immediately. The API accepts this test identity only in Development.
+  // The workspace loads after the API confirms the current session.
   role=''; identity=''; employeeId=''; dark=appPreferences.getItem('zl-theme')==='dark'; loading=false; error=''; notice=''; modal=''; backupPreviewFile='';
   private activeWorkspace:WorkspaceMode='dashboard';
   get workspaceMode(){return this.activeWorkspace;}
@@ -243,6 +238,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.sessionCheckBusy=true;
     const active=this.activityPending;
     this.activityPending=false;
+    // Ignore responses from a session that changed while the request was in flight.
     const generation=this.sessionGeneration;
     const request:Observable<SessionDeadlines>=active?this.api.markActive():this.api.session();
     request.pipe(
@@ -981,11 +977,6 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   operationLabel(operation:string){return ({READ:'odczytał dane',SEARCH:'wyszukał dane',EXPORT:'wyeksportował dane',ROW_CREATE:'dodał rekord',ROW_UPDATE:'edytował rekord',ROW_DELETE:'usunął rekord',ROW_BUFFER_RESTORE:'przywrócił wpis z bufora',AUTH_LOGIN:'zalogował się',AUTH_PASSWORD_CHANGE:'zmienił hasło',AUTH_2FA_ENABLED:'włączył 2FA',AUTH_2FA_DISABLED:'wyłączył 2FA',REPORT_CREATED:'utworzył dokument',REPORT_DELETED:'usunął dokument',AUDIT_PDF_EXPORT:'wyeksportował dziennik do PDF',ROW_ARCHIVE_BATCH:'zarchiwizował rekordy',ARCHIVE_CONFIG_CHANGE:'zmienił reguły archiwizacji',TABLE_CREATE:'utworzył tabelę',TABLE_UPDATE:'zmienił tabelę',TABLE_DELETE:'usunął tabelę',SCHEMA_ADD_COLUMN:'dodał kolumnę',SCHEMA_DROP_COLUMN:'usunął kolumnę',SCHEMA_RENAME_COLUMN:'zmienił nazwę kolumny',SCHEMA_CHANGE_TYPE:'zmienił typ kolumny',SCHEMA_COLUMN_PROPERTIES:'zmienił właściwości kolumny',SCHEMA_REORDER_COLUMNS:'zmienił kolejność kolumn',EMPLOYEE_CREATE:'dodał użytkownika',EMPLOYEE_ACCESS_CHANGE:'zmienił dostęp użytkownika'} as Record<string,string>)[operation]||operation;}
-  private buildActivityDays(events:AuditItem[]):ActivityDay[]{
-    const days=new Map<string,Map<string,AuditItem[]>>();
-    for(const event of [...events].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt))){const date=new Date(event.createdAt);const key=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;const dayUsers=days.get(key)||new Map<string,AuditItem[]>();const userKey=event.employeeId||event.actor||'__unknown__';const userEvents=dayUsers.get(userKey)||[];userEvents.push(event);dayUsers.set(userKey,userEvents);days.set(key,dayUsers);}
-    return [...days.entries()].sort(([a],[b])=>this.auditNewestFirst?b.localeCompare(a):a.localeCompare(b)).map(([key,users])=>{const [year,month,day]=key.split('-').map(Number);const label=new Intl.DateTimeFormat('pl-PL',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(year,month-1,day));const grouped:ActivityUser[]=[...users.values()].map(userEvents=>{const sessions:ActivitySession[]=[];let current:ActivitySession|null=null;for(const event of userEvents){const previous=current?.events[current.events.length-1];if(!previous||Date.parse(event.createdAt)-Date.parse(previous.createdAt)>30*60*1000){current={events:[],startAt:event.createdAt,endAt:event.createdAt};sessions.push(current);}current!.events.push(event);current!.endAt=event.createdAt;}const first=userEvents[0];return{actor:first.actor,employeeId:first.employeeId,department:first.department,sessions:this.auditNewestFirst?sessions.reverse().map(session=>({...session,events:[...session.events].reverse()})):sessions,eventCount:userEvents.length};}).sort((a,b)=>(a.actor||'').localeCompare(b.actor||''));return{key,label,users:grouped,eventCount:grouped.reduce((count,user)=>count+user.eventCount,0)};});
-  }
   auditSummary(event:AuditItem){const details=this.auditDetails(event);const prefix=this.operationLabel(event.operation);if(event.operation==='ROW_CREATE')return 'Dodano rekord';if(event.operation==='ROW_UPDATE')return 'Zmieniono rekord';if(event.operation==='ROW_DELETE')return 'Usunięto rekord';if(event.operation.startsWith('SCHEMA_')){const column=details&&typeof details==='object'?(details.column||details.oldName||details.name):null;return `${prefix}${column?` · kolumna: ${column}`:''}`;}if(event.operation==='TABLE_CREATE')return `Utworzono tabelę${event.tableName?` „${event.tableName}”`:''}`;if(event.operation==='TABLE_DELETE')return `Usunięto tabelę${event.tableName?` „${event.tableName}”`:''}`;if(event.operation==='TABLE_UPDATE')return `Zmieniono ustawienia tabeli${event.tableName?` „${event.tableName}”`:''}`;return `${prefix}${event.tableName?` · ${event.tableName}`:''}`;}
   auditFields(event:AuditItem):string[]{const details=this.auditDetails(event);return details&&typeof details==='object'&&Array.isArray(details.fields)?details.fields.map(String):[];}
   auditIcon(operation:string){if(operation.includes('DELETE')||operation==='TABLE_DELETE')return '−';if(operation.includes('CREATE'))return '+';if(operation==='SEARCH'||operation==='READ')return '⌕';if(operation==='EXPORT')return '⇩';if(operation.includes('UPDATE')||operation.includes('CHANGE'))return '✎';return '•';}
@@ -1336,7 +1327,7 @@ export class AppComponent implements OnInit, OnDestroy {
         if(request!==this.auditRequest)return;
         this.auditRows=rows;
         this.auditOperations=[...new Set([...this.auditOperations,...rows.map(item=>item.operation)])].sort();
-        this.activityDays=this.buildActivityDays(rows);
+        this.activityDays=buildActivityDays(rows,this.auditNewestFirst);
         this.auditLoading=false;
       },
       error:error=>{

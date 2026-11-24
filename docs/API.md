@@ -4,7 +4,12 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 
 | Metoda | Endpoint | Opis | Dostęp |
 |---|---|---|---|
-| POST | `/auth/login` | Logowanie, aktywacja konta lub odzyskiwanie hasła | publiczny, limit prób |
+| POST | `/auth/login` | Logowanie, aktywacja konta lub odzyskiwanie hasła | Publiczny, limit prób |
+| POST | `/auth/activity` | Potwierdzenie aktywności użytkownika | Zalogowany |
+| PUT | `/auth/profile` | Zmiana własnego aliasu | Zalogowany |
+| POST | `/auth/password` | Zmiana własnego hasła | Zalogowany |
+| POST | `/auth/two-factor/{operation}` | Konfiguracja lub wyłączenie TOTP | Zalogowany |
+| GET/PUT | `/auth/session-policy` | Limit bezczynności i wymaganie TOTP dla kont | Admin |
 | GET | `/auth/session` | Dane bieżącej sesji | Admin/User |
 | POST | `/auth/logout` | Unieważnienie sesji konta | Admin/User |
 | POST | `/auth/employees/{id}/reset` | Wydanie hasła tymczasowego | Admin |
@@ -20,12 +25,12 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 | GET | `/tables/{id}/rows` | Paginacja, tekstowe search, sort, filtry JSON | Admin/grant |
 | GET | `/tables/{id}/view-settings` | Ustawienia kolumn, filtra aktywności i powiązań (widoczne tylko powiązania do tabel z grantem) | Admin/grant |
 | PUT | `/tables/{id}/view-settings` | Zapis ustawień wyświetlania i relacji historii | Admin |
-| GET | `/tables/{id}/rows/{key}/history` | Rekordy z powiązanych tabel; każdy odczyt ponownie sprawdza grant | Admin/grant |
+| GET | `/tables/{id}/rows/{key}/history` | Rekordy z powiązanych tabel, z ponownym sprawdzeniem dostępu | Admin lub grant tabeli i `records.history` |
 | GET | `/tables/{id}/export` | CSV z ochroną przed formułami; przyjmuje search/sort/descending/filters, limit 100 000 wierszy | Admin/grant |
-| POST | `/tables/{id}/rows` | Dodanie rekordu | Admin |
-| PUT | `/tables/{id}/rows/{key}` | Zmiana rekordu po PK | Admin lub użytkownik z dostępem do tabeli |
-| DELETE | `/tables/{id}/rows/{key}` | Usunięcie rekordu po PK | Admin |
-| GET | `/tables/{id}/rows/{key}/activity` | Historia operacji i zasoby rekordu | Admin/grant |
+| POST | `/tables/{id}/rows` | Dodanie rekordu | Admin lub grant tabeli i `records.create` |
+| PUT | `/tables/{id}/rows/{key}` | Zmiana rekordu po PK | Admin lub grant tabeli i `records.edit` |
+| DELETE | `/tables/{id}/rows/{key}` | Usunięcie rekordu po PK | Admin lub grant tabeli i `records.delete` |
+| GET | `/tables/{id}/rows/{key}/activity` | Historia operacji i zasoby rekordu | Admin lub grant tabeli i `records.history` |
 | POST | `/tables/{id}/rows/archive-batch` | Atomowa aktualizacja starych rekordów i dodanie nowych, 1–100 par | Admin lub grant `records.archive` do tabeli |
 | GET | `/tables/{id}/archive-config` | Odczyt reguł archiwizacji potrzebnych do akcji w tabeli | Admin lub grant `records.archive` do tabeli |
 | PUT | `/tables/{id}/archive-config` | Zapis ustawień edycji i automatycznych wartości archiwizacji | Admin |
@@ -44,8 +49,9 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 | GET/PUT | `/notifications/rules` | Odczyt i zapis powiadomień z własnymi poziomami `{label,color,lessThanDays}` (maks. 12) | Admin |
 | GET/PUT | `/notifications/interaction-rules` | Reguły zdarzeń w grupach activity/data/security z progiem wystąpień, rekordów i oknem czasu | Admin |
 | GET | `/notifications/interactions` | Dopasowane zdarzenia i incydenty, oceniane oddzielnie dla wykonawcy | Admin |
-| GET | `/admin/change-buffer` | Kopie poprzednich wersji rekordów, które nie wygasły | Admin |
-| POST | `/admin/change-buffer/{id}/restore` | Cofnięcie modyfikacji albo odtworzenie usuniętego rekordu | Admin |
+| GET | `/admin/change-buffer` | Niewygasłe wpisy bufora | Admin lub `records.restore` i grant tabeli |
+| POST | `/admin/change-buffer/{id}/restore` | Cofnięcie operacji albo odtworzenie rekordu | Admin lub `records.restore` i grant tabeli |
+| GET | `/admin/change-buffer/{id}/logs` | Zdarzenia związane z wpisem bufora | Admin lub `records.restore` i grant tabeli |
 | GET/PUT | `/settings/general` | Odczyt/zapis lokalizacji, retencji i buforów; `dataBufferDays` (1–30) oraz `modificationBufferDays` (1–365), domyślnie 3 | Admin (PUT) |
 
 Konfiguracja archiwizacji jest pełną listą reguł dla niekluczowych kolumn. `isEditable` udostępnia pole w formularzu starego rekordu; `isNewEditable` udostępnia je w formularzu nowego rekordu. Obie opcje domyślnie są wyłączone:
@@ -117,10 +123,25 @@ Reguła pola w `archive-config` może zawierać `sourceColumnId` (UUID pola oryg
 ### Dokumenty PDF
 
 - `POST /api/reports` przyjmuje `tableId`, `title`, tablicę nazw `columns`, opcjonalne `search`, `filters`, `filterLogic` (`AND`/`OR`), `showHeaders`, `orientation` (`landscape`/`portrait`), `paper` (`A4`/`A3`), `reportDateTimeLocal` w formacie `yyyy-MM-ddTHH:mm` oraz opcjonalne `join` z polami `tableId`, `sourceKey`, `targetKey`, `columns`. Filtry mają format listy `{ "column": "data", "operator": "gte", "value": "2026-01-01" }`; obsługiwane operatory zależą od rodzaju kolumny i są walidowane przez API. Zwraca gotowy plik PDF; zapisuje jego kopię archiwalną. Pola powiązania wymagają zgodnego typu, a docelowe pole musi być unikalne. Brak dopasowania zachowuje rekord główny. Limit wynosi 1000 rekordów, 50 kolumn, 30 filtrów i 250 000 znaków wartości.
-- `GET /api/settings/general` odczytuje globalną strefę, listę miejscowości i domyślne retencje. `PUT /api/settings/general` (Admin) przyjmuje `locationName`, `timeZoneId`, `reportRetentionDays`, `auditRetentionDays`, `dataBufferDays` oraz `modificationBufferDays`; wartość `null` dla retencji oznacza bezterminowe przechowywanie. Bufor zapisuje poprzedni stan modyfikowanego rekordu i pełną kopię usuwanego wiersza. Kopie są widoczne wyłącznie dla administratora i wygasają zgodnie z ustawionym okresem. Odtwarzanie usuniętego wiersza nie przywraca jego załączników.
+- `GET /api/settings/general` odczytuje globalną strefę, listę miejscowości i domyślne retencje. `PUT /api/settings/general` (Admin) przyjmuje `locationName`, `timeZoneId`, `reportRetentionDays`, `auditRetentionDays`, `dataBufferDays` oraz `modificationBufferDays`; wartość `null` dla retencji oznacza bezterminowe przechowywanie. Bufor zapisuje poprzedni stan modyfikowanego rekordu i pełną kopię usuwanego wiersza. Wpisy wygasają zgodnie z ustawionym okresem. Użytkownik z `records.restore` widzi wpisy dla przypisanych tabel. Migawki wartości na liście są dostępne dla administratora. Zasoby usuniętego rekordu pozostają związane z jego kluczem w okresie odzyskiwania.
 - PDF zawiera sygnaturę dokumentu, numer strony i łączną liczbę stron, czas raportu w wybranej strefie i UTC oraz imię i nazwisko pracownika pobrane z `employee_id` w sesji; dział jest dodawany, jeśli jest dostępny. Bez przypisanej tożsamości dokument oznacza „Administrator”. Datę raportu można ustawić wstecz. Artykuł archiwum zapisuje rzeczywistą chwilę utworzenia niezależnie od daty wydrukowanej w raporcie. Szerokie raporty dzielą kolumny na kolejne zestawy stron, powtarzając pole identyfikujące wiersz. Rekordy na kolejnych zestawach mają zgodne pionowe podziały.
-- `GET /api/reports` i `GET /api/reports/{id}` są tylko dla Admina: zwracają listę archiwum i pobierają jego dokumenty.
-- `GET /api/admin/documents` i `DELETE /api/admin/documents/{id}` (Admin) przeglądają i usuwają dokumenty. `GET/PUT /api/admin/documents/retention` pobiera i zapisuje reguły per tabela. Brak nadpisania per tabela oznacza regułę globalną; `retentionDays:null` w nadpisaniu oznacza przechowywanie bezterminowe.
-- `GET /api/admin/audit/export?from=YYYY-MM-DD&to=YYYY-MM-DD` (Admin) zwraca CSV dziennika z opcjonalnym zakresem dat. Limit wynosi 100 000 wpisów.
-- `GET /api/admin/audit/export` dostępny jest dla Admina lub osoby z uprawnieniem `archive.logs`; CSV pokazuje wykonawcę, UUID, dział, czynność, tabelę i szczegóły.
+- `GET /api/reports` udostępnia listę, `GET /api/reports/{id}` pobiera plik, a `GET /api/reports/{id}/preview` otwiera jego podgląd. API sprawdza uprawnienie do akcji i uprawnienia do danych raportu.
+- `GET /api/admin/documents` zwraca dokumenty dostępne na podstawie uprawnień do dokumentów lub dziennika. `DELETE /api/admin/documents/{id}` wymaga roli Admin. `GET/PUT /api/admin/documents/retention` pobiera i zapisuje reguły per tabela. Brak nadpisania per tabela oznacza regułę globalną; `retentionDays:null` w nadpisaniu oznacza przechowywanie bezterminowe.
+- `GET /api/admin/audit/export` dostępny jest dla Admina lub osoby z uprawnieniem `archive.logs`; CSV pokazuje wykonawcę, UUID, dział, czynność, tabelę i szczegóły. Limit wynosi 100 000 wpisów. PDF jest dostępny pod `/api/admin/audit/export/pdf` z limitem 10 000 wpisów. Podgląd oraz oba eksporty obsługują filtry daty, wykonawcy, frazy, operacji i tabeli.
 - Dokumenty są sprawdzane codziennie. Dla raportu obejmującego kilka tabel używany jest najkrótszy termin retencji spośród jego tabel.
+
+### Pełne kopie zapasowe
+
+Ścieżki poniżej mają prefiks `/api/admin/backups`.
+
+| Metoda i ścieżka | Opis |
+|---|---|
+| GET `/` | Dostępne pliki dla osób z uprawnieniami do kopii |
+| POST `/create`, GET/PUT `/settings` | Utworzenie kopii, odczyt lub zapis harmonogramu przez administratora |
+| GET `/{fileName}/download` | Pobranie kopii z uprawnieniem `backups.download` |
+| POST `/{fileName}/preview`, POST `/compare` | Podgląd i porównanie z uprawnieniem `backups.preview` |
+| GET `/preview/{token}/table`, DELETE `/preview/{token}` | Odczyt stronicowanych wierszy po potwierdzeniu kodem lub zamknięcie podglądu |
+| POST `/restore/challenge` | Wydanie kodu dla celu `saved` albo `upload` |
+| POST `/{fileName}/restore`, POST `/restore` | Odtworzenie kopii przechowywanej przez instalację lub przesłanie pliku odpowiadającego takiej kopii. Każda akcja ma osobne uprawnienie i wymaga jednorazowego kodu. |
+
+Przy przesyłaniu kopii obowiązuje także limit rozmiaru żądania proxy. Do odtwarzania większych plików dostępnych na serwerze użyj ścieżki dla zachowanej kopii.

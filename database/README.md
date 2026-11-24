@@ -1,5 +1,7 @@
 # PostgreSQL
 
-Obraz PostgreSQL tworzy konto `POSTGRES_USER` jako administratora wyłącznie do inicjalizacji. `initialization/010_create_app_role.sh` tworzy osobne konto aplikacji (`POSTGRES_APP_USER`) bez roli superusera i udziela mu połączenia oraz `USAGE, CREATE` w `public`. Ustaw silne, odrębne sekrety przez zmienne środowiskowe. API używa tylko konta aplikacji. Schemat systemowy jest tworzony przez migrację EF Core `InitialSystemSchema` przy starcie API. Tabele `_lm_*` zawierają metadane kreatora, katalog pracowników, granty i audyt. Fizyczne tabele użytkownika znajdują się w `public`, z nazwami zarejestrowanymi w `_lm_tables`.
+Oba warianty Docker używają PostgreSQL 17. Przy inicjalizacji pustego wolumenu skrypt `initialization/010_create_app_role.sh` nadaje roli aplikacji dostęp do bazy oraz prawo utworzenia tabel w schemacie `public`. API uruchamia migracje EF Core podczas startu, a metadane aplikacji wskazują fizyczne tabele użytkowników.
 
-Folder `initialization/` jest montowany do `/docker-entrypoint-initdb.d` dla dodatkowych skryptów inicjalizacji nowych wolumenów. Nie umieszczaj tam sekretów. PostgreSQL nie publikuje portu hosta w konfiguracji Compose. Kopie zapasowe oraz migracje w środowisku produkcyjnym wymagają kontrolowanego procesu.
+W wariancie jednokontenerowym API łączy się z PostgreSQL przez loopback. W wariancie wielokontenerowym używa połączenia skonfigurowanego w `ConnectionStrings__Default`, domyślnie z hostem `db` w sieci Compose. Żaden wariant nie publikuje portu PostgreSQL na hoście.
+
+Informacje o trwałych wolumenach i odtwarzaniu zawiera [instrukcja wdrożenia](../docs/TECHNICAL_DOCUMENTATION.md).

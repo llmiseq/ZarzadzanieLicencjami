@@ -19,6 +19,6 @@
 
 ## Warunki wdrożenia
 
-Wymagaj TLS i HSTS w reverse proxy. Ogranicz porty API i PostgreSQL do infrastruktury aplikacji. Zabezpiecz i kontroluj dostęp do kluczy, kopii, wydruków oraz logów. Przed odbiorem potwierdź działanie migracji, kopii, procedury utraty składników logowania i uprawnień na docelowej instalacji. TOTP jest drugim składnikiem, lecz nie zapewnia odporności na phishing. W środowisku z takim wymaganiem rozważ klucze FIDO2, passkeys albo firmową usługę tożsamości.
+Wymagaj TLS i HSTS w reverse proxy. W wariancie jednokontenerowym PostgreSQL i API nasłuchują wewnątrz kontenera, a na hoście jest publikowany lokalny port WWW. Nowa baza w tym wariancie wymaga uwierzytelnienia SCRAM także przez gniazdo lokalne. W wariancie wielokontenerowym ogranicz port API do infrastruktury aplikacji. Zabezpiecz i kontroluj dostęp do kluczy, kopii, wydruków oraz logów. Przed odbiorem potwierdź działanie migracji, kopii, procedury utraty składników logowania i uprawnień na docelowej instalacji. TOTP jest drugim składnikiem, lecz nie zapewnia odporności na phishing. W środowisku z takim wymaganiem rozważ klucze FIDO2, passkeys albo firmową usługę tożsamości.
 
 Punkty odniesienia: [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html), [OWASP ASVS 5.0](https://asvs.owasp.org/) i [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238). Zgodność wymaga oceny całego wdrożenia, procedur i konfiguracji.

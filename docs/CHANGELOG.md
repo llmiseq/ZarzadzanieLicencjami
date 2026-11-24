@@ -1,5 +1,11 @@
 # Historia zmian
 
+## Przygotowanie do wdrożenia
+
+- Dodano wariant Docker Compose uruchamiający aplikację, API i PostgreSQL w jednym kontenerze.
+- Uproszczono obsługę odpowiedzi API, filtrowanie i grupowanie dziennika.
+- Ujednolicono dokumentację uruchomienia, obsługi i utrzymania.
+
 ## 1.5.0
 
 - Uporządkowano katalog użytkowników. Lista ma wyszukiwanie po loginie i stronicowanie, a okno zarządzania rozdziela profil, dostęp do tabel, uprawnienia i bezpieczeństwo konta.
@@ -11,7 +17,7 @@
 
 - Dodano reguły powiadomień o interakcjach i incydentach, pogrupowane na aktywność użytkowników, zmiany danych i bezpieczeństwo. Reguły mogą reagować na progi liczby zdarzeń lub rekordów w konfigurowanym oknie czasu i są oceniane osobno dla każdego wykonawcy.
 - Dodano propozycje reguł dla dużych odczytów, wyszukiwań, eksportów, serii modyfikacji/usunięć, zmian uprawnień i odmów dostępu.
-- Dodano bufor poprzednich wersji rekordów dla modyfikacji i usunięć. Administrator może cofnąć zmianę lub przywrócić usunięty rekord do końca ustawionego okresu; wartości domyślne to 3 dni. Usunięte załączniki nie są częścią bufora.
+- Dodano bufor poprzednich wersji rekordów dla modyfikacji i usunięć. Administrator może cofnąć zmianę lub przywrócić usunięty rekord do końca ustawionego okresu; wartości domyślne to 3 dni. Pliki pozostają powiązane z rekordem podczas jego okresu odzyskiwania.
 - Dodano oddzielny tryb przeglądu rekordu i tryb edycji oraz podwójne potwierdzenia przed archiwizacją, usunięciem i wejściem w edycję.
 - Dodano migrację `20261123130000_InteractionAlertsAndBuffers`.
 
@@ -36,7 +42,7 @@ Wersja oznaczona w `frontend/package.json` oraz `backend/LicenseManager.Api/Lice
 - Archiwizacja rekordów w transakcyjnej paczce z regułami przepisania wartości.
 - Eksport PDF/CSV i raport ekspercki łączący tabele, zapisane dokumenty, podgląd i retencja.
 - Dziennik zdarzeń, sprawdzenie aktywności użytkownika, symulacja dostępu oraz eksport logów.
-- Ustawienia strefy czasowej, pulpit startowy i kurs samouczka.
+- Ustawienia strefy czasowej, pulpit startowy i samouczek.
 
 ## 1.1.1
 

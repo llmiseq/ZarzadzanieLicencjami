@@ -17,7 +17,9 @@ builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 
 builder.Services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.MaxDepth = 16);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("Default")).ConfigureWarnings(warnings => warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning)));
-builder.Services.AddScoped<DynamicTableService>(); builder.Services.AddScoped<AuditService>(); builder.Services.AddScoped<EmployeeAccessService>();
+builder.Services.AddScoped<DynamicTableService>();
+builder.Services.AddScoped<AuditService>();
+builder.Services.AddScoped<EmployeeAccessService>();
 builder.Services.AddSingleton<BackupArchiveService>();
 builder.Services.AddHostedService<BackupJobService>();
 builder.Services.AddHostedService<AuditRetentionService>();
@@ -91,7 +93,8 @@ builder.Services.AddRateLimiter(options =>
             new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 var app = builder.Build();
-app.Use(async (context, next) => { context.Response.Headers["X-Content-Type-Options"] = "nosniff"; context.Response.Headers["X-Frame-Options"] = "DENY"; context.Response.Headers["Referrer-Policy"] = "no-referrer"; context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"; context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"; try { await next(); } catch (UnauthorizedAccessException ex) { context.Response.StatusCode = 403; await context.Response.WriteAsJsonAsync(new { message = ex.Message }); } catch (ArgumentException ex) { context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("ApiValidation").LogWarning(ex, "Rejected API request {RequestId} for {Method} {Endpoint}.", context.TraceIdentifier, context.Request.Method, context.GetEndpoint()?.DisplayName ?? "unmatched endpoint"); context.Response.StatusCode = 400; await context.Response.WriteAsJsonAsync(new { message = ex.Message, requestId = context.TraceIdentifier }); } catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException or OverflowException) { context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("ApiValidation").LogWarning(ex, "Invalid input in request {RequestId} for {Method} {Endpoint}.", context.TraceIdentifier, context.Request.Method, context.GetEndpoint()?.DisplayName ?? "unmatched endpoint"); context.Response.StatusCode = 400; await context.Response.WriteAsJsonAsync(new { message = "Nieprawidłowy format danych. Sprawdź daty, liczby i wymagane pola.", requestId = context.TraceIdentifier }); } catch (KeyNotFoundException ex) { context.Response.StatusCode = 404; await context.Response.WriteAsJsonAsync(new { message = ex.Message }); } catch (Exception ex) { context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("ApiUnhandledException").LogError(ex, "Unhandled API error for {Method} {Endpoint}.", context.Request.Method, context.GetEndpoint()?.DisplayName ?? "unmatched endpoint"); context.Response.StatusCode = 500; await context.Response.WriteAsJsonAsync(new { message = "Wystąpił nieoczekiwany błąd. Szczegóły zapisano w logu serwera." }); } });
+app.Use((HttpContext context, RequestDelegate next) => HandleApiResponseAsync(context, next));
+// Require a same-origin application header on API requests that can change data.
 app.Use(async (context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/api"))
@@ -146,6 +149,7 @@ app.Use(async (context, next) =>
 });
 app.MapControllers();
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+// Both normal startup and offline account commands use the migrated schema.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -166,3 +170,55 @@ using (var scope = app.Services.CreateScope())
     await accounts.BootstrapAsync();
 }
 app.Run();
+
+static async Task HandleApiResponseAsync(HttpContext context, RequestDelegate next)
+{
+    var headers = context.Response.Headers;
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["X-Frame-Options"] = "DENY";
+    headers["Referrer-Policy"] = "no-referrer";
+    headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'";
+    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+
+    try
+    {
+        await next(context);
+    }
+    catch (UnauthorizedAccessException ex)
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsJsonAsync(new { message = ex.Message });
+    }
+    catch (ArgumentException ex)
+    {
+        Logger("ApiValidation").LogWarning(ex, "Rejected API request {RequestId} for {Method} {Endpoint}.",
+            context.TraceIdentifier, context.Request.Method, EndpointName());
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        await context.Response.WriteAsJsonAsync(new { message = ex.Message, requestId = context.TraceIdentifier });
+    }
+    catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException or OverflowException)
+    {
+        Logger("ApiValidation").LogWarning(ex, "Invalid input in request {RequestId} for {Method} {Endpoint}.",
+            context.TraceIdentifier, context.Request.Method, EndpointName());
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        await context.Response.WriteAsJsonAsync(new
+        {
+            message = "Nieprawidłowy format danych. Sprawdź daty, liczby i wymagane pola.",
+            requestId = context.TraceIdentifier
+        });
+    }
+    catch (KeyNotFoundException ex)
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        await context.Response.WriteAsJsonAsync(new { message = ex.Message });
+    }
+    catch (Exception ex)
+    {
+        Logger("ApiUnhandledException").LogError(ex, "Unhandled API error for {Method} {Endpoint}.", context.Request.Method, EndpointName());
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        await context.Response.WriteAsJsonAsync(new { message = "Wystąpił nieoczekiwany błąd. Szczegóły zapisano w logu serwera." });
+    }
+
+    ILogger Logger(string category) => context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(category);
+    string EndpointName() => context.GetEndpoint()?.DisplayName ?? "unmatched endpoint";
+}

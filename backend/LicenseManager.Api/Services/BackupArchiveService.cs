@@ -444,7 +444,7 @@ public sealed class BackupArchiveService(IConfiguration configuration, ILogger<B
             {
                 logger.LogError("PostgreSQL tool {Executable} exited with code {ExitCode}: {Error}", executable, process.ExitCode, error.Trim());
                 if (error.Contains("server version mismatch", StringComparison.OrdinalIgnoreCase))
-                    throw new BackupArchiveException("Wersja narzędzia PostgreSQL nie pasuje do serwera. Obraz backendu musi używać klienta PostgreSQL 17.");
+                    throw new BackupArchiveException("Wersja narzędzia PostgreSQL nie pasuje do serwera. Obraz backendu musi używać narzędzi PostgreSQL 17.");
                 if (error.Contains("input file is too short", StringComparison.OrdinalIgnoreCase) || error.Contains("does not appear to be a valid archive", StringComparison.OrdinalIgnoreCase))
                     throw new BackupArchiveException("Plik kopii jest niekompletny lub uszkodzony i nie może zostać odtworzony.", 422);
                 throw new BackupArchiveException($"Operacja {executable} nie powiodła się. Szczegóły zapisano w logu serwera.");

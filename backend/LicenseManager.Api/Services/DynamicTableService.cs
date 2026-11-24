@@ -37,7 +37,7 @@ public sealed class DynamicTableService(AppDbContext db, IConfiguration config)
 
     public async Task<List<ManagedTable>> ListAsync(Guid? employeeId, bool isAdmin, CancellationToken ct)
     {
-        // Apply table and per-column grants before sending metadata to the client.
+        // Filter table and column metadata using the current account’s grants.
         var query = db.ManagedTables.Include(x => x.Columns.OrderBy(c => c.Position)).AsNoTracking();
         if (!isAdmin && employeeId is null) return [];
         if (!isAdmin)

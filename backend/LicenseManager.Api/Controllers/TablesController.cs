@@ -35,7 +35,7 @@ public sealed class TablesController(DynamicTableService tables, AuditService au
             return JsonSerializer.Deserialize<List<FilterInput>>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? [];
         if (document.RootElement.ValueKind != JsonValueKind.Object) throw new ArgumentException("Filtry muszą być listą warunków.");
 
-        // Preserve the earlier simple filter format while clients transition to the query builder.
+        // Saved links may still use the original simple filter format.
         var legacy = new List<FilterInput>();
         foreach (var item in document.RootElement.EnumerateObject())
         {

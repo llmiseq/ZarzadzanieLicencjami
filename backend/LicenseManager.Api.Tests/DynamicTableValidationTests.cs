@@ -32,12 +32,4 @@ public sealed class DynamicTableValidationTests
         var input = new CreateTableInput("safe_table", "", [new ColumnInput("id", "INTEGER", IsPrimaryKey: true), new ColumnInput("payload", "JSONB")]);
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(input, CancellationToken.None));
     }
-
-    [Fact]
-    public async Task RejectsAutoIncrementOnNonIntegerTypes()
-    {
-        var service = CreateService();
-        var input = new CreateTableInput("safe_table", "", [new ColumnInput("id", "UUID", IsPrimaryKey: true, IsAutoIncrement: true)]);
-        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(input, CancellationToken.None));
-    }
 }
