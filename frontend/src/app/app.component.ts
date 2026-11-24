@@ -665,8 +665,14 @@ export class AppComponent implements OnInit, OnDestroy {
   get canViewTableStructure(){return this.isAdmin||this.canAccess('tables.structure')||['tables.columns.add','tables.columns.delete','tables.columns.reorder','tables.columns.rename','tables.columns.type','tables.columns.properties'].some(permission=>this.canAccess(permission));}
   get canExport(){return ['export.csv','export.pdf','export.expert','archive.logs'].some(permission=>this.canAccess(permission));}
   loadCurrentAccess(){if(this.isAdmin){this.currentPermissions=[];this.loadDashboardActivity();return;}this.api.currentAccess().subscribe({next:value=>{this.currentPermissions=value.permissions||[];this.loadDashboardActivity();if(this.workspaceMode==='reports'&&!this.canExport||this.workspaceMode==='notifications'&&!this.canAccess('notifications.view')||this.workspaceMode==='audit'&&!this.canAccess('archive.logs')||this.workspaceMode==='archive'&&!this.canAccess('archive.documents.preview')&&!this.canAccess('archive.documents.download')&&!this.canAccess('archive.documents')&&!this.canAccess('archive.logs'))this.showBrowse();},error:()=>{this.currentPermissions=[];this.dashboardActivity=[];}});}
-  permissionEnabled(permission:string){try{return (JSON.parse(this.employeeDraft.permissionsJson||'[]') as string[]).includes(permission);}catch{return false;}}
-  setPermission(permission:string,enabled:boolean){let values:string[];try{values=JSON.parse(this.employeeDraft.permissionsJson||'[]');}catch{values=[];}values=enabled?[...new Set([...values,permission])]:values.filter(value=>value!==permission);this.employeeDraft.permissionsJson=JSON.stringify(values);}
+  private get employeePermissionIds():string[]{
+    try{
+      const ids:unknown=JSON.parse(this.employeeDraft.permissionsJson||'[]');
+      return Array.isArray(ids)?ids.filter((id):id is string=>typeof id==='string'):[];
+    }catch{return [];}
+  }
+  permissionEnabled(permission:string){return this.employeePermissionIds.includes(permission);}
+  setPermission(permission:string,enabled:boolean){const values=this.employeePermissionIds;this.employeeDraft.permissionsJson=JSON.stringify(enabled?[...new Set([...values,permission])]:values.filter(value=>value!==permission));}
   employeePermissionCount(keys:[string,string][]){return keys.filter(([key])=>this.permissionEnabled(key)).length;}
   permissionLabel(permission:string){return PERMISSION_GROUPS.flatMap(group=>group.keys).find(([key])=>key===permission)?.[1]||permission;}
   setPermissionGroup(keys:[string,string][],enabled:boolean){keys.forEach(([key])=>this.setPermission(key,enabled));if(!enabled){if(keys.some(([key])=>key.startsWith('tables.columns.')))this.setPermission('tables.structure',false);if(keys.some(([key])=>key.startsWith('archive.documents.')))this.setPermission('archive.documents',false);}}
@@ -1080,6 +1086,29 @@ export class AppComponent implements OnInit, OnDestroy {
   exportCsv(){if(!this.selected)return;this.api.export(this.selected.id,this.search,this.sort,this.descending,this.effectiveFilters(),this.filterLogic,this.viewSettings.activeOnlyByDefault&&!this.showOnlyActive).subscribe({next:blob=>{const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download=this.selected!.name+'.csv';anchor.click();URL.revokeObjectURL(url);this.ok('Eksport CSV został pobrany.');},error:e=>this.fail(e)});}
   loadEmployees(){this.api.employees().subscribe({next:v=>this.employees=v,error:e=>this.fail(e)});}
   get employeePanel(){return this.employeeSteps[this.employeeStepIndex].id;}
+
+  get employeeReviewTables(){
+    const selected=new Set(this.employeeDraft.tableIds);
+    return this.tables.filter(table=>selected.has(table.id)).map(table=>({
+      id:table.id,
+      name:table.name,
+      columns:this.employeeColumnDraft[table.id] as string[]|undefined
+    }));
+  }
+
+  get employeeReviewPermissions(){
+    const granted=new Set(this.employeePermissionIds);
+    const groups=this.permissionGroups
+      .map(group=>({label:group.label,keys:group.keys.filter(([key])=>granted.has(key))}))
+      .filter(group=>group.keys.length>0);
+    const legacy:[string,string][]=[
+      ['tables.structure','Pełna edycja struktury tabel'],
+      ['archive.documents','Dostęp do archiwum dokumentów']
+    ];
+    const keys=legacy.filter(([key])=>granted.has(key));
+    if(keys.length)groups.push({label:'Dostępy z wcześniejszej konfiguracji',keys});
+    return groups;
+  }
 
   private openEmployeeEditor(){
     this.employeeStepIndex=0;

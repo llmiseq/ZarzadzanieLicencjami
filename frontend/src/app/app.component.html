@@ -517,12 +517,44 @@
 
       <section *ngIf="employeePanel==='review'" class="employee-editor-section">
         <h3 id="employee-current-step" tabindex="-1">Podsumowanie</h3>
-        <dl class="employee-login-summary employee-review">
-          <div *ngFor="let field of employeeProfileFields" [class.employee-profile-description]="field.key==='description'">
-            <dt>{{field.label}}</dt><dd>{{employeeDraft[field.key]}}</dd>
-          </div>
-          <div><dt>Przydzielone tabele</dt><dd>{{employeeDraft.tableIds?.length||0}}</dd></div>
-        </dl>
+        <div class="employee-review">
+          <section>
+            <h4>{{employeeDraft.firstName?.trim()}} {{employeeDraft.lastName?.trim()}}</h4>
+            <dl class="employee-login-summary">
+              <div><dt>Rola</dt><dd>Użytkownik</dd></div>
+              <div *ngIf="editedEmployee?.login as login"><dt>Login</dt><dd>{{login}}</dd></div>
+              <div><dt>Dział</dt><dd>{{employeeDraft.department?.trim()}}</dd></div>
+              <div><dt>Stanowisko</dt><dd>{{employeeDraft.position?.trim()}}</dd></div>
+              <div class="employee-profile-description"><dt>Opis</dt><dd>{{employeeDraft.description?.trim()}}</dd></div>
+            </dl>
+          </section>
+          <section>
+            <h4>Dostęp do tabel</h4>
+            @let assignedTables = employeeReviewTables;
+            <p *ngIf="!assignedTables.length">Brak przydzielonych tabel.</p>
+            <dl *ngIf="assignedTables.length" class="employee-review-list">
+              @for (table of assignedTables; track table.id) {
+                <div>
+                  <dt>{{table.name}}</dt>
+                  <dd>{{table.columns===undefined?'Wszystkie kolumny':table.columns.join(', ')||'Brak widocznych kolumn'}}</dd>
+                </div>
+              }
+            </dl>
+          </section>
+          <section>
+            <h4>Przyznane uprawnienia</h4>
+            @let grantedPermissions = employeeReviewPermissions;
+            <p *ngIf="!grantedPermissions.length">Brak przyznanych uprawnień.</p>
+            <dl *ngIf="grantedPermissions.length" class="employee-review-list">
+              @for (group of grantedPermissions; track group.label) {
+                <div>
+                  <dt>{{group.label}}</dt>
+                  <dd><ul>@for (permission of group.keys; track permission[0]) {<li>{{permission[1]}}</li>}</ul></dd>
+                </div>
+              }
+            </dl>
+          </section>
+        </div>
       </section>
       </ng-container>
 

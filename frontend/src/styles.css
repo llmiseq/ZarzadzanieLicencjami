@@ -819,7 +819,13 @@ body { font-size: 14px; line-height: 1.5; }
 .employee-profile-grid > div { display: grid; align-content: start; gap: 5px; min-width: 0; }
 .employee-profile-grid label { font-weight: 600; }
 .employee-profile-grid .invalid-feedback { margin: 0; }
-.employee-review dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.employee-review { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.employee-review > section { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.employee-review h4 { margin: 0 0 12px; font-size: .95rem; overflow-wrap: anywhere; }
+.employee-review dd { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.employee-review-list { display: grid; gap: 10px; margin: 0; }
+.employee-review-list ul { margin: 0; padding-left: 18px; }
+.employee-review-list dd { color: var(--muted); }
 .employee-profile-description { grid-column: 1 / -1; }
 .employee-table-search { max-width: 380px; margin-bottom: 10px; }
 .employee-permission-group + .employee-permission-group { margin-top: 8px; }
