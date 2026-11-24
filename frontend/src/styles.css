@@ -39,10 +39,6 @@ button, input, select, textarea { font: inherit; }
 .side-link.active { font-weight: 650; }
 .side-link > span:first-child { width: 18px; text-align: center; }
 .count { margin-left: auto; color: var(--muted); font-size: 11px; }
-.theme-switch { position: relative; width: 42px; height: 24px; flex: 0 0 48px; padding: 0; border: 0; border-radius: 99px; background: #b7c0cb; cursor: pointer; transition: background-color .15s ease; }
-.theme-switch::after { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; content: ""; box-shadow: 0 1px 3px rgb(0 0 0 / 20%); transition: transform .15s ease; }
-.theme-switch[aria-checked="true"] { background: var(--accent); }
-.theme-switch[aria-checked="true"]::after { transform: translateX(20px); }
 .main-area { min-width: 0; }
 .topbar { min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 0 30px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: 12px; }
 .breadcrumb-label { color: var(--muted); }
@@ -755,6 +751,22 @@ body { font-size: 14px; line-height: 1.5; }
 .zl-auth-help { border-top: 1px solid var(--line); padding-top: 12px; color: var(--muted); font-size: .875rem; }
 .zl-auth-help summary { cursor: pointer; color: var(--ink); }
 .zl-auth-help p { margin: 8px 0 0; }
+
+.account-menu { position: relative; min-width: 0; }
+.account-menu summary { list-style: none; cursor: pointer; }
+.account-menu summary::-webkit-details-marker { display: none; }
+.account-menu-content {
+  position: absolute;
+  z-index: 20;
+  inset: calc(100% + 6px) 0 auto auto;
+  min-width: 150px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.account-menu-content .btn { width: 100%; white-space: nowrap; }
 .topbar .zl-account-trigger { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 9px; }
 .zl-account-trigger > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zl-account-dialog { width: min(100% - 24px, 520px); }
@@ -828,9 +840,13 @@ body { font-size: 14px; line-height: 1.5; }
 
 .account-nav-link > span:first-child { color: var(--accent); }
 .account-page { display: grid; gap: 16px; }
-.account-page-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.account-page-toolbar .account-tabs { margin: 0; }
-.account-tabs .btn.active { color: var(--accent); background: var(--surface); box-shadow: 0 1px 4px rgb(0 0 0 / 15%); }
+.account-back { justify-self: start; }
+.workspace-choice.account-choices { grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); margin: 0; }
+.account-choices button { align-content: start; }
+.account-form-card { width: min(100%, 680px); }
+.account-alias-form { display: grid; justify-items: start; gap: 8px; margin-top: 20px; }
+.account-alias-form label { display: grid; gap: 5px; width: min(100%, 420px); font-weight: 600; }
+.account-alias-form p { margin: 0; }
 .account-card {
   min-width: 0;
   padding: clamp(16px, 2vw, 24px);
@@ -850,7 +866,6 @@ body { font-size: 14px; line-height: 1.5; }
 .account-profile-details > div { min-width: 0; padding: 11px 14px; border-radius: 7px; background: var(--surface-muted); }
 .account-profile-details dt { color: var(--muted); font-size: .8rem; font-weight: 500; }
 .account-profile-details dd { margin: 4px 0 0; color: var(--ink); font-weight: 650; overflow-wrap: anywhere; }
-.account-security-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr)); align-items: start; gap: 16px; }
 .account-password-fields { display: grid; gap: 12px; margin-top: 16px; }
 .account-password-fields label { display: grid; gap: 5px; color: var(--ink); font-weight: 600; }
 .account-password-fields .btn { justify-self: start; }
@@ -874,8 +889,35 @@ body { font-size: 14px; line-height: 1.5; }
 .account-display-option input { margin: 0; accent-color: var(--accent); }
 .account-display-example { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; }
 .account-display-example > span { min-width: 42px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); text-align: center; }
-.account-theme { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.account-theme .theme-switch { flex-basis: 44px; }
+
+.account-theme { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.account-theme-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.account-theme-sample { grid-column: 2; display: block; height: 28px; border: 1px solid var(--line); border-radius: 5px; }
+.account-theme-light { background: linear-gradient(90deg, #e7edf4 24%, #fff 24%); }
+.account-theme-dark { background: linear-gradient(90deg, #344256 24%, #17212e 24%); }
+.account-otp-form { margin-top: 18px; }
+.account-otp-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0 0 16px;
+  padding: 10px 14px 10px 32px;
+  border-radius: 7px;
+  background: var(--surface-muted);
+  color: var(--muted);
+}
+.account-otp-steps [aria-current="step"] { color: var(--accent); font-weight: 700; }
+.account-otp-fields, .account-otp-fields label { display: grid; gap: 8px; }
+.account-otp-fields label[hidden] { display: none; }
+.account-otp-fields label { color: var(--ink); font-weight: 600; }
+.account-otp-fields .alert { margin: 0; color: var(--bs-alert-color); }
+.account-otp-setup { gap: 12px; padding: 16px; text-align: center; }
+.account-otp-setup img { border: 6px solid #fff; border-radius: 6px; }
+.account-otp-setup details { min-width: 0; max-width: 100%; }
+.account-otp-setup summary { cursor: pointer; color: var(--accent); }
+.account-otp-setup code { display: block; margin-top: 8px; }
+.account-otp-code { width: min(100%, 12ch); font-family: monospace; letter-spacing: .2em; text-align: center; }
+.account-otp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 
 .value-boolean-yes { color: var(--bs-success-text-emphasis); font-weight: 700; }
 .value-boolean-no { color: var(--bs-danger-text-emphasis); font-weight: 700; }

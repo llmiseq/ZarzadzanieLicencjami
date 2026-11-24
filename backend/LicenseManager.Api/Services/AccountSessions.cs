@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LicenseManager.Api.Services;
 
-public sealed record ValidatedSession(Guid Id, Guid AccountId, string Login, DateTimeOffset LastActiveAt, DateTimeOffset IdleExpiresAt, DateTimeOffset ExpiresAt, bool OtpEnabled, bool RequireOtp);
+public sealed record ValidatedSession(Guid Id, Guid AccountId, string Login, DateTimeOffset LastActiveAt, DateTimeOffset IdleExpiresAt, DateTimeOffset ExpiresAt, bool OtpEnabled, bool RequireOtp, string? Alias = null);
 
 public sealed class AccountSessions(AppDbContext db)
 {
@@ -52,13 +52,13 @@ public sealed class AccountSessions(AppDbContext db)
                                 && session.LastActiveAt > cutoff
                                 && (!requireOtp || account.OtpProtectedKey != null && account.LastOtpStep >= 0)
                                 && (account.EmployeeId == null || db.Employees.Any(employee => employee.Id == account.EmployeeId))
-                            select new { session.Id, session.AccountId, account.Login, session.LastActiveAt, session.IdleExpiresAt, session.ExpiresAt,
+                            select new { session.Id, session.AccountId, account.Login, account.Alias, session.LastActiveAt, session.IdleExpiresAt, session.ExpiresAt,
                                 OtpEnabled = account.OtpProtectedKey != null && account.LastOtpStep >= 0 })
                             .SingleOrDefaultAsync(ct);
         if (result is null) return null;
         var deadline = result.LastActiveAt.AddMinutes(minutes);
         if (result.IdleExpiresAt < deadline) deadline = result.IdleExpiresAt;
-        return new(result.Id, result.AccountId, result.Login, result.LastActiveAt, deadline, result.ExpiresAt, result.OtpEnabled, requireOtp);
+        return new(result.Id, result.AccountId, result.Login, result.LastActiveAt, deadline, result.ExpiresAt, result.OtpEnabled, requireOtp, result.Alias);
     }
 
     public async Task<DateTimeOffset?> MarkActiveAsync(ValidatedSession session, CancellationToken ct)

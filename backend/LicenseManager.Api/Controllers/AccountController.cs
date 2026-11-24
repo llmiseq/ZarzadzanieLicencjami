@@ -20,11 +20,27 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
     public sealed record SessionPolicy(int IdleMinutes, bool RequireOtp);
     public sealed record OtpChange(string CurrentPassword, string? Otp);
     public sealed record PasswordChange(string CurrentPassword, string NewPassword, string? Otp);
+    public sealed record ProfileChange(string? Alias);
 
     private ValidatedSession CurrentSession => (ValidatedSession)HttpContext.Items[typeof(ValidatedSession)]!;
 
     [HttpGet("session")]
     public IActionResult Session() => Ok(UserSession());
+
+    [HttpPut("profile")]
+    public async Task<IActionResult> UpdateProfile(ProfileChange input, CancellationToken ct)
+    {
+        var alias = input.Alias?.Trim();
+        if (alias is { Length: > 60 } || alias?.Any(char.IsControl) == true)
+            return BadRequest(new { message = "Alias może mieć najwyżej 60 znaków i musi mieścić się w jednym wierszu." });
+        if (alias == "") alias = null;
+
+        var accountId = CurrentSession.AccountId;
+        if (!Guid.TryParse(User.FindFirstValue("session_version"), out var version)) return Unauthorized();
+        var updated = await db.Accounts.Where(account => account.Id == accountId && account.SessionVersion == version)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(account => account.Alias, alias), ct);
+        return updated == 0 ? Unauthorized() : Ok(new { alias });
+    }
 
     [HttpPost("activity")]
     public async Task<IActionResult> Activity(CancellationToken ct)
@@ -240,7 +256,7 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
             new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)));
         return Ok(new
         {
-            name, role, login = account.Login, account.EmployeeId, recoveryCodes,
+            name, role, login = account.Login, account.Alias, account.EmployeeId, recoveryCodes,
             session.IdleExpiresAt, session.ExpiresAt, otpEnabled = account.HasOtp, requireOtp, serverNow = DateTimeOffset.UtcNow
         });
     }
@@ -294,8 +310,9 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
         }
         else
         {
-            if (account.HasOtp || account.PendingOtpKey is null || account.PendingOtpUntil is null || account.PendingOtpUntil <= now)
-                return Conflict(new { message = "Konfiguracja wygasła. Rozpocznij ją ponownie." });
+            if (account.HasOtp) return Conflict(new { message = "2FA jest już aktywne." });
+            if (account.PendingOtpKey is null || account.PendingOtpUntil is null || account.PendingOtpUntil <= now)
+                return Conflict(new { code = "OTP_SETUP_EXPIRED", message = "Kod QR wygasł. Wygeneruj nowy kod konfiguracji." });
             if (administratorOtp.Match(account.PendingOtpKey, input.Otp?.Trim() ?? "", -1, now) is not { } step)
                 return await RejectAsync();
             ActivateOtp(account, step);
@@ -383,7 +400,7 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
     {
         name = User.Identity?.Name,
         serverNow = DateTimeOffset.UtcNow,
-        CurrentSession.Login, CurrentSession.IdleExpiresAt, CurrentSession.ExpiresAt, CurrentSession.OtpEnabled, CurrentSession.RequireOtp,
+        CurrentSession.Login, CurrentSession.Alias, CurrentSession.IdleExpiresAt, CurrentSession.ExpiresAt, CurrentSession.OtpEnabled, CurrentSession.RequireOtp,
         role = User.IsInRole("Admin") ? "Admin" : "User",
         employeeId = User.FindFirstValue("employee_id")
     };

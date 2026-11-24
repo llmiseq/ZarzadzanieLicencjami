@@ -30,6 +30,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         model.Entity<ManagedTable>().HasMany(x => x.Columns).WithOne().HasForeignKey(x => x.ManagedTableId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<Account>().ToTable("_zl_accounts").HasIndex(x => x.Login).IsUnique();
         model.Entity<Account>().HasIndex(x => x.EmployeeId).IsUnique();
+        model.Entity<Account>().Property(x => x.Alias).HasMaxLength(60);
         model.Entity<AccountSession>().ToTable("_zl_account_sessions");
         model.Entity<AccountSession>().HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<TableBackupSetting>().ToTable("_lm_table_backup_settings").HasKey(x => x.ManagedTableId);

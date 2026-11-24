@@ -6,7 +6,7 @@ import { queryParams } from './helpers';
 import { ArchiveFieldRule } from './archive-actions';
 export interface AccountHandoff { login:string; temporaryPassword:string; expiresAt:string; }
 export interface SessionDeadlines { idleExpiresAt:string; expiresAt:string; serverNow:string; otpEnabled:boolean; requireOtp:boolean; }
-export interface AuthSession extends SessionDeadlines { login:string; name:string; role:'Admin'|'User'; employeeId:string|null; recoveryCodes?:string[]; }
+export interface AuthSession extends SessionDeadlines { login:string; name:string; role:'Admin'|'User'; employeeId:string|null; alias?:string|null; recoveryCodes?:string[]; }
 export interface OtpEnrollment { enrollmentKey:string; qrImage?:string|null; }
 export type SignInResponse = AuthSession | { requiresNewPassword:boolean; requiresOtp:boolean; enrollmentKey?:string; qrImage?:string|null };
 export interface TableBackupSettings { enabled:boolean; intervalHours:number; retentionCount:number; }
@@ -15,6 +15,7 @@ export interface TableBackupFile { fileName:string; length:number; createdAt:str
 export class ApiService {
   private http = inject(HttpClient); private base = environment.apiUrl;
   session() { return this.http.get<AuthSession>(`${this.base}/auth/session`); }
+  saveAccountAlias(alias:string) { return this.http.put<{alias:string|null}>(`${this.base}/auth/profile`,{alias}); }
   signIn(login:string,secret:string,newPassword:string|null,recovery:boolean,otp:string|null) {
     return this.http.post<SignInResponse>(`${this.base}/auth/login`,{login,secret,newPassword,recovery,otp});
   }

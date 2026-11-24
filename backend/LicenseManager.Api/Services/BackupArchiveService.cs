@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
+using LicenseManager.Api.Data;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace LicenseManager.Api.Services;
@@ -18,7 +20,7 @@ public sealed record BackupComparisonTable(string SchemaName, string TableName, 
 public sealed record BackupComparison(string BeforeFileName, string AfterFileName, IReadOnlyList<BackupComparisonTable> Tables);
 
 /// <summary>Creates and restores complete PostgreSQL custom-format dumps without a shell.</summary>
-public sealed class BackupArchiveService(IConfiguration configuration, ILogger<BackupArchiveService> logger)
+public sealed class BackupArchiveService(IConfiguration configuration, ILogger<BackupArchiveService> logger, IServiceScopeFactory scopes)
 {
     private readonly string directory = Path.GetFullPath(configuration["BACKUP_DIRECTORY"] ?? configuration["Backup:Directory"] ?? "/app/backups");
     private readonly string connectionString = configuration.GetConnectionString("Default") ?? throw new InvalidOperationException("Brak domyślnego połączenia z bazą danych.");
@@ -203,6 +205,10 @@ public sealed class BackupArchiveService(IConfiguration configuration, ILogger<B
         await CreateAsync("safety", ct);
         await RunPostgresToolAsync("pg_restore", BuildConnectionArgs().Concat(
             ["--clean", "--if-exists", "--no-owner", "--no-acl", "--exit-on-error", "--single-transaction", filePath]), ct);
+        // A dump also restores the migration history. Bring its schema up to the running version.
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.MigrateAsync(CancellationToken.None);
         logger.LogWarning("Restored database from backup file {BackupFile}.", Path.GetFileName(filePath));
     }
 

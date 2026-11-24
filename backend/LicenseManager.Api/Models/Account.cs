@@ -5,6 +5,7 @@ public sealed class Account
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid? EmployeeId { get; set; }
     public string Login { get; set; } = "";
+    public string? Alias { get; set; }
     public string PasswordHash { get; set; } = "";
     public DateTimeOffset? TemporaryUntil { get; set; }
     public string RecoveryHashes { get; set; } = "[]";

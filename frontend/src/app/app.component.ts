@@ -47,6 +47,7 @@ type HistoryPathItem={item:HistoryItemResult;tableId:string;tableName:string};
 type HistoryTimelineEntry=HistoryPathItem&{relationLabel:string;depth:number;index:number};
 type SavedTableView={id:string;name:string;search:string;sort:string;descending:boolean;filters:QueryFilter[];filterLogic:'AND'|'OR';visibleColumns:string[]|null;showOnlyActive:boolean;pageSize:number};
 type WorkspaceMode='dashboard'|'account'|'browse'|'manage'|'employees'|'audit'|'tutorial'|'settings'|'general-settings'|'archive'|'archive-home'|'settings-home'|'reports'|'notifications'|'notification-settings'|'buffer'|'backups'|'backup-settings'|'backup-retention';
+type AccountPanel='overview'|'profile'|'password'|'two-factor'|'display';
 @Component({ selector:'zl-root', standalone:true, imports:[CommonModule,FormsModule,ReportsComponent,GeneralSettingsComponent,AdminArchiveComponent,TutorialComponent,NotificationsComponent,ChangeBufferComponent,BackupComponent], templateUrl:'./app.component.html' })
 /** Main workspace shell: coordinates the selected table, current view, dialogs and dashboard state. */
 export class AppComponent implements OnInit, OnDestroy {
@@ -58,7 +59,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private activeWorkspace:WorkspaceMode='dashboard';
   get workspaceMode(){return this.activeWorkspace;}
   set workspaceMode(mode:WorkspaceMode){
-    if(this.activeWorkspace==='account'&&mode!=='account')this.resetAccountPasswordDraft();
+    if(this.activeWorkspace==='account'&&mode!=='account')this.clearAccountForms();
     this.activeWorkspace=mode;
   }
   readonly dataTypes=DATA_TYPES; newTable={name:'licenses_custom',description:''}; newColumns:Column[]=[{...NEW_COLUMN(),name:'id',dataType:'BIGINT',isPrimaryKey:true,isAutoIncrement:true,isNullable:false},{...NEW_COLUMN(),name:'license_key',dataType:'TEXT',isNullable:false}];
@@ -120,7 +121,10 @@ export class AppComponent implements OnInit, OnDestroy {
   tableBackupFiles:TableBackupFile[]=[];
 
   accountLogin='';
-  personalSettingsPanel:'account'|'display'='account';
+  accountAlias='';
+  accountAliasDraft='';
+  accountAliasBusy=false;
+  accountPanel:AccountPanel='overview';
   booleanDisplay:'symbols'|'labels'|'technical'='labels';
   readonly booleanDisplayOptions=[
     {value:'labels',label:'Polskie etykiety',yes:'Tak',no:'Nie'},
@@ -162,7 +166,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private sessionCheckBusy=false;
   private sessionGeneration=0;
   private lastSessionCheck=0;
-  private signingOut=false;
+  signingOut=false;
 
   get sessionIdleExpiry(){
     return new Date(Date.now()+Math.max(0,Math.min(this.idleDeadline,this.sessionDeadline)-performance.now()));
@@ -250,13 +254,46 @@ export class AppComponent implements OnInit, OnDestroy {
     window.location.replace(target.toString());
   }
 
-  openAccount(panel:'account'|'display'='account'){
-    if(this.workspaceMode==='account'&&this.personalSettingsPanel===panel)return;
+  get accountActionBusy(){return this.accountBusy||this.accountAliasBusy||this.twoFactorBusy;}
+
+  closeAccountMenuOutside(event:MouseEvent, menu:HTMLDetailsElement){
+    if(menu.open&&event.target instanceof Node&&!menu.contains(event.target))menu.open=false;
+  }
+
+  openAccount(panel:AccountPanel='overview'){
+    if(this.accountActionBusy||(this.workspaceMode==='account'&&this.accountPanel===panel))return;
     this.workspaceMode='account';
     this.modal='';
-    this.personalSettingsPanel=panel;
+    this.accountPanel=panel;
+    this.clearAccountForms();
+    if(panel==='two-factor'&&!this.otpEnabled)this.openTwoFactor('enable');
+  }
+
+  private clearAccountForms(){
     this.accountError='';
+    this.accountAliasDraft=this.accountAlias;
     this.resetAccountPasswordDraft();
+    this.closeTwoFactor();
+  }
+
+  saveAccountAlias(){
+    const alias=this.accountAliasDraft.trim();
+    if(this.accountAliasBusy||alias===this.accountAlias)return;
+    this.accountAliasBusy=true;
+    this.accountError='';
+    this.api.saveAccountAlias(alias).subscribe({
+      next:profile=>{
+        this.accountAlias=profile.alias||'';
+        this.accountAliasDraft=this.accountAlias;
+        this.accountAliasBusy=false;
+        this.ok(this.accountAlias?'Zapisano alias.':'Usunięto alias.');
+      },
+      error:error=>{
+        this.accountAliasBusy=false;
+        if(error.status===401){this.leaveSession('expired');return;}
+        this.accountError=this.requestMessage(error,'Nie udało się zapisać aliasu.');
+      }
+    });
   }
 
   private booleanPreferenceKey(){return `zl-boolean-display:${this.employeeId||this.accountLogin}`;}
@@ -297,7 +334,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   savePassword(){
-    if(this.accountBusy||this.personalSettingsPanel!=='account')return;
+    if(this.accountBusy||this.accountPanel!=='password')return;
     this.accountError='';
     if(this.newPassword!==this.confirmNewPassword){
       this.accountError='Podane hasła nie są takie same.';
@@ -375,25 +412,39 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   closeTwoFactor(){
-    if(this.twoFactorBusy)return;
     this.twoFactorMode=null;
-    this.twoFactorPassword=this.twoFactorCode='';
+    this.twoFactorError=this.twoFactorPassword=this.twoFactorCode='';
     this.twoFactorEnrollment=null;
+  }
+
+  get twoFactorCanSubmit(){
+    return !!this.twoFactorPassword
+      && (this.twoFactorMode==='enable'&&!this.twoFactorEnrollment||/^\d{6}$/.test(this.twoFactorCode));
   }
 
   submitTwoFactor(){
     const mode=this.twoFactorMode;
-    if(!mode||this.twoFactorBusy||!this.twoFactorPassword)return;
+    if(!mode||this.twoFactorBusy||!this.twoFactorCanSubmit)return;
     this.twoFactorBusy=true;
     this.twoFactorError='';
     const onError=(error:HttpErrorResponse)=>{
       this.twoFactorBusy=false;
       if(error.status===401){this.leaveSession('expired');return;}
+      if(!this.twoFactorMode)return;
+      if(error.status===409&&error.error?.code==='OTP_SETUP_EXPIRED'){
+        this.twoFactorEnrollment=null;
+        this.twoFactorCode='';
+      }
       this.twoFactorError=this.requestMessage(error,'Nie udało się zmienić ustawień 2FA.');
     };
     if(mode==='enable'&&!this.twoFactorEnrollment){
       this.api.startTwoFactor(this.twoFactorPassword).subscribe({
-        next:enrollment=>{this.twoFactorEnrollment=enrollment;this.twoFactorBusy=false;},
+        next:enrollment=>{
+          this.twoFactorBusy=false;
+          if(!this.twoFactorMode)return;
+          this.twoFactorEnrollment=enrollment;
+          requestAnimationFrame(()=>document.getElementById('account-otp-confirmation')?.focus());
+        },
         error:onError
       });
       return;
@@ -429,6 +480,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.identity=session.name;
     this.employeeId=session.employeeId||'';
     this.accountLogin=session.login;
+    this.accountAlias=session.alias||'';
     this.loadDisplayPreferences();
     this.setSessionDeadlines(session);
     this.lastSessionCheck=performance.now();
@@ -500,14 +552,14 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   logout(){
-    if(this.signingOut)return;
+    if(this.signingOut||this.accountActionBusy)return;
     this.signingOut=true;
     this.api.logout().subscribe({
       next:()=>this.leaveSession('logout'),
       error:error=>{
         if(error.status===401){this.leaveSession('logout');return;}
         this.signingOut=false;
-        this.accountError=this.requestMessage(error,'Nie udało się wylogować. Spróbuj ponownie.');
+        this.fail(error);
       }
     });
   }
@@ -604,7 +656,7 @@ export class AppComponent implements OnInit, OnDestroy {
   permissionLabel(permission:string){return PERMISSION_GROUPS.flatMap(group=>group.keys).find(([key])=>key===permission)?.[1]||permission;}
   setPermissionGroup(keys:[string,string][],enabled:boolean){keys.forEach(([key])=>this.setPermission(key,enabled));if(!enabled){if(keys.some(([key])=>key.startsWith('tables.columns.')))this.setPermission('tables.structure',false);if(keys.some(([key])=>key.startsWith('archive.documents.')))this.setPermission('archive.documents',false);}}
   setTheme(){document.documentElement.setAttribute('data-bs-theme',this.dark?'dark':'light');localStorage.setItem('zl-theme',this.dark?'dark':'light');}
-  toggleTheme(){this.dark=!this.dark;this.setTheme();}
+  selectTheme(dark:boolean){this.dark=dark;this.setTheme();}
   private sidebarPreferenceKey(){return `zl-sidebar-collapsed:${this.employeeId||`${this.role}:${this.identity}`}`;}
   toggleSidebar(){this.sidebarCollapsed=!this.sidebarCollapsed;localStorage.setItem(this.sidebarPreferenceKey(),String(this.sidebarCollapsed));}
   toggleTableList(){this.tableListCollapsed=!this.tableListCollapsed;localStorage.setItem('zl-table-list-collapsed',String(this.tableListCollapsed));}
