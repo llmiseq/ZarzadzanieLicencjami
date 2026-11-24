@@ -513,7 +513,31 @@
         </details>
       </section>
 
-      <section *ngIf="employeePanel==='review'" class="employee-editor-section">
+      <section *ngIf="employeePanel==='review'&&editingEmployeeId" class="employee-editor-section">
+        <h3 id="employee-current-step" tabindex="-1">Zmiany na koncie</h3>
+        <p *ngIf="editedEmployee as employee">{{employee.firstName}} {{employee.lastName}}<ng-container *ngIf="employee.login"> · {{employee.login}}</ng-container></p>
+        <p *ngIf="!employeeChanges.length">Nie wprowadzono zmian.</p>
+        <ng-container *ngIf="employeeChanges.length">
+          <div class="table-responsive employee-review employee-change-review">
+            <table class="table table-sm mb-0" aria-labelledby="employee-current-step">
+              <thead><tr><th scope="col">Pole lub dostęp</th><th scope="col">Przed</th><th scope="col">Po</th></tr></thead>
+              <tbody>
+                @for (change of employeeChanges; track change.id) {
+                  <tr><th scope="row">{{change.label}}</th><td>{{change.before||'Puste'}}</td><td><ins>{{change.after||'Puste'}}</ins></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="employee-confirmation">
+            <label for="employee-confirmation-input">Przepisz kod, aby potwierdzić zmiany</label>
+            <code id="employee-confirmation-code" (copy)="$event.preventDefault()" (cut)="$event.preventDefault()">{{employeeConfirmationCode}}</code>
+            <input id="employee-confirmation-input" class="form-control" type="text" autocomplete="off" autocapitalize="characters"
+              spellcheck="false" maxlength="7" aria-describedby="employee-confirmation-code" [(ngModel)]="employeeConfirmationInput"
+              [disabled]="employeeAccountBusy" (paste)="$event.preventDefault()" (drop)="$event.preventDefault()">
+          </div>
+        </ng-container>
+      </section>
+      <section *ngIf="employeePanel==='review'&&!editingEmployeeId" class="employee-editor-section">
         <h3 id="employee-current-step" tabindex="-1">Podsumowanie</h3>
         @let assignedTables = employeeReviewTables;
         @let grantedPermissions = employeeReviewPermissions;
@@ -607,7 +631,8 @@
         <button *ngIf="employeeStepIndex>0" type="button" class="btn btn-outline-secondary" [disabled]="employeeAccountBusy" (click)="moveEmployeeStep(-1)">Wstecz</button>
         <button *ngIf="employeePanel==='profile'" type="submit" form="employee-profile-form" class="btn btn-primary" [disabled]="employeeAccountBusy">Dalej</button>
         <button *ngIf="employeePanel==='tables'||employeePanel==='permissions'" type="button" class="btn btn-primary" [disabled]="employeeAccountBusy" (click)="moveEmployeeStep(1)">Dalej</button>
-        <button *ngIf="employeePanel==='review'" type="button" class="btn btn-primary" [disabled]="employeeAccountBusy" (click)="saveEmployee()">Zapisz użytkownika</button>
+        <button *ngIf="employeePanel==='review'" type="button" class="btn btn-primary"
+          [disabled]="employeeAccountBusy||(!!editingEmployeeId&&!employeeEditConfirmed)" (click)="saveEmployee()">{{editingEmployeeId?'Potwierdź i zapisz':'Zapisz użytkownika'}}</button>
       </ng-container>
     </footer>
   </section>

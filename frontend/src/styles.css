@@ -824,6 +824,12 @@ body { font-size: 14px; line-height: 1.5; }
 .employee-review td { white-space: pre-wrap; }
 .employee-review ul { margin: 0; padding-left: 18px; }
 .employee-review tbody:last-child tr:last-child > * { border-bottom: 0; }
+.employee-change-review tbody td { width: 34%; }
+.employee-change-review ins { color: var(--accent); font-weight: 650; text-underline-offset: .2em; }
+.employee-confirmation { display: grid; grid-template-columns: auto minmax(0, 10rem); align-items: center; justify-content: start; gap: 8px; margin-top: 16px; }
+.employee-confirmation label { grid-column: 1 / -1; font-weight: 600; }
+.employee-confirmation code { padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); letter-spacing: .12em; user-select: none; -webkit-user-select: none; }
+.employee-confirmation input { font-family: monospace; letter-spacing: .12em; text-transform: uppercase; }
 .employee-profile-description { grid-column: 1 / -1; }
 .employee-table-search { max-width: 380px; margin-bottom: 10px; }
 .employee-permission-group + .employee-permission-group { margin-top: 8px; }

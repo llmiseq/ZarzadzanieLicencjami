@@ -105,16 +105,18 @@ const lessons: Lesson[] = [
     ['Wyczyść bieżące wyszukiwanie','Przycisk „Wyczyść filtry i kolumny” usuwa frazę i warunki wyszukiwania oraz przywraca domyślne kolumny. Domyślny filtr aktywnych wpisów pozostaje włączony.','Wyczyść filtry i kolumny']
   ]},
   { title:'Użytkownicy i dostępy', admin:true, steps:[
-    ['Dodaj użytkownika','Wybierz „Użytkownicy” i „Dodaj użytkownika”. Uzupełnij dane i dział. Po zapisaniu katalog pokaże UUID, który możesz skopiować.','Użytkownicy → Dodaj użytkownika'],
-    ['Przypisz tabele','W formularzu użytkownika zaznacz tabele, które ma przeglądać, i zapisz. Aby zmienić przydział, wyszukaj osobę po nazwisku lub UUID i kliknij „Edytuj”.','Edytuj → Dostęp do tabel → Zapisz użytkownika']
+    ['Dodaj użytkownika','W katalogu wybierz „Dodaj użytkownika”. Uzupełnij imię, nazwisko, dział, stanowisko i opis. Przycisk „Dalej” przeprowadzi Cię przez wybór tabel, kolumn i uprawnień. Na końcu sprawdź podsumowanie i zapisz konto.','Zarządzanie → Użytkownicy → Dodaj użytkownika'],
+    ['Sprawdź zmiany przed zapisem','Wybierz „Edytuj” i przejdź do podsumowania. Porównaj wartości w kolumnach „Przed” i „Po”. Przepisz kod widoczny pod tabelą i wybierz „Potwierdź i zapisz”.','Edytuj → Podsumowanie → Potwierdź i zapisz'],
+    ['Zarządzaj logowaniem','Przycisk „Dane logowania” przy użytkowniku otwiera osobne okno. Możesz w nim wydać dane logowania lub zresetować hasło, sprawdzić stan 2FA i odnowić kody odzyskiwania.','Użytkownicy → Dane logowania']
   ]},
   { title:'Czytanie dziennika zdarzeń', admin:true, steps:[
     ['Znajdź wykonawcę','Otwórz „Dziennik zdarzeń”. Wybierz dzień i rozwiń użytkownika. Wyszukiwarka pomaga znaleźć osobę, tabelę lub czynność.','Dzień → Użytkownik'],
     ['Sprawdź czynność','Rozwiń przedział czasu i wybierz „Szczegóły” przy zdarzeniu. Przerwa ponad 30 minut rozdziela sesje. Wpisy bez przypisanej osoby mają oznaczenie „Administrator”.','Sesja → Czynność → Szczegóły']
   ]},
-  { title:'Motyw, panele i tryb testowy', steps:[
-    ['Dostosuj widok','Przełącz jasny lub ciemny motyw w bocznym menu. Strzałkami przy nagłówku i liście tabel możesz zwolnić miejsce na kolumny.','Motyw → Zwiń menu'],
-    ['Sprawdź widok użytkownika','W środowisku testowym wybierz rolę „Użytkownik” i wpisz UUID użytkownika. Widoczne będą dane z przypisanych mu tabel.','Tryb testowy → Użytkownik → ID użytkownika']
+  { title:'Konto i wygląd', steps:[
+    ['Ustaw alias','Wybierz „Konto” i otwórz „Profil”. Alias zapisuje się na koncie i pojawia się w nagłówku oraz powitaniu na pulpicie. Aby wrócić do nazwy konta, usuń alias i zapisz.','Konto → Profil → Zapisz alias'],
+    ['Dostosuj wyświetlanie','W sekcji „Wyświetlanie” wybierz motyw oraz sposób pokazywania wartości Tak / Nie. Wybór stosuje się od razu.','Konto → Wyświetlanie'],
+    ['Skonfiguruj 2FA','Otwórz „Weryfikacja dwuskładnikowa”. Po potwierdzeniu hasła zeskanuj kod QR lub wprowadź klucz ręcznie w aplikacji uwierzytelniającej. Na końcu podaj kod z tej aplikacji.','Konto → Weryfikacja dwuskładnikowa']
   ]}
 ];
 
@@ -128,9 +130,27 @@ export class TutorialComponent {
   selected = lessons[0];
   index = 0;
   get topics() { return lessons.filter(lesson => this.isAdmin ? true : !lesson.admin && (!lesson.features || lesson.features.some(feature => this.permissions.includes(feature)))); }
-  get courses() { const groups=new Map<string,Lesson[]>();for(const lesson of this.topics){const course=this.courseFor(lesson);groups.set(course,[...(groups.get(course)||[]),lesson]);}return [...groups.entries()].map(([name,items])=>({name,items})); }
-  private courseFor(lesson:Lesson){if(['Przeglądanie i kopiowanie','Edycja rekordów','Archiwizacja rekordów','Powiadomienia','Widok, aktywne rekordy i historia','Motyw, panele i tryb testowy'].includes(lesson.title))return 'Codzienna praca';if(['Wyszukiwanie i eksport CSV','Raport PDF krok po kroku','Łączenie tabel w raporcie','Archiwum dokumentów','Eksport dziennika zdarzeń'].includes(lesson.title))return 'Raporty i dokumenty';return 'Administracja i konfiguracja';}
-  courseName(lesson:Lesson){return this.courseFor(lesson);}
+  get topicGroups() {
+    const groups = new Map<string, Lesson[]>();
+    for (const topic of this.topics) {
+      const name = this.topicGroup(topic);
+      const items = groups.get(name) ?? [];
+      items.push(topic);
+      groups.set(name, items);
+    }
+    return [...groups].map(([name, items]) => ({name, items}));
+  }
+
+  trackTopicGroup(_index: number, group: {name: string}) { return group.name; }
+
+  private topicGroup(lesson: Lesson) {
+    if (['Przeglądanie i kopiowanie','Edycja rekordów','Archiwizacja rekordów','Powiadomienia','Widok, aktywne rekordy i historia','Konto i wygląd'].includes(lesson.title))
+      return 'Codzienna praca';
+    if (['Wyszukiwanie i eksport CSV','Raport PDF krok po kroku','Łączenie tabel w raporcie','Archiwum dokumentów','Eksport dziennika zdarzeń'].includes(lesson.title))
+      return 'Raporty i dokumenty';
+    return 'Administracja i konfiguracja';
+  }
+
   get lesson() { return this.topics.includes(this.selected) ? this.selected : lessons[0]; }
   get step() { return this.lesson.steps[this.currentIndex]; }
   // Turn the lesson's concise route into a visual sequence; the same source text

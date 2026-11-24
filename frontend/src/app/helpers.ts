@@ -1,5 +1,11 @@
 import { QueryFilter } from './models';
 
+export function makeConfirmationCode(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(7));
+  return Array.from(bytes, value => alphabet[value % alphabet.length]).join('');
+}
+
 export function pageCount(total: number, pageSize: number): number {
   return Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
 }

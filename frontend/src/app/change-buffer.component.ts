@@ -2,6 +2,7 @@ import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from './api.service';
+import { makeConfirmationCode } from './helpers';
 
 type BufferedRecord={id:string;managedTableId:string;tableName:string;recordKey:string;operation:'UPDATE'|'UPDATE_UNDO'|'DELETE'|'RESTORE_UNDO'|'ARCHIVE'|'ARCHIVE_UNDO';createdAt:string;expiresAt:string;valuesJson:string|null;attachmentCount:number};
 type BufferSide='before'|'after'|'record'|'archived';
@@ -36,7 +37,6 @@ export class ChangeBufferComponent implements OnInit {
   sidesFor(item:BufferedRecord):BufferSide[]{return item.operation==='UPDATE'||item.operation==='UPDATE_UNDO'?['before','after']:item.operation==='ARCHIVE'||item.operation==='ARCHIVE_UNDO'?['before','archived','after']:['record'];}
   detailEntries(item:BufferedRecord,side:BufferSide):{key:string;value:unknown}[]{try{const raw=item.valuesJson?JSON.parse(item.valuesJson):{};const source=item.operation==='UPDATE'||item.operation==='UPDATE_UNDO'?raw[side]||{}:item.operation==='ARCHIVE'||item.operation==='ARCHIVE_UNDO'?raw[side==='archived'?'archived':side==='after'?'newRecord':'before']||{}:item.operation==='RESTORE_UNDO'&&raw.sourceSnapshotId?raw.record:raw;return Object.entries(source as Record<string,unknown>).map(([key,value])=>({key,value}));}catch{return [];}}
   displayValue(value:unknown){if(value===null||value===undefined||value==='')return '–';if(typeof value==='object')return JSON.stringify(value);return String(value);}
-  private makeChallenge(){const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const bytes=new Uint8Array(7);crypto.getRandomValues(bytes);return Array.from(bytes,b=>alphabet[b%alphabet.length]).join('');}
   openDetails(item:BufferedRecord){this.detailsItem=item;this.relatedLogs=[];this.logsLoading=true;this.api.changeBufferLogs(item.id).subscribe({next:rows=>{this.relatedLogs=rows;this.logsLoading=false;},error:()=>{this.relatedLogs=[];this.logsLoading=false;}});}
   restoreLabel(operation:BufferedRecord['operation']){
     if(operation==='DELETE')return 'Przywróć rekord';
@@ -47,7 +47,7 @@ export class ChangeBufferComponent implements OnInit {
   requestRestore(item:BufferedRecord){
     this.pendingRestore=item;
     this.restoreError='';
-    this.challenge=this.makeChallenge();
+    this.challenge=makeConfirmationCode();
     this.challengeInput='';
   }
   cancelRestore(){

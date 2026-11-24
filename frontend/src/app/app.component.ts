@@ -15,7 +15,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { forkJoin, map, of } from 'rxjs';
 import { AccountHandoff, ApiService, AuthSession, OtpEnrollment, SessionDeadlines, TableBackupFile, TableBackupSettings } from './api.service';
 import { Column, Employee, ManagedTable, PageResult, QueryFilter, TableViewSettings, HistoryRelation, HistoryGroupResult, HistoryItemResult } from './models';
-import { columnIdentifier, inputTypeFor, pageCount } from './helpers';
+import { columnIdentifier, inputTypeFor, makeConfirmationCode, pageCount } from './helpers';
 
 const NEW_COLUMN = ():Column => ({name:'',dataType:'VARCHAR',isPrimaryKey:false,isAutoIncrement:false,isNullable:true,isUnique:false,defaultValue:null});
 const DATA_TYPES = [
@@ -49,6 +49,17 @@ type SavedTableView={id:string;name:string;search:string;sort:string;descending:
 type WorkspaceMode='dashboard'|'account'|'browse'|'manage'|'employees'|'audit'|'tutorial'|'settings'|'general-settings'|'archive'|'archive-home'|'settings-home'|'reports'|'notifications'|'notification-settings'|'buffer'|'backups'|'backup-settings'|'backup-retention';
 type AccountPanel='overview'|'profile'|'password'|'two-factor'|'display';
 type EmployeeProfileField='firstName'|'lastName'|'department'|'position'|'description';
+type EmployeeEditBaseline={
+  profile:Pick<Employee,EmployeeProfileField>;
+  tableIds:string[];
+  columns:Record<string,string[]>;
+  permissions:string[];
+};
+type EmployeeChange={id:string;label:string;before:string;after:string};
+const LEGACY_EMPLOYEE_PERMISSIONS:[string,string][]=[
+  ['tables.structure','Pełna edycja struktury tabel'],
+  ['archive.documents','Dostęp do archiwum dokumentów']
+];
 const EMPLOYEE_STEPS=[
   {id:'profile',label:'Profil'},
   {id:'tables',label:'Tabele'},
@@ -83,6 +94,10 @@ export class AppComponent implements OnInit, OnDestroy {
     {key:'description',label:'Opis'}
   ];
   employeeStepIndex=0;
+  private employeeEditBaseline:EmployeeEditBaseline|null=null;
+  employeeChanges:EmployeeChange[]=[];
+  employeeConfirmationCode='';
+  employeeConfirmationInput='';
   employeeProfileValidationVisible=false;
   employeeTableSearch='';
   employeeAccountBusy=false;
@@ -1102,17 +1117,15 @@ export class AppComponent implements OnInit, OnDestroy {
     const groups=this.permissionGroups
       .map(group=>({label:group.label,keys:group.keys.filter(([key])=>granted.has(key))}))
       .filter(group=>group.keys.length>0);
-    const legacy:[string,string][]=[
-      ['tables.structure','Pełna edycja struktury tabel'],
-      ['archive.documents','Dostęp do archiwum dokumentów']
-    ];
-    const keys=legacy.filter(([key])=>granted.has(key));
+    const keys=LEGACY_EMPLOYEE_PERMISSIONS.filter(([key])=>granted.has(key));
     if(keys.length)groups.push({label:'Dostępy z wcześniejszej konfiguracji',keys});
     return groups;
   }
 
   private openEmployeeEditor(){
     this.employeeStepIndex=0;
+    this.employeeChanges=[];
+    this.employeeConfirmationCode=this.employeeConfirmationInput='';
     this.employeeProfileValidationVisible=false;
     this.employeeTableSearch='';
     this.dismissAlert();
@@ -1140,6 +1153,9 @@ export class AppComponent implements OnInit, OnDestroy {
     if(index<0||index>=this.employeeSteps.length)return;
     if(direction===1&&this.employeePanel==='profile'&&!this.validateEmployeeProfile())return;
     this.employeeStepIndex=index;
+    this.employeeConfirmationInput='';
+    this.employeeChanges=this.employeePanel==='review'?this.collectEmployeeChanges():[];
+    this.employeeConfirmationCode=this.employeeChanges.length?makeConfirmationCode():'';
     this.dismissAlert();
     requestAnimationFrame(()=>document.getElementById('employee-current-step')?.focus());
   }
@@ -1147,6 +1163,7 @@ export class AppComponent implements OnInit, OnDestroy {
   newEmployee(){
     this.closeAttachmentPreview();
     this.editingEmployeeId=null;
+    this.employeeEditBaseline=null;
     this.employeeColumnDraft={};
     this.employeeDraft={firstName:'',lastName:'',department:'',position:'',description:'',extraFields:'{}',
       permissionsJson:'["records.edit","records.archive"]',tableIds:[]};
@@ -1161,8 +1178,56 @@ export class AppComponent implements OnInit, OnDestroy {
       try{this.employeeColumnDraft[grant.managedTableId]=JSON.parse(grant.columnsJson);}
       catch{this.employeeColumnDraft[grant.managedTableId]=[];}
     }
-    this.employeeDraft={...employee,tableIds:employee.grants?.map(grant=>grant.managedTableId)||[]};
+    const tableIds=employee.grants?.map(grant=>grant.managedTableId)||[];
+    this.employeeDraft={...employee,tableIds};
+    this.employeeEditBaseline={
+      profile:{...employee},
+      tableIds:[...tableIds],
+      columns:{...this.employeeColumnDraft},
+      permissions:this.employeePermissionIds
+    };
     this.openEmployeeEditor();
+  }
+
+  private collectEmployeeChanges():EmployeeChange[]{
+    const baseline=this.employeeEditBaseline;
+    if(!baseline)return [];
+    const changes:EmployeeChange[]=[];
+    const describe=(id:string,label:string,before:string,after:string)=>{
+      if(before!==after)changes.push({id,label,before,after});
+    };
+
+    for(const {key,label} of this.employeeProfileFields){
+      describe(key,label,baseline.profile[key],this.employeeDraft[key]?.trim()||'');
+    }
+
+    const previousTables=new Set(baseline.tableIds);
+    const nextTables=new Set(this.employeeDraft.tableIds);
+    const describeAccess=(granted:boolean,columns:string[]|undefined)=>{
+      if(!granted)return 'Brak dostępu';
+      if(!columns)return 'Wszystkie kolumny';
+      return columns.length?[...new Set(columns)].sort().join(', '):'Brak widocznych kolumn';
+    };
+    for(const id of new Set([...previousTables,...nextTables])){
+      const name=this.tables.find(table=>table.id===id)?.name||id;
+      describe(`table:${id}`,`Tabela · ${name}`,
+        describeAccess(previousTables.has(id),baseline.columns[id]),
+        describeAccess(nextTables.has(id),this.employeeColumnDraft[id]));
+    }
+
+    const previousPermissions=new Set(baseline.permissions);
+    const nextPermissions=new Set(this.employeePermissionIds);
+    const permissionEntries=[...this.permissionGroups.flatMap(group=>group.keys),...LEGACY_EMPLOYEE_PERMISSIONS];
+    for(const [key,label] of permissionEntries){
+      describe(`permission:${key}`,label,
+        previousPermissions.has(key)?'Przyznane':'Brak',
+        nextPermissions.has(key)?'Przyznane':'Brak');
+    }
+    return changes;
+  }
+
+  get employeeEditConfirmed(){
+    return !!this.employeeConfirmationCode&&this.employeeConfirmationInput.toUpperCase()===this.employeeConfirmationCode;
   }
 
   openEmployeeCredentials(employee:Employee){
@@ -1181,7 +1246,8 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   saveEmployee(){
-    if(this.employeeAccountBusy||this.employeePanel!=='review'||!this.validateEmployeeProfile())return;
+    if(this.employeeAccountBusy||this.modal!=='employee'||this.employeePanel!=='review'||!this.validateEmployeeProfile())return;
+    if(this.editingEmployeeId&&!this.employeeEditConfirmed)return;
     let permissions:string[];
     try{permissions=JSON.parse(this.employeeDraft.permissionsJson||'[]');}
     catch{
