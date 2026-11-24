@@ -50,22 +50,37 @@
   padding: 17px 14px;
 }
 .guide-instruction-body { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; padding-bottom: 4px; }
-.guide-step-rail { position: relative; }
-.guide-step-line {
-  position: absolute;
-  inset: 15px auto 15px 15px;
-  width: 2px;
-  border-radius: 99px;
-  background: var(--line);
+.guide-step-list {
+  --step-gap: 3px;
+  --step-blue: #286397;
+  display: grid;
+  gap: var(--step-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.guide-step-line span { position: absolute; inset: auto 0 0; border-radius: inherit; background: var(--accent); }
-.guide-step-list { position: relative; display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
-.guide-step-list li { min-width: 0; }
+.guide-step-list li { position: relative; min-width: 0; }
+.guide-step-list li:not(:first-child)::before,
+.guide-step-list li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 15px;
+  z-index: 1;
+  width: 2px;
+  background: var(--line);
+  pointer-events: none;
+}
+.guide-step-list li::before { top: calc(-1 * var(--step-gap)); bottom: 50%; }
+.guide-step-list li::after { top: 50%; bottom: 0; }
+.guide-step-list li.step-complete::before,
+.guide-step-list li.step-complete::after,
+.guide-step-list li.step-current::before { background: var(--step-blue); }
 .guide-step-list button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); text-align: left; }
 .guide-step-list button:hover, .guide-step-list button[aria-current="step"] { background: var(--accent-soft); color: var(--accent); }
 .guide-step-list button[aria-current="step"] { font-weight: 650; }
-.guide-step-dot { display: grid; width: 16px; height: 16px; flex: 0 0 16px; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); font-size: 10px; }
-.guide-step-list button[aria-current="step"] .guide-step-dot { border: 5px solid var(--accent); background: var(--surface); }
+.guide-step-dot { position: relative; z-index: 2; display: grid; width: 16px; height: 16px; flex: 0 0 16px; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); font-size: 10px; line-height: 1; }
+.step-complete .guide-step-dot { border-color: var(--step-blue); background: var(--step-blue); color: #fff; font-weight: 750; }
+.step-current .guide-step-dot { border: 1px solid #0b784a; background: #56ed98; box-shadow: 0 0 0 3px rgb(38 218 125 / 25%); }
 .guide-step-instruction { margin: 12px 5px 6px 8px; color: var(--ink); line-height: 1.6; white-space: pre-line; }
 .guide-instructions footer { display: flex; flex: none; justify-content: space-between; gap: 8px; padding-top: 12px; }
 .guide-instructions footer .btn { flex: 0 1 7rem; }
@@ -93,7 +108,7 @@
 .guide-expanded .practice-window { height: min(70dvh, 680px); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .guide-step-line span { transition: height .2s ease; }
+  .guide-step-list li::before, .guide-step-list li::after, .guide-step-dot { transition: background-color .2s ease; }
 }
 @media (max-width: 1200px) {
   .guide-workspace { --guide-instruction-height: clamp(300px, 48dvh, 430px); grid-template-columns: 1fr; }

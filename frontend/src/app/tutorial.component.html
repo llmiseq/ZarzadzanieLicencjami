@@ -25,22 +25,18 @@
     <div class="guide-workspace" [class.guide-expanded]="practiceExpanded">
       <div class="guide-instructions">
         <div class="guide-instruction-body">
-          <div class="guide-step-rail">
-            <div *ngIf="lesson.steps.length>1" class="guide-step-line" role="progressbar" aria-label="Postęp instrukcji"
-              [attr.aria-valuenow]="verticalProgress" [attr.aria-valuetext]="step[0]">
-              <span [style.height.%]="verticalProgress"></span>
-            </div>
-            <ol class="guide-step-list" aria-label="Kroki instrukcji">
+          <div *ngIf="lesson.steps.length>1" class="visually-hidden" role="progressbar" aria-label="Postęp instrukcji"
+            [attr.aria-valuenow]="verticalProgress" [attr.aria-valuetext]="step[0]"></div>
+          <ol class="guide-step-list" aria-label="Kroki instrukcji">
             @for (item of lesson.steps; track $index) {
-              <li>
+              <li [class.step-complete]="$index<currentIndex" [class.step-current]="$index===currentIndex">
                 <button type="button" (click)="goToStep($index)" [attr.aria-current]="$index===currentIndex?'step':null">
                   <span class="guide-step-dot" aria-hidden="true">{{ $index < currentIndex ? '✓' : '' }}</span>
                   <span>{{item[0]}}</span>
                 </button>
               </li>
             }
-            </ol>
-          </div>
+          </ol>
           <p class="guide-step-instruction" aria-live="polite">{{step[1]}}</p>
         </div>
         <footer *ngIf="lesson.steps.length>1">
