@@ -1,3 +1,4 @@
+import { appPreferences } from './tutorial-preview';
 import { Component, Input, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -71,7 +72,7 @@ export class ReportsComponent implements OnInit,OnDestroy {
   auditFrom='';
   auditTo='';
   ngOnInit(){
-    try { this.recentTableIds=JSON.parse(localStorage.getItem('zl-recent-report-tables')||'[]').filter((id:unknown)=>typeof id==='string'); } catch { this.recentTableIds=[]; }
+    try { this.recentTableIds=JSON.parse(appPreferences.getItem('zl-recent-report-tables')||'[]').filter((id:unknown)=>typeof id==='string'); } catch { this.recentTableIds=[]; }
     this.choose(this.initialId);
     this.http.get<GeneralSettings>(environment.apiUrl+'/settings/general').subscribe({next:settings=>{
       this.locationName=settings.locationName;this.timeZoneId=settings.timeZoneId;
@@ -83,7 +84,7 @@ export class ReportsComponent implements OnInit,OnDestroy {
   get filteredTables(){return this.tables.filter(t=>!this.recentTableIds.includes(t.id));}
   get recentTables(){return this.recentTableIds.map(id=>this.tables.find(t=>t.id===id)).filter((t):t is ManagedTable=>!!t);}
   get filteredTargetTables(){return this.tables.filter(t=>t.id!==this.source?.id&&!this.recentTableIds.includes(t.id));}
-  rememberTable(table:ManagedTable|undefined){if(!table)return;this.recentTableIds=[table.id,...this.recentTableIds.filter(item=>item!==table.id)].slice(0,5);localStorage.setItem('zl-recent-report-tables',JSON.stringify(this.recentTableIds));}
+  rememberTable(table:ManagedTable|undefined){if(!table)return;this.recentTableIds=[table.id,...this.recentTableIds.filter(item=>item!==table.id)].slice(0,5);appPreferences.setItem('zl-recent-report-tables',JSON.stringify(this.recentTableIds));}
   private currentDateInZone(timeZone:string){
     const parts=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
     const get=(type:string)=>parts.find(part=>part.type===type)?.value||'00';

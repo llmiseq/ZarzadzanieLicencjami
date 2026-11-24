@@ -1,5 +1,7 @@
-import { Component, Input } from '@angular/core';
+import { Component, ElementRef, HostListener, Input, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { tutorialPreviewPath } from './tutorial-preview';
 
 interface Lesson {
   title: string;
@@ -131,11 +133,12 @@ export class TutorialComponent {
   index = 0;
   topicQuery = '';
   demoIndex = 0;
-  readonly demoRows = [
-    {name:'Licencja biurowa', code:'LIC-014', date:'15.03.2027', status:'Aktywna'},
-    {name:'Licencja serwisowa', code:'LIC-028', date:'20.04.2027', status:'Aktywna'},
-    {name:'Licencja raportowa', code:'LIC-036', date:'30.06.2027', status:'Wygasa'}
-  ];
+  @ViewChild('practiceFrame') private practiceFrame?: ElementRef<HTMLIFrameElement>;
+  private readonly sanitizer = inject(DomSanitizer);
+  private previewRevision = 0;
+  private previewParameters = '';
+  private previewSource?: SafeResourceUrl;
+  practiceExpanded = false;
 
   get topics() { return lessons.filter(lesson => this.isAdmin ? true : !lesson.admin && (!lesson.features || lesson.features.some(feature => this.permissions.includes(feature)))); }
   get topicGroups() {
@@ -161,36 +164,88 @@ export class TutorialComponent {
 
   get lesson() { return this.topics.includes(this.selected) ? this.selected : lessons[0]; }
   get step() { return this.lesson.steps[this.currentIndex]; }
-  get demoActions() { return this.demoCopiesCell?['LIC-014']:this.demoSortsRows?['Ważna do','Wiersze na stronę']:this.step[2].split(/\s*(?:→|\+)\s*/).filter(Boolean); }
-  get demoComplete() { return this.demoIndex>=this.demoActions.length; }
-  get demoOpensTable() { return this.lesson===lessons[0]&&this.currentIndex===0; }
-  get demoSortsRows() { return this.lesson===lessons[0]&&this.currentIndex===1; }
-  get demoCopiesCell() { return this.lesson===lessons[0]&&this.currentIndex===4; }
-  get demoSurface(): 'tables'|'account'|'people'|'reports'|'notifications'|'settings' {
-    if (this.lesson.title==='Konto i wygląd') return 'account';
-    if (this.lesson.title==='Użytkownicy i dostępy') return 'people';
-    if (this.lesson.title==='Powiadomienia') return 'notifications';
+  get demoTargets(): { id: string; label: string }[] {
+    if (this.lesson!==lessons[0]) return [];
+    return [
+      [{id:'browse-menu',label:'Przeglądaj tabele'},{id:'pick-table',label:'Rejestr licencji'}],
+      [{id:'sort-date',label:'Nagłówek wazna_do'},{id:'page-size',label:'Wierszy na stronę'}],
+      [{id:'visible-columns',label:'Widoczne kolumny'},{id:'toggle-column',label:'Dowolna kolumna'}],
+      [{id:'saved-views',label:'Zapisane widoki'},{id:'save-view',label:'Zapisz ten widok'}],
+      [{id:'copy-number',label:'Komórka LIC-014'}]
+    ][this.currentIndex];
+  }
+
+  get demoComplete() { return !!this.demoTargets.length&&this.demoIndex>=this.demoTargets.length; }
+
+  private get previewView() {
+    const topic=this.lesson.title;
+    if (topic==='Przeglądanie i kopiowanie'&&this.currentIndex===0) return 'dashboard';
+    if (topic==='Konto i wygląd') return 'account';
+    if (topic==='Użytkownicy i dostępy') return 'employees';
+    if (topic==='Powiadomienia') return this.isAdmin&&[0,1,3,4].includes(this.currentIndex)?'notification-settings':'notifications';
+    if (topic==='Archiwum dokumentów') return 'archive';
+    if (topic==='Czytanie dziennika zdarzeń') return 'audit';
     if (this.topicGroup(this.lesson)==='Raporty i dokumenty') return 'reports';
-    return this.topicGroup(this.lesson)==='Administracja i konfiguracja'?'settings':'tables';
+    if (topic==='Ustawienia ogólne'||topic==='Widok, aktywne rekordy i historia') return 'settings';
+    if (topic==='Tworzenie tabel i kolumn'||topic==='Pola archiwum i automatyzacja') return 'manage';
+    return topic==='Edycja rekordów'||topic==='Dodawanie i edycja rekordów'?'edit':'browse';
   }
-  get demoHeading() {
-    return {
-      tables:'Rejestr licencji',account:'Konto',people:'Użytkownicy',
-      reports:'Eksport i dokumenty',notifications:'Powiadomienia',settings:'Zarządzanie'
-    }[this.demoSurface];
+
+  get practiceSource() {
+    const params=new URLSearchParams({
+      view:this.previewView, role:this.isAdmin?'admin':'user',
+      theme:document.documentElement.getAttribute('data-bs-theme')||'light',
+      revision:String(this.previewRevision)
+    });
+    for (const permission of this.permissions) params.append('permission',permission);
+    const query=params.toString();
+    if (this.previewParameters!==query||!this.previewSource) {
+      this.previewParameters=query;
+      this.previewSource=this.sanitizer.bypassSecurityTrustResourceUrl(tutorialPreviewPath+'?'+query);
+    }
+    return this.previewSource;
   }
-  get demoMenuLabel() { return this.demoSurface==='tables'?'Przeglądaj tabele':this.demoHeading; }
-  get demoRowsInView() {
-    return this.demoSortsRows&&this.demoIndex>0?[...this.demoRows].reverse():this.demoRows;
-  }
+
   get currentIndex() { return Math.min(this.index, this.lesson.steps.length - 1); }
+  get verticalProgress() { return this.lesson.steps.length>1 ? this.currentIndex/(this.lesson.steps.length-1)*100 : 0; }
+
   select(topic: Lesson) { this.selected = topic; this.goToStep(0); }
   goToStep(index: number) {
     this.index = Math.max(0, Math.min(index, this.lesson.steps.length - 1));
+    this.replayDemo();
+  }
+
+  replayDemo() {
     this.demoIndex = 0;
+    this.previewRevision++;
   }
-  advanceDemo(index: number) {
-    if (index===this.demoIndex&&!this.demoComplete) this.demoIndex++;
+
+  highlightPracticeControl() {
+    const root=this.practiceFrame?.nativeElement.contentDocument?.documentElement;
+    if (!root) return;
+    const id=this.demoTargets[this.demoIndex]?.id;
+    root.dataset['tutorialFocus']=id||'';
+    if (!id) return;
+
+    // Keep the target visible when a sticky action column covers part of the table.
+    const target=root.querySelector(`[data-tutorial-target="${id}"]`);
+    const table=target?.closest<HTMLElement>('.table-wrap');
+    if (!target||!table) return;
+    const targetBounds=target.getBoundingClientRect();
+    const tableBounds=table.getBoundingClientRect();
+    const actions=table.querySelector('.actions-head')?.getBoundingClientRect();
+    const right=actions ? Math.min(tableBounds.right,actions.left) : tableBounds.right;
+    if (targetBounds.left<tableBounds.left||targetBounds.right>right) {
+      table.scrollLeft+=targetBounds.left-tableBounds.left-8;
+    }
   }
-  replayDemo() { this.demoIndex = 0; }
+
+  @HostListener('window:message',['$event'])
+  onPracticeAction(event: MessageEvent) {
+    if (event.origin!==window.location.origin||event.source!==this.practiceFrame?.nativeElement.contentWindow) return;
+    if (event.data?.type!=='zl-tutorial-action'||event.data.revision!==String(this.previewRevision)) return;
+    if (event.data.action!==this.demoTargets[this.demoIndex]?.id) return;
+    this.demoIndex++;
+    this.highlightPracticeControl();
+  }
 }

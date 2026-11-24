@@ -1,3 +1,4 @@
+import { appPreferences, isTutorialPreview, sendTutorialAction, tutorialPreviewView } from './tutorial-preview';
 import { Observable, catchError, throwError, timeout } from 'rxjs';
 import { recordInteractiveActivity } from './auth.interceptor';
 import { ReportsComponent } from './reports.component';
@@ -73,7 +74,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private alertTimer:ReturnType<typeof setTimeout>|null=null;
   // The local demo starts with the development administrator so the first screen
   // is usable immediately. The API accepts this test identity only in Development.
-  role=''; identity=''; employeeId=''; dark=localStorage.getItem('zl-theme')==='dark'; loading=false; error=''; notice=''; modal=''; backupPreviewFile='';
+  role=''; identity=''; employeeId=''; dark=appPreferences.getItem('zl-theme')==='dark'; loading=false; error=''; notice=''; modal=''; backupPreviewFile='';
   private activeWorkspace:WorkspaceMode='dashboard';
   get workspaceMode(){return this.activeWorkspace;}
   set workspaceMode(mode:WorkspaceMode){
@@ -83,7 +84,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly dataTypes=DATA_TYPES; newTable={name:'licenses_custom',description:''}; newColumns:Column[]=[{...NEW_COLUMN(),name:'id',dataType:'BIGINT',isPrimaryKey:true,isAutoIncrement:true,isNullable:false},{...NEW_COLUMN(),name:'license_key',dataType:'TEXT',isNullable:false}];
   tableDraft={id:'',name:'',description:''}; recordEditMode=false;
   filterDrafts:QueryFilter[]=[]; filterLogic:'AND'|'OR'='AND'; createError='';
-  sidebarCollapsed=localStorage.getItem(this.sidebarPreferenceKey())==='true'; tableListCollapsed=localStorage.getItem('zl-table-list-collapsed')==='true'; tablePickerSearch=''; draggedColumnIndex=-1;
+  sidebarCollapsed=appPreferences.getItem(this.sidebarPreferenceKey())==='true'; tableListCollapsed=appPreferences.getItem('zl-table-list-collapsed')==='true'; tablePickerSearch=''; draggedColumnIndex=-1;
   editingColumn:Column|null=null; changingColumn:Column|null=null; changeTypeDraft=''; newColumnDraft:Column=NEW_COLUMN(); columnDraft={isPrimaryKey:false,isNullable:true,isUnique:false,defaultValue:''};
   editingEmployeeId:string|null=null;
   employeeColumnDraft:Record<string,string[]>={};
@@ -328,14 +329,14 @@ export class AppComponent implements OnInit, OnDestroy {
   private booleanPreferenceKey(){return `zl-boolean-display:${this.employeeId||this.accountLogin}`;}
 
   private loadDisplayPreferences(){
-    const value=localStorage.getItem(this.booleanPreferenceKey());
+    const value=appPreferences.getItem(this.booleanPreferenceKey());
     this.booleanDisplay=value==='symbols'||value==='technical'?value:'labels';
   }
 
   setBooleanDisplay(value:'symbols'|'labels'|'technical'){
     if(value!=='symbols'&&value!=='labels'&&value!=='technical')return;
     this.booleanDisplay=value;
-    localStorage.setItem(this.booleanPreferenceKey(),value);
+    appPreferences.setItem(this.booleanPreferenceKey(),value);
   }
 
   booleanLabel(value:boolean){
@@ -517,13 +518,41 @@ export class AppComponent implements OnInit, OnDestroy {
     this.recoveryCodes=session.recoveryCodes||[];
     this.loggedIn=true;
     this.sessionLoading=false;
-    this.sidebarCollapsed=localStorage.getItem(this.sidebarPreferenceKey())==='true';
+    this.sidebarCollapsed=appPreferences.getItem(this.sidebarPreferenceKey())==='true';
     const previewFile=new URLSearchParams(window.location.search).get('backupPreview');
     if(previewFile){this.backupPreviewFile=previewFile;this.workspaceMode='backups';}
     this.loadDashboardPreferences();
     this.api.generalSettings().subscribe({next:settings=>this.timezoneId=settings.timeZoneId,error:()=>{}});
     this.loadCurrentAccess();
     this.loadTables();
+    if(isTutorialPreview)this.openTutorialWorkspace();
+  }
+
+  readonly isTutorialPreview=isTutorialPreview;
+
+  private openTutorialWorkspace(){
+    switch(tutorialPreviewView){
+      case 'browse': this.showBrowse(); break;
+      case 'edit': this.showBrowse(); this.recordEditMode=true; break;
+      case 'account': this.openAccount(); break;
+      case 'employees': this.showEmployees(); break;
+      case 'settings': this.showSettingsHome(); break;
+      case 'manage': this.showTableManagement(); break;
+      case 'notifications': this.workspaceMode='notifications'; break;
+      case 'notification-settings': this.showNotificationSettings(); break;
+      case 'reports': this.workspaceMode='reports'; break;
+      case 'archive': this.showAdminArchive(); break;
+      case 'audit': this.showAudit(); break;
+    }
+    const track=(event:Event)=>{
+      const target=event.target instanceof Element?event.target.closest<HTMLElement>('[data-tutorial-target]'):null;
+      if(!target)return;
+      if(target instanceof HTMLSelectElement&&event.type!=='change')return;
+      if(target instanceof HTMLInputElement&&event.type!=='change')return;
+      if(target.dataset['tutorialTarget'])sendTutorialAction(target.dataset['tutorialTarget']);
+    };
+    document.addEventListener('click',track);
+    document.addEventListener('change',track);
   }
 
   changeLoginMode(){
@@ -690,11 +719,11 @@ export class AppComponent implements OnInit, OnDestroy {
   employeePermissionCount(keys:[string,string][]){return keys.filter(([key])=>this.permissionEnabled(key)).length;}
   permissionLabel(permission:string){return PERMISSION_GROUPS.flatMap(group=>group.keys).find(([key])=>key===permission)?.[1]||permission;}
   setPermissionGroup(keys:[string,string][],enabled:boolean){keys.forEach(([key])=>this.setPermission(key,enabled));if(!enabled){if(keys.some(([key])=>key.startsWith('tables.columns.')))this.setPermission('tables.structure',false);if(keys.some(([key])=>key.startsWith('archive.documents.')))this.setPermission('archive.documents',false);}}
-  setTheme(){document.documentElement.setAttribute('data-bs-theme',this.dark?'dark':'light');localStorage.setItem('zl-theme',this.dark?'dark':'light');}
+  setTheme(){document.documentElement.setAttribute('data-bs-theme',this.dark?'dark':'light');appPreferences.setItem('zl-theme',this.dark?'dark':'light');}
   selectTheme(dark:boolean){this.dark=dark;this.setTheme();}
   private sidebarPreferenceKey(){return `zl-sidebar-collapsed:${this.employeeId||`${this.role}:${this.identity}`}`;}
-  toggleSidebar(){this.sidebarCollapsed=!this.sidebarCollapsed;localStorage.setItem(this.sidebarPreferenceKey(),String(this.sidebarCollapsed));}
-  toggleTableList(){this.tableListCollapsed=!this.tableListCollapsed;localStorage.setItem('zl-table-list-collapsed',String(this.tableListCollapsed));}
+  toggleSidebar(){this.sidebarCollapsed=!this.sidebarCollapsed;appPreferences.setItem(this.sidebarPreferenceKey(),String(this.sidebarCollapsed));}
+  toggleTableList(){this.tableListCollapsed=!this.tableListCollapsed;appPreferences.setItem('zl-table-list-collapsed',String(this.tableListCollapsed));}
   loadTables(){this.error='';this.api.tables().subscribe({next:t=>{this.tables=t;if(this.selected){this.selected=t.find(x=>x.id===this.selected!.id)||null;}if(!t.length){this.selected=null;this.data=null;this.filters=[];this.filterDrafts=[];}if(!this.selected&&t.length)this.selectTable(t[0]);},error:e=>this.fail(e)});}
   selectTable(table:ManagedTable,preserveNotificationRecord=false){if(!preserveNotificationRecord)this.notificationRecordKey=null;this.selected=table;this.page=1;this.filters=[];this.filterDrafts=[];this.sort='';this.descending=false;this.search='';this.selectedSavedViewId='';this.loadSavedViews(table.id);this.visibleColumnSelection=null;this.viewSettings={activeColumnName:null,activeOnlyByDefault:false,visibleColumns:table.columns.map(column=>column.name),historyRelations:[]};this.showOnlyActive=false;this.api.viewSettings(table.id).subscribe({next:settings=>{if(this.selected?.id!==table.id)return;this.viewSettings=settings;this.visibleColumnSelection=this.isAdmin?null:settings.personalVisibleColumns??null;this.showOnlyActive=settings.activeOnlyByDefault;this.loadRows();},error:()=>this.loadRows()});}
   private restoredTableId:string|null=null;
@@ -708,15 +737,15 @@ export class AppComponent implements OnInit, OnDestroy {
   }
   showDashboard(){this.workspaceMode='dashboard';this.modal='';this.loadDashboardActivity();}
   private dashboardPreferenceKey(){return `zl-dashboard-cards:${this.role}:${this.employeeId||this.identity}`;}
-  loadDashboardPreferences(){try{this.dashboardCards={tables:true,notifications:true,activity:true,...JSON.parse(localStorage.getItem(this.dashboardPreferenceKey())||'{}')};}catch{this.dashboardCards={tables:true,notifications:true,activity:true};}}
-  toggleDashboardCard(card:'tables'|'notifications'|'activity'){this.dashboardCards[card]=!this.dashboardCards[card];localStorage.setItem(this.dashboardPreferenceKey(),JSON.stringify(this.dashboardCards));}
+  loadDashboardPreferences(){try{this.dashboardCards={tables:true,notifications:true,activity:true,...JSON.parse(appPreferences.getItem(this.dashboardPreferenceKey())||'{}')};}catch{this.dashboardCards={tables:true,notifications:true,activity:true};}}
+  toggleDashboardCard(card:'tables'|'notifications'|'activity'){this.dashboardCards[card]=!this.dashboardCards[card];appPreferences.setItem(this.dashboardPreferenceKey(),JSON.stringify(this.dashboardCards));}
   loadDashboardActivity(){if(!this.canAccess('archive.logs')){this.dashboardActivity=[];this.dashboardActivityError='';return;}this.dashboardActivityLoading=true;this.dashboardActivityError='';this.api.audit(1,50).subscribe({next:result=>{this.dashboardActivity=result.items.slice(0,50);this.dashboardActivityLoading=false;},error:e=>{this.dashboardActivity=[];this.dashboardActivityLoading=false;this.dashboardActivityError=e?.error?.message||'Nie udało się pobrać aktywności. Sprawdź dostęp do dziennika i połączenie z API.';}});}
   get filteredPickerTables(){const q=this.tablePickerSearch.trim().toLocaleLowerCase('pl-PL');return q?this.tables.filter(table=>table.name.toLocaleLowerCase('pl-PL').includes(q)||table.description?.toLocaleLowerCase('pl-PL').includes(q)):this.tables;}
   private savedViewKey(tableId:string){return `zl-saved-views:${this.role}:${this.employeeId||this.identity}:${tableId}`;}
-  loadSavedViews(tableId:string){try{this.savedViews=JSON.parse(localStorage.getItem(this.savedViewKey(tableId))||'[]');}catch{this.savedViews=[];}}
-  saveCurrentView(){if(!this.selected)return;const name=window.prompt('Nazwa zapisanego widoku:');if(!name?.trim())return;const view:SavedTableView={id:crypto.randomUUID(),name:name.trim().slice(0,80),search:this.search,sort:this.sort,descending:this.descending,filters:structuredClone(this.filters),filterLogic:this.filterLogic,visibleColumns:this.visibleColumnSelection? [...this.visibleColumnSelection]:this.visibleColumns.map(column=>column.name),showOnlyActive:this.showOnlyActive,pageSize:this.pageSize};this.savedViews=[...this.savedViews,view];this.selectedSavedViewId=view.id;localStorage.setItem(this.savedViewKey(this.selected.id),JSON.stringify(this.savedViews));this.ok(`Zapisano widok „${view.name}”.`);}
+  loadSavedViews(tableId:string){try{this.savedViews=JSON.parse(appPreferences.getItem(this.savedViewKey(tableId))||'[]');}catch{this.savedViews=[];}}
+  saveCurrentView(){if(!this.selected)return;const name=window.prompt('Nazwa zapisanego widoku:');if(!name?.trim())return;const view:SavedTableView={id:crypto.randomUUID(),name:name.trim().slice(0,80),search:this.search,sort:this.sort,descending:this.descending,filters:structuredClone(this.filters),filterLogic:this.filterLogic,visibleColumns:this.visibleColumnSelection? [...this.visibleColumnSelection]:this.visibleColumns.map(column=>column.name),showOnlyActive:this.showOnlyActive,pageSize:this.pageSize};this.savedViews=[...this.savedViews,view];this.selectedSavedViewId=view.id;appPreferences.setItem(this.savedViewKey(this.selected.id),JSON.stringify(this.savedViews));this.ok(`Zapisano widok „${view.name}”.`);}
   applySavedView(id:string){const view=this.savedViews.find(item=>item.id===id);if(!view)return;this.selectedSavedViewId=id;this.search=view.search;this.sort=view.sort;this.descending=view.descending;this.filters=structuredClone(view.filters);this.filterDrafts=structuredClone(view.filters);this.filterLogic=view.filterLogic;this.visibleColumnSelection=view.visibleColumns?[...view.visibleColumns]:null;this.showOnlyActive=view.showOnlyActive;this.pageSize=view.pageSize;this.page=1;this.loadRows();}
-  deleteSavedView(id=this.selectedSavedViewId){if(!this.selected||!id)return;const view=this.savedViews.find(item=>item.id===id);if(!view||!confirm(`Usunąć zapisany widok „${view.name}”?`))return;this.savedViews=this.savedViews.filter(item=>item.id!==id);if(this.selectedSavedViewId===id)this.selectedSavedViewId='';localStorage.setItem(this.savedViewKey(this.selected.id),JSON.stringify(this.savedViews));}
+  deleteSavedView(id=this.selectedSavedViewId){if(!this.selected||!id)return;const view=this.savedViews.find(item=>item.id===id);if(!view||!confirm(`Usunąć zapisany widok „${view.name}”?`))return;this.savedViews=this.savedViews.filter(item=>item.id!==id);if(this.selectedSavedViewId===id)this.selectedSavedViewId='';appPreferences.setItem(this.savedViewKey(this.selected.id),JSON.stringify(this.savedViews));}
   openSavedViews(){if(!this.selected)return;this.modal='savedViews';}
   chooseSavedView(id:string){this.applySavedView(id);this.modal='';}
   get currentSavedViewName(){return this.savedViews.find(view=>view.id===this.selectedSavedViewId)?.name||'Bieżący układ';}
@@ -1316,7 +1345,11 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
   simulateUserAccess(event:AuditItem){if(!event.employeeId)return;this.simulatingAccess=true;this.simulatedAccess=null;this.api.simulateAccess(event.employeeId).subscribe({next:value=>{this.simulatedAccess=value;this.simulatingAccess=false;this.modal='simulateAccess';},error:e=>{this.simulatingAccess=false;this.fail(e);}});}
-  copy(value:unknown){navigator.clipboard.writeText(String(value??''));this.ok('Wartość skopiowana.');}
+  copy(value:unknown){
+    if(isTutorialPreview){this.ok('Przećwiczono kopiowanie wartości.');return;}
+    navigator.clipboard.writeText(String(value??''));
+    this.ok('Wartość skopiowana.');
+  }
   cellType(type:string){return type==='CHOICE'?'choice':inputTypeFor(type);}
   track(_index:number,item:Column){return item.name;}
 }

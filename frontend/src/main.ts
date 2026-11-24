@@ -2,4 +2,10 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { AppComponent } from './app/app.component';
 import { authHeaders } from './app/auth.interceptor';
-bootstrapApplication(AppComponent, { providers: [provideHttpClient(withInterceptors([authHeaders]))] }).catch(error => console.error(error));
+import { isTutorialPreview, tutorialPreviewApi } from './app/tutorial-preview';
+import { environment } from './environments/environment';
+
+if (isTutorialPreview) environment.apiUrl = '/tutorial-preview-api';
+bootstrapApplication(AppComponent, {
+  providers: [provideHttpClient(withInterceptors(isTutorialPreview ? [tutorialPreviewApi] : [authHeaders]))]
+}).catch(error => console.error(error));
