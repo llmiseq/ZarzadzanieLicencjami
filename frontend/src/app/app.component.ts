@@ -84,7 +84,6 @@ export class AppComponent implements OnInit, OnDestroy {
   ];
   employeeStepIndex=0;
   employeeProfileValidationVisible=false;
-  employeeSecurityOpen=false;
   employeeTableSearch='';
   employeeAccountBusy=false;
   employeePage=1;
@@ -1086,6 +1085,8 @@ export class AppComponent implements OnInit, OnDestroy {
   exportCsv(){if(!this.selected)return;this.api.export(this.selected.id,this.search,this.sort,this.descending,this.effectiveFilters(),this.filterLogic,this.viewSettings.activeOnlyByDefault&&!this.showOnlyActive).subscribe({next:blob=>{const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download=this.selected!.name+'.csv';anchor.click();URL.revokeObjectURL(url);this.ok('Eksport CSV został pobrany.');},error:e=>this.fail(e)});}
   loadEmployees(){this.api.employees().subscribe({next:v=>this.employees=v,error:e=>this.fail(e)});}
   get employeePanel(){return this.employeeSteps[this.employeeStepIndex].id;}
+  get employeeStepLabel(){return this.employeeSteps[this.employeeStepIndex].label;}
+  get employeeDialogBusy(){return this.employeeAccountBusy&&(this.modal==='employee'||this.modal==='employeeCredentials');}
 
   get employeeReviewTables(){
     const selected=new Set(this.employeeDraft.tableIds);
@@ -1113,7 +1114,6 @@ export class AppComponent implements OnInit, OnDestroy {
   private openEmployeeEditor(){
     this.employeeStepIndex=0;
     this.employeeProfileValidationVisible=false;
-    this.employeeSecurityOpen=false;
     this.employeeTableSearch='';
     this.dismissAlert();
     this.modal='employee';
@@ -1135,7 +1135,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   moveEmployeeStep(direction:-1|1){
-    if(this.employeeAccountBusy||this.employeeSecurityOpen)return;
+    if(this.employeeAccountBusy)return;
     const index=this.employeeStepIndex+direction;
     if(index<0||index>=this.employeeSteps.length)return;
     if(direction===1&&this.employeePanel==='profile'&&!this.validateEmployeeProfile())return;
@@ -1165,6 +1165,12 @@ export class AppComponent implements OnInit, OnDestroy {
     this.openEmployeeEditor();
   }
 
+  openEmployeeCredentials(employee:Employee){
+    this.editingEmployeeId=employee.id;
+    this.dismissAlert();
+    this.modal='employeeCredentials';
+  }
+
   toggleEmployeeTableAccess(tableId:string){const current=this.employeeDraft.tableIds||[];const removing=current.includes(tableId);this.employeeDraft.tableIds=removing?current.filter(id=>id!==tableId):[...current,tableId];if(removing){const next={...this.employeeColumnDraft};delete next[tableId];this.employeeColumnDraft=next;}}
   employeeColumnChecked(tableId:string,columnName:string){if(!(this.employeeDraft.tableIds||[]).includes(tableId))return false;const explicit=this.employeeColumnDraft[tableId];return explicit===undefined||explicit.includes(columnName);}
   setEmployeeColumnAccess(tableId:string,columnName:string,checked:boolean){const table=this.tables.find(item=>item.id===tableId);if(!table)return;const existing=this.employeeColumnDraft[tableId]??table.columns.map(column=>column.name);const values=checked?[...new Set([...existing,columnName])]:existing.filter(name=>name!==columnName);const next={...this.employeeColumnDraft};if(values.length===table.columns.length)delete next[tableId];else next[tableId]=values;this.employeeColumnDraft=next;}
@@ -1175,7 +1181,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   saveEmployee(){
-    if(this.employeeAccountBusy||this.employeeSecurityOpen||this.employeePanel!=='review'||!this.validateEmployeeProfile())return;
+    if(this.employeeAccountBusy||this.employeePanel!=='review'||!this.validateEmployeeProfile())return;
     let permissions:string[];
     try{permissions=JSON.parse(this.employeeDraft.permissionsJson||'[]');}
     catch{
