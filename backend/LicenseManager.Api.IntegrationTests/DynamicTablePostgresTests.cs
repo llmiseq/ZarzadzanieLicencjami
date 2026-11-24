@@ -12,6 +12,50 @@ namespace LicenseManager.Api.IntegrationTests;
 public sealed class DynamicTablePostgresTests
 {
     [Fact]
+    public async Task AcceptsFormNumbersAndReportsInvalidFields()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("LICENSE_TEST_CONNECTION");
+        Assert.False(string.IsNullOrWhiteSpace(connectionString));
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString)
+            .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning)).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.MigrateAsync();
+        var service = new DynamicTableService(db, new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["ConnectionStrings:Default"] = connectionString }).Build());
+        var table = await service.CreateAsync(new CreateTableInput("test_form_" + Guid.NewGuid().ToString("N")[..12], "", [
+            new ColumnInput("id", "BIGINT", IsPrimaryKey: true, IsAutoIncrement: true),
+            new ColumnInput("count", "INTEGER", IsNullable: false),
+            new ColumnInput("large", "BIGINT"),
+            new ColumnInput("amount", "NUMERIC"),
+            new ColumnInput("ratio", "DOUBLE PRECISION"),
+            new ColumnInput("date", "DATE")
+        ]), CancellationToken.None);
+        try
+        {
+            using var values = JsonDocument.Parse("""{"count":"12","large":"9007199254740993","amount":"123.45","ratio":"1.25e2","date":""}""");
+            var key = await service.InsertAsync(table.Id, values.RootElement, null, true, CancellationToken.None);
+            var rows = await service.ReadFilteredAsync(table.Id, null, true, 1, 25, null, "id", false, null, "AND", CancellationToken.None);
+            Assert.Equal(12, rows.Items[0]["count"]);
+            Assert.Equal(9007199254740993L, rows.Items[0]["large"]);
+            Assert.Equal(123.45m, rows.Items[0]["amount"]);
+            Assert.Equal(125d, rows.Items[0]["ratio"]);
+            Assert.Null(rows.Items[0]["date"]);
+            using var update = JsonDocument.Parse("""{"count":"13"}""");
+            await service.UpdateAsync(table.Id, key!, update.RootElement, null, true, CancellationToken.None);
+            foreach (var invalid in new[] { "1.5", "abc", "2147483648", "" })
+            {
+                using var bad = JsonDocument.Parse(JsonSerializer.Serialize(new { count = invalid }));
+                var error = await Assert.ThrowsAsync<ArgumentException>(() => service.InsertAsync(table.Id, bad.RootElement, null, true, CancellationToken.None));
+                Assert.Contains("count", error.Message);
+            }
+            rows = await service.ReadFilteredAsync(table.Id, null, true, 1, 25, null, "id", false, null, "AND", CancellationToken.None);
+            Assert.Single(rows.Items);
+            Assert.Equal(13, rows.Items[0]["count"]);
+        }
+        finally { await service.DeleteTableAsync(table.Id, CancellationToken.None); }
+    }
+
+    [Fact]
     public async Task CreatesWritesSearchesFiltersAndDropsPhysicalTable()
     {
         var connectionString = Environment.GetEnvironmentVariable("LICENSE_TEST_CONNECTION");

@@ -1,5 +1,11 @@
 # Historia zmian
 
+## Poprawki formularzy
+
+- Poprawiono zapis i edycję liczb przesyłanych z formularzy jako tekst, bez utraty dokładności BIGINT.
+- Dodano komunikaty wskazujące błędne lub wymagane pole zamiast ogólnego błędu serwera.
+- Dodano skrót do pól archiwizacji w ustawieniach i doprecyzowano wybór pól starego i nowego rekordu.
+
 ## Przygotowanie do wdrożenia
 
 - Dodano wariant Docker Compose uruchamiający aplikację, API i PostgreSQL w jednym kontenerze.

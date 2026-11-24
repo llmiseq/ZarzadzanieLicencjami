@@ -22,3 +22,14 @@
 - W **Ustawieniach** znajdują się panele przechowywania, wyświetlania, powiadomień i bezpieczeństwa sesji. Dostęp do paneli zależy od roli i przydzielonych uprawnień.
 - **Bufor danych** pozwala przywrócić rekord lub cofnąć operację w okresie retencji. Wybierz tabelę i typ operacji, otwórz szczegóły i potwierdź akcję po sprawdzeniu wartości.
 - **Kopie zapasowe** udostępniają listę kopii, podgląd tabel, porównanie i odtwarzanie. Na wybranych akcjach aplikacja wymaga ręcznego wpisania kodu potwierdzenia.
+
+## Pola archiwizacji
+
+Administrator wybiera **Ustawienia → Praca i automatyzacja → Pola archiwizacji**, a następnie tabelę. Ten sam panel jest dostępny w zarządzaniu tabelami.
+
+- **Pokaż w starym rekordzie** udostępnia pole do edycji w pierwszym kroku archiwizacji.
+- **Pokaż w nowym rekordzie** udostępnia pole do edycji w drugim kroku.
+- Niezaznaczone pole nie znika z danych. Jego wartość jest kopiowana lub ustawiana przez skonfigurowaną automatykę.
+- Rozwinięcie nazwy pola pokazuje reguły automatycznego ustawiania wartości i kopiowania z innych pól.
+
+Na końcu wybierz **Zapisz konfigurację**. Powiązania historii w panelu wyświetlania służą do wyszukiwania powiązanych rekordów, a nie do wybierania pól formularza archiwizacji.
