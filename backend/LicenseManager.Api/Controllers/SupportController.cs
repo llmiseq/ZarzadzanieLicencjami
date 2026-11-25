@@ -16,6 +16,7 @@ public sealed record SupportTopicInput(string Name, bool Enabled = true);
 public sealed record SupportModuleSettingsInput(bool Enabled, int? MaxAccounts = null, List<SupportTopicInput>? Topics = null, int ArchiveRetentionDays = 180, bool? PasswordResetRequestsEnabled = null, bool? EmployeeArchiveEnabled = null, string[]? HiddenModules = null);
 public sealed record PasswordResetNoticeSettingsInput(string Color);
 
+// Udostępnia zgłoszenia ich właścicielom oraz narzędzia obsługi i ustawienia administratorowi.
 [ApiController, Authorize, Route("api/support")]
 public sealed class SupportController(AppDbContext db, AuditService audit) : ControllerBase
 {
@@ -166,6 +167,7 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
         var reason = input.Reason?.Trim();
         if (input.Status != ticket.Status && (string.IsNullOrWhiteSpace(reason) || reason.Length > 500))
             return BadRequest(new { message = "Podaj powód zmiany statusu (do 500 znaków)." });
+        // Zmiana flagi zachowuje powód decyzji i pierwotną datę archiwizacji.
         var previousStatus = ticket.Status;
         ticket.Status = input.Status;
         ticket.IsFlagged = input.IsFlagged;

@@ -75,6 +75,7 @@ export class AppComponent implements OnInit, OnDestroy {
   role=''; identity=''; employeeId=''; dark=appPreferences.getItem('zl-theme')==='dark'; loading=false; error=''; notice=''; modal=''; backupPreviewFile='';
   hiddenModules:string[]=[];
   moduleEnabled(key:string){return !this.hiddenModules.includes(key);}
+  // Kilka ekranów korzysta z jednego przełącznika Archiwum w menu.
   private moduleForWorkspace(mode:WorkspaceMode){
     return mode==='audit'||mode==='archive-home'||mode==='support-archive'||(mode==='employees'&&this.employeeSection==='archive')
       ? 'archive' : mode;
@@ -569,11 +570,15 @@ export class AppComponent implements OnInit, OnDestroy {
 
   readonly isTutorialPreview=isTutorialPreview;
 
+  // Ramka otwiera właściwy ekran na podstawie kroku wybranego w samouczku.
   private openTutorialWorkspace(){
     switch(tutorialPreviewView){
       case 'browse': this.showBrowse(); break;
       case 'edit': this.showBrowse(); this.recordEditMode=true; break;
       case 'account': this.openAccount(); break;
+      case 'account-display': this.openAccount('display'); break;
+      case 'modules': this.showSettingsHome(); this.openSettingsCategory('contact'); break;
+      case 'support': this.workspaceMode='support'; break;
       case 'employees': this.showEmployees(); break;
       case 'settings': this.showSettingsHome(); break;
       case 'manage': this.showTableManagement(); break;
@@ -1367,6 +1372,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.fail(error);
   }
 
+  // Edycja istniejącego konta wymaga potwierdzenia porównania w ostatnim kroku kreatora.
   saveEmployee(){
     if(this.employeeAccountBusy||this.modal!=='employee'||this.employeePanel!=='review'||!this.validateEmployeeProfile())return;
     if(this.editingEmployeeId&&!this.employeeEditConfirmed)return;

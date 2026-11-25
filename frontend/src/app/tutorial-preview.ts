@@ -41,6 +41,28 @@ const viewSettings: TableViewSettings = {
   activeColumnName:null, activeOnlyByDefault:false, visibleColumns:columns.map(column=>column.name), historyRelations:[]
 };
 
+// Każda ramka samouczka ma własne dane. Odświeżenie ćwiczenia je resetuje.
+const demoTopics = [{name:'Dostęp do danych',enabled:true},{name:'Pytanie o raport',enabled:true}];
+const moduleSettings = {
+  enabled:true, passwordResetRequestsEnabled:true, employeeArchiveEnabled:true,
+  hiddenModules:[] as string[], maxAccounts:null, archiveRetentionDays:180, topics:demoTopics
+};
+type DemoMessage = {id:string; body:string; createdAt:string; author:string; isAdmin:boolean};
+type DemoTicket = {
+  id:string; subject:string; topic:string; status:string; stateReason:string|null;
+  isFlagged:boolean; createdBy:string; createdAt:string; updatedAt:string; messages:DemoMessage[];
+};
+const ticketTime = '2026-11-25T09:00:00Z';
+const tickets:DemoTicket[] = [{
+  id:'demo-ticket', subject:'Brakuje mi dostępu do raportu', topic:demoTopics[0].name,
+  status:'open', stateReason:null, isFlagged:false, createdBy:'Anna Nowak',
+  createdAt:ticketTime, updatedAt:ticketTime,
+  messages:[{id:'demo-message',body:'Czy mogę dostać dostęp do eksportu rejestru licencji?',createdAt:ticketTime,author:'Anna Nowak',isAdmin:false}]
+}];
+const pendingResets = [{id:'demo-reset',employeeId:employees[0].id,employeeName:'Anna Nowak',login:'annanowak',createdAt:ticketTime}];
+const resetHistory:Record<string,unknown>[] = [];
+const archivedEmployees:Employee[] = [];
+
 function sessionDeadlines() {
   const now=Date.now();
   return {serverNow:new Date(now).toISOString(), idleExpiresAt:new Date(now+600_000).toISOString(),
@@ -51,8 +73,64 @@ function sessionDeadlines() {
 export const tutorialPreviewApi: HttpInterceptorFn = request => {
   const path=new URL(request.url,window.location.origin).pathname;
   const respond=(body:unknown)=>of(new HttpResponse({body:structuredClone(body)}));
+  const ticketRoute=path.match(/\/support\/tickets\/([^/]+)(\/messages)?$/);
+  const ticket=ticketRoute&&tickets.find(item=>item.id===ticketRoute[1]);
+  const now=new Date().toISOString();
   if (request.method==='POST'&&path.endsWith('/auth/activity')) return respond(sessionDeadlines());
   if (request.method!=='GET') {
+    if (path.endsWith('/support/settings')&&request.method==='PUT'&&isDemoAdmin) {
+      Object.assign(moduleSettings,request.body);
+      return respond(null);
+    }
+    if (path.endsWith('/support/tickets')&&request.method==='POST') {
+      const body=request.body as {subject:string;topic:string;message:string};
+      const id=crypto.randomUUID();
+      tickets.unshift({id,subject:body.subject,topic:body.topic,status:'open',stateReason:null,
+        isFlagged:false,createdBy:'Anna Nowak',createdAt:now,updatedAt:now,
+        messages:[{id,body:body.message,createdAt:now,author:'Anna Nowak',isAdmin:false}]});
+      return respond({id});
+    }
+    if (ticket&&request.method==='PATCH'&&isDemoAdmin&&!ticketRoute?.[2]) {
+      const update=request.body as {status:string;isFlagged:boolean;reason?:string};
+      if(ticket.status!==update.status)ticket.stateReason=update.reason??null;
+      ticket.status=update.status;
+      ticket.isFlagged=update.isFlagged;
+      ticket.updatedAt=now;
+      return respond(null);
+    }
+    if (ticket&&request.method==='POST'&&ticketRoute?.[2]&&['open','in_progress'].includes(ticket.status)) {
+      const {message}=request.body as {message:string};
+      ticket.messages.push({id:crypto.randomUUID(),body:message,createdAt:now,
+        author:isDemoAdmin?'Administrator':'Anna Nowak',isAdmin:isDemoAdmin});
+      ticket.status=isDemoAdmin?'in_progress':'open';
+      ticket.updatedAt=now;
+      return respond(null);
+    }
+    if (isDemoAdmin&&request.method==='POST'&&path.endsWith('/auth/employees/tutorial-employee/reset')) {
+      return respond({login:'annanowak',temporaryPassword:'Ćwiczenie-ZL-2026',recoveryCodes:['KOD-PRZYKŁADOWY'],
+        expiresAt:new Date(Date.now()+86_400_000).toISOString()});
+    }
+    if (isDemoAdmin&&request.method==='POST'&&path.endsWith('/auth/employees/tutorial-employee/renew-recovery')) {
+      return respond(null);
+    }
+    if (isDemoAdmin&&request.method==='POST'&&path.endsWith('/admin/password-reset-requests/demo-reset/resolve')) {
+      const pending=pendingResets.shift();
+      const {outcome,reason}=request.body as {outcome:string;reason:string};
+      if(pending)resetHistory.unshift({...pending,outcome,resolutionReason:reason,resolvedAt:now,resolvedBy:'Administrator'});
+      return respond(null);
+    }
+    const employeeAction=path.match(/\/admin\/employees\/([^/]+)\/(archive|restore|permanent)$/);
+    if (isDemoAdmin&&employeeAction) {
+      const [,id,action]=employeeAction;
+      const source=action==='restore'?archivedEmployees:employees;
+      const index=source.findIndex(employee=>employee.id===id);
+      if(index!==-1){
+        const [employee]=source.splice(index,1);
+        if(action==='archive')archivedEmployees.push({...employee,archivedAt:now});
+        if(action==='restore')employees.push(employee);
+      }
+      return respond(null);
+    }
     if (path.endsWith('/personal-columns')&&request.method==='PUT') {
       viewSettings.personalVisibleColumns=request.body as string[];
       return respond(null);
@@ -74,6 +152,24 @@ export const tutorialPreviewApi: HttpInterceptorFn = request => {
     if (request.method==='PUT'&&path.endsWith('/auth/profile')) return respond(request.body);
     return throwError(()=>new HttpErrorResponse({status:405,error:{message:'Ta operacja jest niedostępna na danych przykładowych.'}}));
   }
+
+  if (path.endsWith('/support/status')) {
+    const {enabled,hiddenModules,passwordResetRequestsEnabled,employeeArchiveEnabled,topics}=moduleSettings;
+    return respond({enabled,hiddenModules,passwordResetRequestsEnabled,employeeArchiveEnabled,
+      topics:topics.filter(topic=>topic.enabled)});
+  }
+  if (path.endsWith('/support/settings')) return respond(moduleSettings);
+  if (path.endsWith('/support/unread-count')) return respond({count:tickets.filter(item=>item.status==='open').length});
+  if (path.endsWith('/support/tickets')) {
+    const status=request.params.get('status')||'all';
+    const topic=request.params.get('topic')||'all';
+    return respond(tickets.filter(item=>(status==='all'?item.status!=='archived':item.status===status)
+      &&(topic==='all'||item.topic===topic)));
+  }
+  if (ticket) return respond(ticket);
+  if (path.endsWith('/admin/employees/archive')) return respond(archivedEmployees);
+  if (path.endsWith('/admin/password-reset-requests')) return respond(pendingResets);
+  if (path.endsWith('/admin/password-reset-requests/history')) return respond(resetHistory);
 
   if (path.endsWith('/auth/session')) return respond({
     ...sessionDeadlines(), login:isDemoAdmin?'administrator':'annanowak',

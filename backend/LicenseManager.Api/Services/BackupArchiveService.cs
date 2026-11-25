@@ -20,6 +20,7 @@ public sealed record BackupComparisonTable(string SchemaName, string TableName, 
 public sealed record BackupComparison(string BeforeFileName, string AfterFileName, IReadOnlyList<BackupComparisonTable> Tables);
 
 /// <summary>Creates and restores complete PostgreSQL custom-format dumps without a shell.</summary>
+// Obsługuje pliki PostgreSQL i bazy tymczasowe tworzone do podglądu kopii.
 public sealed class BackupArchiveService(IConfiguration configuration, ILogger<BackupArchiveService> logger, IServiceScopeFactory scopes)
 {
     private readonly string directory = Path.GetFullPath(configuration["BACKUP_DIRECTORY"] ?? configuration["Backup:Directory"] ?? "/app/backups");

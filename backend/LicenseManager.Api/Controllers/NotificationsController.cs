@@ -24,6 +24,7 @@ public sealed record InteractionRuleInput(Guid? Id, string Category, string Oper
 
 // Rule definitions are administrator-managed. The current feed is evaluated
 // on demand and restricted to tables the requesting user is allowed to read.
+// Ocenia reguły powiadomień i zwraca wyniki ograniczone do dostępnych danych.
 [ApiController, Authorize, Route("api/notifications")]
 public sealed class NotificationsController(AppDbContext db, DynamicTableService tables, EmployeeAccessService access) : ControllerBase
 {

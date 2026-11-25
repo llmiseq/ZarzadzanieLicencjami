@@ -1,3 +1,4 @@
+// Wspólne modele obszaru pracy. Rekord ma zestaw pól zależny od definicji tabeli.
 export interface Column { id?: string; name: string; dataType: string; isPrimaryKey: boolean; isAutoIncrement: boolean; isNullable: boolean; isUnique: boolean; defaultValue?: string | null; position?: number; options?: string[]; }
 export interface ManagedTable { id: string; name: string; description: string; columns: Column[]; }
 export interface PageResult { items: Record<string, unknown>[]; page: number; pageSize: number; total: number; }

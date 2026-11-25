@@ -9,6 +9,7 @@ import { inputTypeFor } from './helpers';
   selector: 'zl-automation', standalone: true, imports: [CommonModule, FormsModule],
   templateUrl: './automation.component.html', styleUrls: ['./automation.component.css']
 })
+// Edytor reguł kopiowania i ustawiania wartości podczas archiwizacji.
 export class AutomationComponent {
   @Input({required:true}) columns: Column[] = [];
   @Input({required:true}) rules: ArchiveFieldRule[] = [];

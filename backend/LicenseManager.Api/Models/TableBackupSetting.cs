@@ -1,5 +1,6 @@
 namespace LicenseManager.Api.Models;
 
+// Harmonogram i limit kopii dla jednej tabeli z katalogu.
 public sealed class TableBackupSetting
 {
     public Guid ManagedTableId { get; set; }

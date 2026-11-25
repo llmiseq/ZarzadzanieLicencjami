@@ -21,6 +21,7 @@ public sealed record BackupRestoreChallengeInput(string Purpose);
 public sealed record BackupCompareInput(string BeforeFileName, string AfterFileName);
 public sealed record PasswordResetDecisionInput(string Outcome, string Reason);
 
+// Obsługuje katalog użytkowników, operacje administracyjne i dziennik zdarzeń.
 [ApiController, Route("api/admin"), Authorize]
 public sealed class AdminController(AppDbContext db, AuditService audit, IConfiguration config, DynamicTableService tables, EmployeeAccessService access, BackupArchiveService backupArchive, ILogger<AdminController> logger, AccountService accounts, ReportPdfRenderer renderer) : ControllerBase
 {
@@ -564,6 +565,7 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
     [HttpDelete("employees/{id:guid}"), Authorize(Roles = "Admin")]
     public Task<IActionResult> DeleteEmployee(Guid id, CancellationToken ct) => ArchiveEmployee(id, ct);
 
+    // Trwałe usunięcie jest osobną operacją. Starsza trasa DELETE nadal archiwizuje konto.
     [HttpDelete("employees/{id:guid}/permanent"), Authorize(Roles = "Admin")]
     public async Task<IActionResult> PermanentlyDeleteEmployee(Guid id, CancellationToken ct)
     {

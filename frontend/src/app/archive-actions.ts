@@ -1,5 +1,6 @@
 import { Column } from './models';
 
+// Reguły opisują pola starego i nowego rekordu w jednej parze archiwizacji.
 export type ArchiveStage = 'archived' | 'new';
 export interface ArchiveAction {
   mode: 'set' | 'copy';

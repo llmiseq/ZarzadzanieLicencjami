@@ -16,6 +16,7 @@ interface GeneralSettings { locationName:string; timeZoneId:string; choices:{loc
   selector:'zl-reports', standalone:true, imports:[CommonModule,FormsModule],
   templateUrl:'./reports.component.html', styleUrls:['./reports.component.css']
 })
+// Kreator utrzymuje ustawienia pliku oraz zapisane widoki osobno dla tabeli i konta.
 export class ReportsComponent implements OnInit,OnDestroy {
   @Input() tables:ManagedTable[]=[];
   @Input() initialId='';

@@ -7,13 +7,13 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 | POST | `/auth/login` | Logowanie, aktywacja konta lub odzyskiwanie hasła | Publiczny, limit prób |
 | GET | `/auth/password-reset-request/status` | Dostępność próśb o reset hasła | Publiczny |
 | POST | `/auth/password-reset-request` | Prośba o reset hasła, bez ujawniania czy konto istnieje | Publiczny, limit IP i raz na 24 godziny dla konta |
-| GET | `/support/status` | Informacja, czy wewnętrzny kontakt jest włączony | Zalogowany |
+| GET | `/support/status` | Stan kontaktu, próśb i archiwum kont oraz lista ukrytych modułów | Zalogowany |
 | GET/PUT | `/support/settings` | Odczyt i zmiana przełączników modułów, limitu kont, tematów i retencji rozmów | Admin |
 | GET | `/support/unread-count` | Liczba nowych rozmów administratora | Admin |
 | GET/POST | `/support/tickets` | Lista własnych rozmów lub utworzenie nowej | Zalogowany |
 | GET | `/support/tickets/{id}` | Odczyt własnego wątku albo dowolnego wątku administratora | Właściciel/Admin |
 | POST | `/support/tickets/{id}/messages` | Odpowiedź w wątku | Właściciel/Admin |
-| PATCH | `/support/tickets/{id}` | Zmiana flagi lub statusu z wymaganym powodem | Admin |
+| PATCH | `/support/tickets/{id}` | Zmiana flagi lub statusu z wymaganym powodem, w tym odrzucenie i archiwizacja | Admin |
 | GET/PUT | `/notifications/password-reset-requests/settings` | Odczyt i zapis koloru próśb o reset hasła | Admin |
 | POST | `/auth/activity` | Potwierdzenie aktywności użytkownika | Zalogowany |
 | PUT | `/auth/profile` | Zmiana własnego aliasu | Zalogowany |

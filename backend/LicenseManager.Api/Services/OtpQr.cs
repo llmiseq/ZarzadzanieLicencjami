@@ -2,6 +2,7 @@ using System.Diagnostics;
 
 namespace LicenseManager.Api.Services;
 
+// Tworzy obraz QR z danych do konfiguracji TOTP.
 public sealed class OtpQr(ILogger<OtpQr> logger)
 {
     public async Task<string?> CreateAsync(string login, string key, CancellationToken ct)

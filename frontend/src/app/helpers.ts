@@ -1,5 +1,6 @@
 import { QueryFilter } from './models';
 
+// Kod służy do potwierdzenia zamiaru w interfejsie. Nie zastępuje uprawnień w API.
 export function makeConfirmationCode(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const bytes = crypto.getRandomValues(new Uint8Array(7));

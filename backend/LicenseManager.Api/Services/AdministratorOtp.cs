@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.DataProtection;
 
 namespace LicenseManager.Api.Services;
 
+// Chroni klucze TOTP i sprawdza kody dla kont korzystających z drugiego składnika.
 public sealed class AdministratorOtp(IDataProtectionProvider protection)
 {
     private readonly IDataProtector protector = protection.CreateProtector("ZL.AdministratorTotp.v1");

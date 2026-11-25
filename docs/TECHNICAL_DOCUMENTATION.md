@@ -49,6 +49,8 @@ Wariant wielokontenerowy używa obrazu Alpine dla bazy, a jednokontenerowy pakie
 
 ## Kontrola po wdrożeniu
 
+Po aktualizacji do 1.5.1 otwórz „Moduły i komunikacja” na koncie administratora. Ten ekran odczytuje ustawienia modułów zapisane przez nową migrację. Po każdej zmianie widoczności sprawdź menu na koncie z typowymi uprawnieniami.
+
 - `GET /api/health` zwraca status 200.
 - Pierwsze logowanie wymaga ustawienia własnego hasła, a wylogowanie unieważnia używaną sesję.
 - Uprawnienia do kolumn, historii, dokumentów i kopii działają na koncie pracownika z ograniczonym dostępem.

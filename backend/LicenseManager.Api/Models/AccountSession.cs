@@ -1,5 +1,6 @@
 namespace LicenseManager.Api.Models;
 
+// Stan sesji zapisywany w bazie, powiązany z kontem i terminami wygaśnięcia.
 public sealed class AccountSession
 {
     public Guid Id { get; set; } = Guid.NewGuid();

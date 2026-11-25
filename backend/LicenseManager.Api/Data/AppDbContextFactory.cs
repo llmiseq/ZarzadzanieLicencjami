@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace LicenseManager.Api.Data;
 
+// Pozwala narzędziom EF tworzyć migracje bez uruchamiania serwera HTTP.
 public sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
 {
     public AppDbContext CreateDbContext(string[] args)

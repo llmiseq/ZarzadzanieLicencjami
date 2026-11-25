@@ -13,6 +13,7 @@ export type SignInResponse = AuthSession | { requiresNewPassword:boolean; requir
 export interface TableBackupSettings { enabled:boolean; intervalHours:number; retentionCount:number; }
 export interface TableBackupFile { fileName:string; length:number; createdAt:string; }
 @Injectable({ providedIn: 'root' })
+// Składa adresy i typuje odpowiedzi HTTP. Formularze i obsługa błędów należą do widoków.
 export class ApiService {
   private http = inject(HttpClient); private base = environment.apiUrl;
   session() { return this.http.get<AuthSession>(`${this.base}/auth/session`); }

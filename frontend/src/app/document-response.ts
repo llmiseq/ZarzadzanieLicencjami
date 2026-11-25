@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TimeoutError } from 'rxjs';
 
+// Żądanie pliku może zwrócić błąd JSON jako Blob. Odczytujemy komunikat przed pokazaniem go w widoku.
 export async function documentErrorMessage(error:unknown,fallback:string):Promise<string>{
   if(error instanceof TimeoutError)return 'Serwer nie odpowiedział na czas. Spróbuj ponownie.';
   if(!(error instanceof HttpErrorResponse))return error instanceof Error?error.message:fallback;

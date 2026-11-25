@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LicenseManager.Api.Controllers;
 
+// Zwraca uprawnienia bieżącej sesji do budowy menu i widoków.
 [ApiController, Route("api/access"), Authorize]
 public sealed class AccessController(AppDbContext db) : ControllerBase
 {

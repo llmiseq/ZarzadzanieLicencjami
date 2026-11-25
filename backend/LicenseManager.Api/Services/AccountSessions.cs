@@ -7,6 +7,7 @@ namespace LicenseManager.Api.Services;
 
 public sealed record ValidatedSession(Guid Id, Guid AccountId, string Login, DateTimeOffset LastActiveAt, DateTimeOffset IdleExpiresAt, DateTimeOffset ExpiresAt, bool OtpEnabled, bool RequireOtp, string? Alias = null);
 
+// Przechowuje sesje po stronie serwera i rozlicza oba terminy ich wygaśnięcia.
 public sealed class AccountSessions(AppDbContext db)
 {
     public const int DefaultIdleMinutes = 10;

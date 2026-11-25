@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace LicenseManager.Api.Models;
 
+// Katalog opisuje tabele tworzone podczas pracy aplikacji. Wiersze nie są encjami EF.
 public sealed class ManagedTable
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -122,6 +123,7 @@ public sealed class EmployeeTableViewSetting
     public string VisibleColumnsJson { get; set; } = "[]";
 }
 
+// Wartości wspólne dla instalacji są przechowywane w pojedynczym wierszu o Id równym 1.
 public sealed class ApplicationSetting
 {
     public int Id { get; set; } = 1;

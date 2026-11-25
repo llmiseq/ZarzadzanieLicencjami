@@ -177,6 +177,7 @@ export class SupportComponent implements OnChanges, OnDestroy {
  loadTickets(){if(this.mode!=='tickets'||!this.enabled||this.loading)return;this.loading=true;this.error='';this.http.get<Ticket[]>(this.url+'/tickets',{params:{status:this.statusFilter,sort:this.sortMode,topic:this.topicFilter}}).subscribe({next:items=>{this.tickets=items;this.loading=false;if(this.selectedId){const current=items.find(item=>item.id===this.selectedId);if(current)this.refreshTicketDetail();else this.selected=null;}},error:error=>{this.loading=false;this.fail(error);}});}
  private refreshTicketDetail(){
   const id=this.selectedId;
+  // Szczegóły uzupełniają pozycję listy, która zawiera też nazwę zgłaszającego.
   const summary=this.tickets.find(item=>item.id===id);
   if(!summary)return;
   this.http.get<TicketDetail>(`${this.url}/tickets/${id}`).subscribe({

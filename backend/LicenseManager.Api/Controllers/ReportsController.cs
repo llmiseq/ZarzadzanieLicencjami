@@ -17,6 +17,7 @@ public record ReportRequest(
     List<FilterInput>? Filters = null, string FilterLogic = "AND", bool ShowHeaders = true,
     string Orientation = "landscape", string Paper = "A4", string? ReportDateTimeLocal = null, bool IncludeResources = false, bool OnlyCurrent = true, string[]? SelectedKeys = null);
 
+// Sprawdza źródła i uprawnienia raportu przed wygenerowaniem lub odczytem dokumentu.
 [Authorize, ApiController, Route("api/reports")]
 public sealed class ReportsController(DynamicTableService tables, IConfiguration config, AuditService audit, AppDbContext db, EmployeeAccessService access, ReportPdfRenderer renderer) : ControllerBase
 {

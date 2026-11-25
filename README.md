@@ -1,4 +1,4 @@
-# Zarządzanie Licencjami 1.5.0
+# Zarządzanie Licencjami 1.5.1
 
 Zarządzanie Licencjami (ZL) to aplikacja do ewidencji licencji w tabelach projektowanych przez administratora. Obejmuje uprawnienia do tabel i kolumn, historię rekordów, powiadomienia, raporty PDF i CSV, archiwum, bufor odzyskiwania oraz kopie zapasowe bazy i poszczególnych tabel. Konta działają na podstawie loginu, hasła i opcjonalnego drugiego składnika TOTP.
 
@@ -24,6 +24,10 @@ Potrzebny jest Docker z wtyczką Compose. Z katalogu repozytorium:
 Kontener zawiera Nginx, ASP.NET Core i PostgreSQL 17. Na hoście dostępny jest tylko port WWW, domyślnie lokalny port 4200. Baza, pliki kopii i klucze uwierzytelniania są w trzech trwałych wolumenach. Szczegóły zatrzymywania, aktualizacji, migracji i wdrożenia HTTPS opisuje [instrukcja wdrożenia](docs/TECHNICAL_DOCUMENTATION.md).
 
 Dotychczasowy wariant uruchamiaj przez `docker compose up -d --build`. Korzysta z oddzielnych usług i wymaga ustawienia `ConnectionStrings__Default` zgodnie z hasłem roli aplikacji. Oba warianty domyślnie używają portu 4200, więc uruchamiaj je osobno lub ustaw osobne porty. Aktualizując istniejącą instalację, pozostań przy jej bieżącym pliku Compose do chwili zaplanowania przeniesienia danych.
+
+## Najnowsze funkcje
+
+Dostępność modułów zmienisz w **Zarządzanie → Ustawienia → Moduły i komunikacja**. Przy nazwach na liście są krótkie opisy. **Ustawienia konta → Wyświetlanie** pozwalają wybrać tekst lub ikony przycisków. Samouczek pokazuje te ekrany na przykładowych danych razem z obsługą zgłoszeń, próśb o reset i archiwum.
 
 ## Dokumentacja
 

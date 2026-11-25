@@ -20,6 +20,7 @@ public sealed record TypeChangeResult(long ClearedValues, bool NullabilityRelaxe
 public sealed record ArchiveBatchItem(string Key, JsonElement ArchivedValues, JsonElement NewValues);
 
 /// <summary>Owns the metadata-validated PostgreSQL operations for administrator-defined tables.</summary>
+// Buduje zapytania do fizycznych tabel opisanych przez metadane w katalogu.
 public sealed class DynamicTableService(AppDbContext db, IConfiguration config)
 {
     private sealed record StoredHistoryRelation(Guid TargetTableId, string SourceColumnName, string TargetColumnName, string Label);

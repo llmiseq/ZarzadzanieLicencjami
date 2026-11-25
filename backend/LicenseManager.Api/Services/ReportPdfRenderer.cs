@@ -3,6 +3,7 @@ using System.Text.Json;
 
 namespace LicenseManager.Api.Services;
 
+// Przekazuje dane raportu do procesu Python i odbiera gotowy PDF.
 public sealed class ReportPdfRenderer(IConfiguration configuration, ILogger<ReportPdfRenderer> logger)
 {
     public async Task<byte[]> RenderAsync<T>(T snapshot, CancellationToken ct)

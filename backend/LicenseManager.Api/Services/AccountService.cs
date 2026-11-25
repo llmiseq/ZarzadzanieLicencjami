@@ -11,6 +11,7 @@ namespace LicenseManager.Api.Services;
 
 public sealed record AccountHandoff(string Login, string TemporaryPassword, DateTimeOffset ExpiresAt, string[] RecoveryCodes);
 
+// Zarządza hasłami, kodami odzyskiwania i wydawaniem danych startowych.
 public sealed class AccountService(AppDbContext db, IPasswordHasher<Account> hasher, IConfiguration configuration)
 {
     public static string NormalizeLogin(string value) => value.Trim().ToLowerInvariant();

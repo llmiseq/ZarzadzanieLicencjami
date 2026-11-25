@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LicenseManager.Api.Controllers;
 
+// Łączy logowanie, odzyskiwanie dostępu i ustawienia konta z sesją HTTP.
 [ApiController, Route("api/auth"), Authorize]
 public sealed class AccountController(AppDbContext db, AccountService accounts, AdministratorOtp administratorOtp, AuditService audit, AccountSessions sessions, OtpQr qr) : ControllerBase
 {
@@ -261,6 +262,7 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
 
         var login = AccountService.NormalizeLogin(input.Login);
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        // Blokada konta obejmuje sprawdzenie limitu i zapis prośby w tej samej transakcji.
         var account = await accounts.LockAccountAsync(login, ct);
         if (account is not null)
         {

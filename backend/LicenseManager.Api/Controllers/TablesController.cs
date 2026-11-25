@@ -21,6 +21,7 @@ public sealed record HistoryItemResult(string Key, Dictionary<string, object?> V
 public sealed record TableViewSettingDto(string? ActiveColumnName, bool ActiveOnlyByDefault, List<string> VisibleColumns, List<HistoryRelationDto> HistoryRelations, List<string>? PersonalVisibleColumns = null, string? Warning = null);
 public sealed record RecordResourceLinkRequest(string Name, string Url);
 
+// Sprawdza dostęp do tabel i kolumn przed wykonaniem operacji na rekordach.
 [ApiController, Route("api/tables"), Authorize]
 // This controller is the HTTP boundary for dynamic tables. It delegates SQL work
 // to DynamicTableService and checks grants before exposing rows, attachments or history.
@@ -554,6 +555,7 @@ public sealed class TablesController(DynamicTableService tables, AuditService au
                 if (current.Items.FirstOrDefault() is not { } row) return NotFound(new { message = $"Rekord {archiveItem.Key} nie istnieje." });
                 beforeRows[archiveItem.Key] = row;
             }
+            // Po zmianie odczytujemy obie wersje, aby migawka zawierała wartości nadane przez bazę.
             createdIds = await tables.ApplyArchiveBatchAsync(id, items, EmployeeId, IsAdmin, ct);
             var setting = await db.ApplicationSettings.AsNoTracking().SingleOrDefaultAsync(item => item.Id == 1, ct);
             var retentionDays = setting?.DataBufferDays ?? 3;

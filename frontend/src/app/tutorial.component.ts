@@ -6,9 +6,11 @@ import { tutorialPreviewPath } from './tutorial-preview';
 interface Lesson {
   title: string;
   admin?: boolean;
+  nonAdmin?: boolean;
   features?: string[];
   steps: [string, string, string][];
 }
+// Kolejność tematów jest też kolejnością na liście samouczka.
 const lessons: Lesson[] = [
   { title:'Przeglądanie i kopiowanie', steps:[
     ['Wybierz tabelę','W bocznym menu kliknij „Przeglądaj tabele”, a potem nazwę tabeli na liście. Jeśli lista jest pusta, poproś administratora o przydzielenie dostępu.','Przeglądaj tabele → Nazwa tabeli'],
@@ -50,6 +52,7 @@ const lessons: Lesson[] = [
     ['Określ zawartość','Nadaj dokumentowi tytuł. Wpisz fragment wartości, np. nazwę hosta, aby ograniczyć wynik. Puste wyszukiwanie obejmuje wszystkie rekordy tabeli głównej.','Tabela główna → Tytuł → Wyszukaj'],
     ['Zbuduj filtry','Rozwiń Filtrowanie zaawansowane i dodaj warunki. Wybierz, czy wszystkie warunki mają być spełnione, czy wystarczy jeden. Daty i liczby obsługują porównania zakresowe, tekst obsługuje wyszukiwanie fragmentu.','Warunki → Wszystkie / Dowolny'],
     ['Ułóż kolumny','Zaznacz potrzebne pola w kolejności od lewej do prawej. Możesz wybrać do 50 pól. Gdy nie mieszczą się na jednej stronie, raport dzieli je na sąsiednie zestawy i powtarza w każdym kolumnę identyfikującą rekord.','Pola raportu → Zestawy kolumn'],
+    ['Zapisz widok eksportu','Po ustawieniu filtrów, pól i sortowania otwórz „Zapisane widoki”. Wybierz „Zapisz ten widok”, podaj nazwę i zapisz. Widok należy do Twojego konta i tej tabeli w bieżącej przeglądarce.','Eksport danych → Zapisane widoki → Zapisz ten widok'],
     ['Ustaw stronę i nagłówki','W sekcji Układ dokumentu wybierz orientację pionową lub poziomą, format A4 albo A3 oraz zdecyduj, czy pokazywać nagłówki kolumn. Większy format i orientacja pozioma mieszczą więcej pól na stronie.','Układ dokumentu → A4/A3 → Orientacja'],
     ['Dołącz certyfikaty i zasoby','Zaznacz „Dołącz pliki i zasoby”, aby dodać do końca PDF pliki PDF, JPG i PNG oraz strony z bezpiecznymi linkami HTTPS powiązanymi z wybranymi rekordami. Bez zaznaczenia raport zawiera wyłącznie dane tabeli.','Układ dokumentu → Dołącz pliki i zasoby'],
     ['Ustaw datę raportu','Wskaż datę i godzinę drukowaną w raporcie. Możesz wybrać wcześniejszy termin. Ta data nie zmienia rzeczywistej daty zapisania pliku w archiwum.','Data raportu → data wcześniejsza'],
@@ -109,7 +112,23 @@ const lessons: Lesson[] = [
   { title:'Użytkownicy i dostępy', admin:true, steps:[
     ['Dodaj użytkownika','W katalogu wybierz „Dodaj użytkownika”. Uzupełnij imię, nazwisko, dział, stanowisko i opis. Przycisk „Dalej” przeprowadzi Cię przez wybór tabel, kolumn i uprawnień. Na końcu sprawdź podsumowanie i zapisz konto.','Użytkownicy → Zarządzaj użytkownikami → Dodaj użytkownika'],
     ['Sprawdź zmiany przed zapisem','W katalogu wybierz „Otwórz użytkownika” i przejdź do podsumowania. Porównaj wartości w kolumnach „Przed” i „Po”. Przepisz kod widoczny pod tabelą i wybierz „Potwierdź i zapisz”.','Otwórz użytkownika → Podsumowanie → Potwierdź i zapisz'],
-    ['Zarządzaj logowaniem','Wybierz „Otwórz użytkownika”, a następnie „Logowanie i bezpieczeństwo”. Możesz w nim wydać dane logowania lub zresetować hasło, sprawdzić stan 2FA i odnowić kody odzyskiwania.','Otwórz użytkownika → Logowanie i bezpieczeństwo']
+    ['Zarządzaj logowaniem','W katalogu wybierz „Dane logowania”. Tutaj zresetujesz hasło, sprawdzisz stan 2FA i odnowisz kody odzyskiwania. Przy resecie przekaż użytkownikowi wygenerowane dane bezpiecznym kanałem.','Zarządzaj użytkownikami → Dane logowania'],
+    ['Obsłuż prośbę o reset','Wejdź w „Zarządzaj prośbami”. Z zakładki „Aktywne prośby” możesz otworzyć konto lub zapisać decyzję z powodem. Zakładka „Historia decyzji” pokazuje wynik, powód i osobę obsługującą prośbę.','Użytkownicy → Zarządzaj prośbami → Historia decyzji'],
+    ['Zarchiwizuj albo usuń konto','Pomarańczowa akcja przenosi konto do archiwum i blokuje logowanie. Przywrócisz je w „Zarządzanie → Archiwum → Użytkownicy”. Osobna akcja „Usuń użytkownika” trwale usuwa konto po potwierdzeniu.','Zarządzaj użytkownikami → Archiwizuj / Usuń']
+  ]},
+  { title:'Moduły i komunikacja', admin:true, steps:[
+    ['Ustaw widoczność modułu','W panelu „Moduły i komunikacja” użyj przełącznika po prawej stronie danego wiersza. Wyłączony moduł znika z obszaru pracy. Zmiana widoczności nie modyfikuje uprawnień kont.','Ustawienia → Moduły i komunikacja'],
+    ['Sprawdź opis i konfigurację','Najedź na ikonę „i” przy nazwie albo przejdź do niej klawiszem Tab. Jeśli włączony moduł ma dodatkowe opcje, rozwiń jego konfigurację.','Informacje → Konfiguracja'],
+    ['Ustaw zasady kontaktu','Po włączeniu kontaktu rozwiń „Konfiguracja kontaktu”. Ustaw tematy rozmów i okres przechowywania archiwum. Limit aktywnych kont jest w osobnej pozycji na liście.','Kontakt z administratorem → Konfiguracja kontaktu']
+  ]},
+  { title:'Kontakt z administratorem', nonAdmin:true, steps:[
+    ['Wyślij zgłoszenie','Wybierz „Nowe zgłoszenie”, wskaż temat, podaj tytuł i napisz wiadomość. Rozmowa jest zapisywana w aplikacji.','Kontakt z administratorem → Nowe zgłoszenie'],
+    ['Odczytaj odpowiedź','Otwórz rozmowę na liście, aby zobaczyć odpowiedzi i aktualny status. W otwartym wątku możesz dopisać wiadomość.','Wiadomości → Rozmowa → Odpowiedź']
+  ]},
+  { title:'Obsługa rozmów', admin:true, steps:[
+    ['Otwórz zgłoszenie','Otwórz rozmowę z listy. Możesz filtrować rozmowy według statusu lub tematu i oflagować te, do których chcesz wrócić.','Kontakt z administratorem → Rozmowa'],
+    ['Zapisz decyzję','Wybierz akcję, na przykład „Oznacz jako zrobione” lub „Odrzuć”. Podaj powód w osobnym oknie i potwierdź zmianę statusu.','Rozmowa → Zmiana statusu → Powód decyzji'],
+    ['Przejdź do archiwum','Użyj „Archiwizuj” i podaj powód. Zarchiwizowane rozmowy można otworzyć i przywrócić w „Zarządzanie → Archiwum → Rozmowy”.','Archiwum → Rozmowy → Przywróć']
   ]},
   { title:'Czytanie dziennika zdarzeń', admin:true, steps:[
     ['Znajdź wykonawcę','Otwórz „Dziennik zdarzeń”. Wybierz dzień i rozwiń użytkownika. Wyszukiwarka pomaga znaleźć osobę, tabelę lub czynność.','Dzień → Użytkownik'],
@@ -117,7 +136,7 @@ const lessons: Lesson[] = [
   ]},
   { title:'Konto i wygląd', steps:[
     ['Ustaw alias','Wybierz „Konto” i otwórz „Profil”. Alias zapisuje się na koncie i pojawia się w nagłówku oraz powitaniu na pulpicie. Aby wrócić do nazwy konta, usuń alias i zapisz.','Konto → Profil → Zapisz alias'],
-    ['Dostosuj wyświetlanie','W sekcji „Wyświetlanie” wybierz motyw oraz sposób pokazywania wartości Tak / Nie. Wybór stosuje się od razu.','Konto → Wyświetlanie'],
+    ['Dostosuj wyświetlanie','W sekcji „Wyświetlanie” wybierz motyw i format wartości Tak / Nie. W sekcji „Przyciski akcji” wybierz tekst albo ikony. Zmiany działają od razu i zapisują się dla Twojego konta w tej przeglądarce.','Konto → Wyświetlanie'],
     ['Skonfiguruj 2FA','Otwórz „Weryfikacja dwuskładnikowa”. Po potwierdzeniu hasła zeskanuj kod QR lub wprowadź klucz ręcznie w aplikacji uwierzytelniającej. Na końcu podaj kod z tej aplikacji.','Konto → Weryfikacja dwuskładnikowa']
   ]}
 ];
@@ -140,7 +159,7 @@ export class TutorialComponent {
   private previewSource?: SafeResourceUrl;
   practiceExpanded = false;
 
-  get topics() { return lessons.filter(lesson => this.isAdmin ? true : !lesson.admin && (!lesson.features || lesson.features.some(feature => this.permissions.includes(feature)))); }
+  get topics() { return lessons.filter(lesson => this.isAdmin ? !lesson.nonAdmin : !lesson.admin && (!lesson.features || lesson.features.some(feature => this.permissions.includes(feature)))); }
   get topicGroups() {
     const query = this.topicQuery.trim().toLocaleLowerCase('pl');
     const groups = new Map<string, Lesson[]>();
@@ -155,7 +174,7 @@ export class TutorialComponent {
   }
 
   private topicGroup(lesson: Lesson) {
-    if (['Przeglądanie i kopiowanie','Edycja rekordów','Archiwizacja rekordów','Powiadomienia','Widok, aktywne rekordy i historia','Konto i wygląd'].includes(lesson.title))
+    if (['Przeglądanie i kopiowanie','Edycja rekordów','Archiwizacja rekordów','Powiadomienia','Widok, aktywne rekordy i historia','Konto i wygląd','Kontakt z administratorem'].includes(lesson.title))
       return 'Codzienna praca';
     if (['Wyszukiwanie i eksport CSV','Raport PDF krok po kroku','Łączenie tabel w raporcie','Archiwum dokumentów','Eksport dziennika zdarzeń'].includes(lesson.title))
       return 'Raporty i dokumenty';
@@ -180,7 +199,9 @@ export class TutorialComponent {
   private get previewView() {
     const topic=this.lesson.title;
     if (topic==='Przeglądanie i kopiowanie'&&this.currentIndex===0) return 'dashboard';
-    if (topic==='Konto i wygląd') return 'account';
+    if (topic==='Konto i wygląd') return this.currentIndex===1?'account-display':'account';
+    if (topic==='Moduły i komunikacja') return 'modules';
+    if (topic==='Kontakt z administratorem'||topic==='Obsługa rozmów') return 'support';
     if (topic==='Użytkownicy i dostępy') return 'employees';
     if (topic==='Powiadomienia') return this.isAdmin&&[0,1,3,4].includes(this.currentIndex)?'notification-settings':'notifications';
     if (topic==='Archiwum dokumentów') return 'archive';
@@ -191,6 +212,7 @@ export class TutorialComponent {
     return topic==='Edycja rekordów'||topic==='Dodawanie i edycja rekordów'?'edit':'browse';
   }
 
+  // Adres ramki zależy od ekranu ćwiczenia. Zmiana numeru rewizji wymusza nowy podgląd.
   get practiceSource() {
     const params=new URLSearchParams({
       view:this.previewView, role:this.isAdmin?'admin':'user',

@@ -1,3 +1,4 @@
+// Klucze są zapisywane w ustawieniach serwera. Zmiana etykiety nie wymaga migracji.
 export const WORKSPACE_MODULES = [
   { key: 'dashboard', label: 'Pulpit', settings: null,
     description: 'Pokazuje skróty do tabel, powiadomienia i ostatnią aktywność.' },

@@ -1,5 +1,6 @@
 namespace LicenseManager.Api.Models;
 
+// Dane uwierzytelniania są oddzielone od profilu i dostępu do tabel.
 public sealed class Account
 {
     public Guid Id { get; set; } = Guid.NewGuid();

@@ -10,6 +10,7 @@ namespace LicenseManager.Api.Controllers;
 public sealed record TimeZoneChoice(string LocationName, string TimeZoneId);
 public sealed record GeneralSettingsUpdate(string LocationName, string TimeZoneId, int? ReportRetentionDays, int? AuditRetentionDays, int DataBufferDays = 3, int ModificationBufferDays = 3);
 
+// Zapisuje ustawienia wspólne dla instalacji, w tym strefę czasową i retencję.
 [ApiController, Authorize, Route("api/settings/general")]
 public sealed class GeneralSettingsController(AppDbContext db, AuditService audit) : ControllerBase
 {

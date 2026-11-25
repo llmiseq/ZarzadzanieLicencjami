@@ -1,3 +1,4 @@
+// Grupowanie dziennika do widoku dni, wykonawców i przedziałów aktywności.
 export type AuditItem = {
   id: number;
   actor: string | null;

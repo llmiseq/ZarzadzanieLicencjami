@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LicenseManager.Api.Services;
 
+// Usuwa wygasłe dane w tle, niezależnie od tego, czy ktoś otworzy archiwum.
 public sealed class AuditRetentionService(IServiceScopeFactory scopes, ILogger<AuditRetentionService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

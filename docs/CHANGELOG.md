@@ -2,6 +2,8 @@
 
 ## 1.5.1
 
+- Uzupełniono samouczek i przykładowe dane o moduły, kontakt, obsługę próśb oraz ustawienia przycisków.
+
 - Dodano przełączniki widoczności modułów i rozwijaną konfigurację.
 - Przywrócono dostęp do danych logowania i osobną akcję usuwania konta.
 - Dodano wybór między ikonami a tekstem na przyciskach akcji i odrzucanie zgłoszeń z podaniem powodu.

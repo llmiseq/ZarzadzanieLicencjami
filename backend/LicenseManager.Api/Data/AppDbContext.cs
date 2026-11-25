@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LicenseManager.Api.Data;
 
+// Mapuje schemat systemowy. Operacje na danych tabel użytkowników wykonuje DynamicTableService.
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<ManagedTable> ManagedTables => Set<ManagedTable>();

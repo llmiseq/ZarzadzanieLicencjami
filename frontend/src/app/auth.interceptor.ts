@@ -6,6 +6,7 @@ export function recordInteractiveActivity() {
   lastInteraction = performance.now();
 }
 
+// Nagłówek żądań modyfikujących jest niezależny od sygnału aktywności sesji.
 export const authHeaders: HttpInterceptorFn = (request, next) => {
   if (!request.url.startsWith('/api/')) return next(request);
   const headers:Record<string,string> = {};

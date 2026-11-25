@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LicenseManager.Api.Controllers;
 
+// Zarządza kopiami pojedynczych fizycznych tabel i ich harmonogramami.
 [ApiController, Authorize(Roles = "Admin"), Route("api/tables/{id:guid}")]
 public sealed class TableBackupsController(AppDbContext db, DynamicTableService tables, BackupArchiveService backups, AuditService audit) : ControllerBase
 {

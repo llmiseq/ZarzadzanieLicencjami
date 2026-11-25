@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LicenseManager.Api.Services;
 
+// Uruchamia kopie bazy i pojedynczych tabel zgodnie z zapisanymi harmonogramami.
 public sealed class BackupJobService(IServiceScopeFactory scopes, BackupArchiveService backups, ILogger<BackupJobService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
