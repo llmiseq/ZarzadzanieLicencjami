@@ -14,9 +14,15 @@ h2{font-size:19px;margin-bottom:18px}h3{font-size:14px;margin:16px 0 6px}p,small
 .export-views-trigger { margin: 4px 0 14px; }
 .export-views-backdrop { z-index: 1250; }
 .export-views-dialog .export-view-row {
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-columns: 32px minmax(0, 1fr);
   padding: 12px;
 }
+.export-views-dialog { width: min(1120px, calc(100vw - 40px)); }
+.export-views-dialog .dialog-body { min-width: 0; }
+.export-views-dialog .saved-view-current { min-width: 0; flex-wrap: wrap; }
+.export-views-dialog .saved-view-current > div { min-width: min(100%, 260px); }
+.export-views-dialog .export-view-row { min-width: 0; }
+.export-view-row > .export-view-actions { grid-column: 2; justify-content: flex-start; }
 .export-views-dialog .saved-view-list { max-height: none; overflow: visible; padding: 0; }
 .export-view-description { overflow-wrap: anywhere; }
 .export-view-row > .export-view-actions,
@@ -27,6 +33,7 @@ h2{font-size:19px;margin-bottom:18px}h3{font-size:14px;margin:16px 0 6px}p,small
   gap: 8px;
 }
 .export-view-actions .btn { white-space: nowrap; }
+.export-view-actions { min-width: 0; }
 .export-view-name-form { display: grid; gap: 5px; min-width: 0; margin: 0; }
 .export-view-name-form label { font-weight: 650; }
 .export-view-name-controls .form-control { flex: 1 1 160px; width: auto; min-width: 0; }
