@@ -145,3 +145,6 @@ Reguła pola w `archive-config` może zawierać `sourceColumnId` (UUID pola oryg
 | POST `/{fileName}/restore`, POST `/restore` | Odtworzenie kopii przechowywanej przez instalację lub przesłanie pliku odpowiadającego takiej kopii. Każda akcja ma osobne uprawnienie i wymaga jednorazowego kodu. |
 
 Przy przesyłaniu kopii obowiązuje także limit rozmiaru żądania proxy. Do odtwarzania większych plików dostępnych na serwerze użyj ścieżki dla zachowanej kopii.
+
+
+Widoki przeglądania i eksportu są preferencjami przeglądarki, a nie danymi serwera. Klucz zawiera rolę, identyfikator użytkownika i tabelę, dlatego zapisane widoki pozostają indywidualne i nie wymagają zmian API ani migracji bazy.

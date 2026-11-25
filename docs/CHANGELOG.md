@@ -1,5 +1,10 @@
 # Historia zmian
 
+## Widoki eksportu
+
+- Dodano panel zapisanych widoków w eksporcie danych. Układ jest oddzielny dla użytkownika i tabeli, współdzieli magazyn z widokami przeglądania i obejmuje filtry, pola oraz ustawienia aktywności.
+- Uzupełniono instrukcję obsługi o zapis i stosowanie widoków eksportu.
+
 ## Poprawki formularzy
 
 - Poprawiono zapis i edycję liczb przesyłanych z formularzy jako tekst, bez utraty dokładności BIGINT.

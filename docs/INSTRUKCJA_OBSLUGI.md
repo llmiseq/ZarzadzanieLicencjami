@@ -33,3 +33,8 @@ Administrator wybiera **Ustawienia → Praca i automatyzacja → Pola archiwizac
 - Rozwinięcie nazwy pola pokazuje reguły automatycznego ustawiania wartości i kopiowania z innych pól.
 
 Na końcu wybierz **Zapisz konfigurację**. Powiązania historii w panelu wyświetlania służą do wyszukiwania powiązanych rekordów, a nie do wybierania pól formularza archiwizacji.
+
+
+## Widoki eksportu
+
+W eksporcie danych panel **Widoki** pozwala zapisać i ponownie zastosować nazwany układ dla wybranej tabeli. Widok zachowuje filtry, logikę ich łączenia, wybrane pola, sortowanie i ustawienie bieżących rekordów. Zapis jest lokalny w przeglądarce, oddzielny dla zalogowanego użytkownika i tabeli, tak samo jak widoki w przeglądaniu tabel. Wybierz widok z listy, aby zastosować jego ustawienia; wybrany widok można też usunąć.
