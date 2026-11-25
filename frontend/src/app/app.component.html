@@ -308,6 +308,15 @@
                 [attr.aria-label]="'Edytuj użytkownika: '+employee.firstName+' '+employee.lastName" (click)="editEmployee(employee)">Edytuj</button>
               <button type="button" class="btn btn-sm btn-outline-secondary"
                 [attr.aria-label]="'Dane logowania: '+employee.firstName+' '+employee.lastName" (click)="openEmployeeCredentials(employee)">Dane logowania</button>
+              <button type="button" class="btn btn-sm btn-outline-danger employee-delete-button"
+                [disabled]="employeeAccountBusy"
+                [attr.aria-label]="'Usuń użytkownika: '+employee.firstName+' '+employee.lastName"
+                [title]="'Usuń użytkownika: '+employee.firstName+' '+employee.lastName"
+                (click)="removeEmployee(employee)">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3" />
+                </svg>
+              </button>
             </div>
           </article>
         </div>
