@@ -107,9 +107,9 @@ const lessons: Lesson[] = [
     ['Wyczyść bieżące wyszukiwanie','Przycisk „Wyczyść filtry i kolumny” usuwa frazę i warunki wyszukiwania oraz przywraca domyślne kolumny. Domyślny filtr aktywnych wpisów pozostaje włączony.','Wyczyść filtry i kolumny']
   ]},
   { title:'Użytkownicy i dostępy', admin:true, steps:[
-    ['Dodaj użytkownika','W katalogu wybierz „Dodaj użytkownika”. Uzupełnij imię, nazwisko, dział, stanowisko i opis. Przycisk „Dalej” przeprowadzi Cię przez wybór tabel, kolumn i uprawnień. Na końcu sprawdź podsumowanie i zapisz konto.','Zarządzanie → Użytkownicy → Dodaj użytkownika'],
-    ['Sprawdź zmiany przed zapisem','Wybierz „Edytuj” i przejdź do podsumowania. Porównaj wartości w kolumnach „Przed” i „Po”. Przepisz kod widoczny pod tabelą i wybierz „Potwierdź i zapisz”.','Edytuj → Podsumowanie → Potwierdź i zapisz'],
-    ['Zarządzaj logowaniem','Przycisk „Dane logowania” przy użytkowniku otwiera osobne okno. Możesz w nim wydać dane logowania lub zresetować hasło, sprawdzić stan 2FA i odnowić kody odzyskiwania.','Użytkownicy → Dane logowania']
+    ['Dodaj użytkownika','W katalogu wybierz „Dodaj użytkownika”. Uzupełnij imię, nazwisko, dział, stanowisko i opis. Przycisk „Dalej” przeprowadzi Cię przez wybór tabel, kolumn i uprawnień. Na końcu sprawdź podsumowanie i zapisz konto.','Użytkownicy → Zarządzaj użytkownikami → Dodaj użytkownika'],
+    ['Sprawdź zmiany przed zapisem','W katalogu wybierz „Otwórz użytkownika” i przejdź do podsumowania. Porównaj wartości w kolumnach „Przed” i „Po”. Przepisz kod widoczny pod tabelą i wybierz „Potwierdź i zapisz”.','Otwórz użytkownika → Podsumowanie → Potwierdź i zapisz'],
+    ['Zarządzaj logowaniem','Wybierz „Otwórz użytkownika”, a następnie „Logowanie i bezpieczeństwo”. Możesz w nim wydać dane logowania lub zresetować hasło, sprawdzić stan 2FA i odnowić kody odzyskiwania.','Otwórz użytkownika → Logowanie i bezpieczeństwo']
   ]},
   { title:'Czytanie dziennika zdarzeń', admin:true, steps:[
     ['Znajdź wykonawcę','Otwórz „Dziennik zdarzeń”. Wybierz dzień i rozwiń użytkownika. Wyszukiwarka pomaga znaleźć osobę, tabelę lub czynność.','Dzień → Użytkownik'],

@@ -20,6 +20,9 @@ public sealed class AuditRetentionService(IServiceScopeFactory scopes, ILogger<A
                     await db.AuditEvents.Where(e => e.CreatedAt < DateTimeOffset.UtcNow.AddDays(-days)).ExecuteDeleteAsync(stoppingToken);
                 var now = DateTimeOffset.UtcNow;
                 await db.AccountSessions.Where(session => session.ExpiresAt <= now || session.IdleExpiresAt <= now).ExecuteDeleteAsync(stoppingToken);
+                var supportCutoff = now.AddDays(-(settings?.SupportArchiveRetentionDays ?? 180));
+                await db.SupportTickets.Where(ticket => ticket.Status == "archived" && ticket.ArchivedAt < supportCutoff)
+                    .ExecuteDeleteAsync(stoppingToken);
                 var expiredSnapshots = await db.RecordChangeSnapshots.Where(item => item.ExpiresAt <= now).ToListAsync(stoppingToken);
                 foreach (var snapshot in expiredSnapshots.Where(item => item.Operation is "DELETE" or "RESTORE_UNDO"))
                 {

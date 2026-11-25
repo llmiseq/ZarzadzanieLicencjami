@@ -44,7 +44,7 @@ type HistoryPreview={index:number;loading:boolean;message:string;matches:{value:
 type HistoryPathItem={item:HistoryItemResult;tableId:string;tableName:string};
 type HistoryTimelineEntry=HistoryPathItem&{relationLabel:string;depth:number;index:number};
 type SavedTableView={id:string;name:string;search:string;sort:string;descending:boolean;filters:QueryFilter[];filterLogic:'AND'|'OR';visibleColumns:string[]|null;showOnlyActive:boolean;pageSize:number};
-type WorkspaceMode='dashboard'|'account'|'browse'|'manage'|'employees'|'audit'|'tutorial'|'settings'|'general-settings'|'archive'|'archive-home'|'settings-home'|'reports'|'notifications'|'notification-settings'|'support'|'support-settings'|'buffer'|'backups'|'backup-settings'|'backup-retention';
+type WorkspaceMode='dashboard'|'account'|'browse'|'manage'|'employees'|'audit'|'tutorial'|'settings'|'general-settings'|'archive'|'archive-home'|'settings-home'|'reports'|'notifications'|'notification-settings'|'support'|'support-archive'|'support-settings'|'buffer'|'backups'|'backup-settings'|'backup-retention';
 type AccountPanel='overview'|'profile'|'password'|'two-factor'|'display';
 type EmployeeProfileField='firstName'|'lastName'|'department'|'position'|'description';
 type EmployeeEditBaseline={
@@ -101,7 +101,7 @@ export class AppComponent implements OnInit, OnDestroy {
   employeeAccountBusy=false;
   employeePage=1;
   readonly employeePageSize=20;
-  draft:Record<string,unknown>={}; editingKey:unknown=null; originalRecord:Record<string,unknown>|null=null; pendingRecordChanges:{name:string;before:unknown;after:unknown;type:string}[]=[]; confirmingRecordChanges=false; employees:Employee[]=[]; archivedEmployees:Employee[]=[]; passwordResetRequests:PasswordResetRequest[]=[]; passwordResetRequestHistory:PasswordResetRequest[]=[]; employeeSection:'users'|'requests'|'history'|'archive'='users'; requestDecision:{request:PasswordResetRequest;outcome:'handled'|'rejected'}|null=null; requestDecisionReason=''; employeeSearch=''; tableManagementSearch=''; auditSearch=''; employeeDraft:Partial<Employee>={firstName:'',lastName:'',department:'',position:'',description:'',extraFields:'{}',tableIds:[]}; auditRows:AuditItem[]=[]; activityDays:ActivityDay[]=[]; selectedAuditEvent:AuditItem|null=null; readonly permissionGroups=PERMISSION_GROUPS; currentPermissions:string[]=[]; simulatedAccess:{employee:string;employeeId:string;department:string;note:string;permissions:string[];tables:{tableId:string;tableName:string;total:number;columns:string[];rows:Record<string,unknown>[]}[]}|null=null; simulatingAccess=false;
+  draft:Record<string,unknown>={}; editingKey:unknown=null; originalRecord:Record<string,unknown>|null=null; pendingRecordChanges:{name:string;before:unknown;after:unknown;type:string}[]=[]; confirmingRecordChanges=false; employees:Employee[]=[]; archivedEmployees:Employee[]=[]; passwordResetRequests:PasswordResetRequest[]=[]; passwordResetRequestHistory:PasswordResetRequest[]=[]; employeeSection:'home'|'users'|'requests'|'archive'='home'; requestSubsection:'active'|'history'='active'; requestDecision:{request:PasswordResetRequest;outcome:'handled'|'rejected'}|null=null; requestDecisionReason=''; employeeSearch=''; tableManagementSearch=''; auditSearch=''; employeeDraft:Partial<Employee>={firstName:'',lastName:'',department:'',position:'',description:'',extraFields:'{}',tableIds:[]}; auditRows:AuditItem[]=[]; activityDays:ActivityDay[]=[]; selectedAuditEvent:AuditItem|null=null; readonly permissionGroups=PERMISSION_GROUPS; currentPermissions:string[]=[]; simulatedAccess:{employee:string;employeeId:string;department:string;note:string;permissions:string[];tables:{tableId:string;tableName:string;total:number;columns:string[];rows:Record<string,unknown>[]}[]}|null=null; simulatingAccess=false;
   recordAttachments:RecordAttachment[]=[]; pendingRecordFiles:File[]=[]; pendingRecordLinks:{name:string;url:string}[]=[]; pendingRecordKey:unknown=null; attachmentPreviewUrl=''; attachmentPreviewName=''; attachmentsLoading=false; attachmentBusy=false; attachmentMessage=''; showResourceLinkForm=false; resourceLinkName=''; resourceLinkUrl='';
   manageSection:'tables'|'archive'='tables'; archiveConfigTableId=''; archiveSettings:ArchiveFieldRule[]=[]; archiveConfigLoading=false; archiveConfigDirty=false; archiveTableSearch='';
   viewSettings:TableViewSettings={activeColumnName:null,activeOnlyByDefault:false,visibleColumns:[],historyRelations:[]}; viewSettingsDraft:TableViewSettings={...this.viewSettings}; viewSettingsTableId=''; viewSettingsDirty=false; visibleColumnSelection:string[]|null=null; showOnlyActive=true; historyPreview:HistoryPreview|null=null; historyView:'tree'|'comparison'='comparison'; historySourceValues:Record<string,unknown>={}; historySourceTableId=''; historyResult:{sourceTable:string;sourceKey:string;groups:HistoryGroupResult[];truncated:boolean;visitedItems:number}|null=null;
@@ -123,6 +123,8 @@ export class AppComponent implements OnInit, OnDestroy {
   sessionLoading=true;
   loggedIn=false;
   supportEnabled=false;
+  passwordResetRequestsEnabled=true;
+  employeeArchiveEnabled=true;
   supportUnreadCount=0;
   updateSupportUnreadCount(count:number){this.supportUnreadCount=count;}
   authBusy=false;
@@ -529,7 +531,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if(previewFile){this.backupPreviewFile=previewFile;this.workspaceMode='backups';}
     this.loadDashboardPreferences();
     if(session.role==='Admin'){this.loadPasswordResetRequests();this.refreshSupportUnreadCount();if(this.supportUnreadTimer===undefined)this.supportUnreadTimer=window.setInterval(()=>this.refreshSupportUnreadCount(),15_000);}
-    this.api.supportStatus().subscribe({next:value=>this.supportEnabled=value.enabled,error:()=>this.supportEnabled=false});
+    this.refreshModuleSettings();
     this.api.generalSettings().subscribe({next:settings=>this.timezoneId=settings.timeZoneId,error:()=>{}});
     this.loadCurrentAccess();
     this.loadTables();
@@ -574,7 +576,9 @@ export class AppComponent implements OnInit, OnDestroy {
     this.loginSecret=this.loginNewPassword=this.loginConfirmPassword=this.authError='';
   }
 
-  openRecoveryHelp(){this.recoveryHelp=true;this.recoveryMode=false;this.passwordResetMessage='';this.authError='';}
+  openRecoveryHelp(){this.recoveryHelp=true;this.recoveryMode=false;this.passwordResetMessage='';this.authError='';
+    this.api.passwordResetStatus().subscribe({next:value=>this.passwordResetRequestsEnabled=value.enabled,error:()=>{}});
+  }
   useRecoveryCode(){this.recoveryHelp=false;this.recoveryMode=true;this.passwordResetMessage='';this.loginSecret='';}
   setOtpCode(value:string){this.otpCode=(value||'').replace(/\D/g,'').slice(0,6);}
   requestPasswordReset(){
@@ -780,7 +784,7 @@ export class AppComponent implements OnInit, OnDestroy {
   showNotificationSettings(){this.workspaceMode='notification-settings';}
   showTableManagement(){this.workspaceMode='manage';this.manageSection='tables';}
   showArchiveManagement(){this.workspaceMode='manage';this.manageSection='archive';}
-  showEmployees(section:'users'|'requests'|'history'|'archive'='users'){this.workspaceMode='employees';this.employeeSection=section;this.loadEmployees();}
+  showEmployees(section:'home'|'users'|'requests'|'archive'='home'){this.workspaceMode='employees';this.employeeSection=section;if(section==='requests')this.requestSubsection='active';this.loadEmployees();}
   showAudit(){this.workspaceMode='audit';this.loadAudit();}
   showViewSettings(){this.workspaceMode='settings';this.viewSettingsTableId=this.selected?.id||this.tables[0]?.id||'';if(this.viewSettingsTableId)this.loadViewSettingsDraft(this.viewSettingsTableId);}
   showGeneralSettings(){this.settingsPanel='general';this.workspaceMode='general-settings';}
@@ -794,7 +798,15 @@ export class AppComponent implements OnInit, OnDestroy {
   showAdminArchive(){this.workspaceMode='archive';}
   showArchiveHome(){this.workspaceMode='archive-home';}
   settingsCategory:'overview'|'general'|'data'|'workflow'|'backups'|'contact'='overview';
-  showSettingsHome(){this.settingsCategory='overview';this.workspaceMode='settings-home';this.api.supportStatus().subscribe({next:value=>this.supportEnabled=value.enabled,error:()=>{}});}
+  showSettingsHome(){this.settingsCategory='overview';this.workspaceMode='settings-home';this.refreshModuleSettings();}
+  refreshModuleSettings(){
+    this.api.supportStatus().subscribe({next:value=>{
+      this.supportEnabled=value.enabled;
+      this.passwordResetRequestsEnabled=value.passwordResetRequestsEnabled;
+      this.employeeArchiveEnabled=value.employeeArchiveEnabled;
+      if(this.isAdmin)this.loadPasswordResetRequests();
+    },error:()=>{}});
+  }
   openSettingsCategory(category:'general'|'data'|'workflow'|'backups'|'contact'){this.settingsCategory=category;}
   loadViewSettingsDraft(id:string){this.viewSettingsTableId=id;const table=this.tables.find(item=>item.id===id);this.viewSettingsDraft={activeColumnName:null,activeOnlyByDefault:false,visibleColumns:table?.columns.map(column=>column.name)||[],historyRelations:[]};this.api.viewSettings(id).subscribe({next:settings=>{if(this.viewSettingsTableId!==id)return;this.viewSettingsDraft=structuredClone(settings);this.viewSettingsDirty=false;},error:e=>this.fail(e)});}
   changeViewSettingsTable(id:string){if(id===this.viewSettingsTableId)return;if(this.viewSettingsDirty&&!confirm('Masz niezapisane zmiany ustawień tej tabeli. Zmienić tabelę i odrzucić te zmiany?'))return;this.loadViewSettingsDraft(id);}
@@ -1288,11 +1300,8 @@ export class AppComponent implements OnInit, OnDestroy {
 
   managePasswordResetRequest(request:PasswordResetRequest){
     const employee=this.employees.find(item=>item.id===request.employeeId);
-    if(employee){this.cancelPasswordResetDecision();this.openEmployeeCredentials(employee);}
+    if(employee){this.cancelPasswordResetDecision();this.editEmployee(employee);}
   }
-
-  archiveResetRequestUser(request:PasswordResetRequest){const employee=this.employees.find(item=>item.id===request.employeeId);if(!employee)return;this.cancelPasswordResetDecision();this.archiveEmployee(employee);}
-  permanentlyDeleteResetRequestUser(request:PasswordResetRequest){const employee=this.employees.find(item=>item.id===request.employeeId);if(!employee||this.employeeAccountBusy||!confirm(`Trwale usunąć konto ${employee.firstName} ${employee.lastName}? Operacji nie można cofnąć. Powiązane zgłoszenia i prośby o reset zostaną usunięte, a zdarzenie pozostanie w dzienniku.`))return;this.employeeAccountBusy=true;this.api.permanentlyDeleteEmployee(employee.id).subscribe({next:()=>{this.employeeAccountBusy=false;this.cancelPasswordResetDecision();this.loadEmployees();this.ok('Trwale usunięto konto użytkownika.');},error:error=>this.failEmployeeAction(error)});}
 
   beginPasswordResetDecision(request:PasswordResetRequest,outcome:'handled'|'rejected'){this.requestDecision={request,outcome};this.requestDecisionReason='';}
   cancelPasswordResetDecision(){this.requestDecision=null;this.requestDecisionReason='';}

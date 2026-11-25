@@ -5,14 +5,15 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 | Metoda | Endpoint | Opis | Dostęp |
 |---|---|---|---|
 | POST | `/auth/login` | Logowanie, aktywacja konta lub odzyskiwanie hasła | Publiczny, limit prób |
+| GET | `/auth/password-reset-request/status` | Dostępność próśb o reset hasła | Publiczny |
 | POST | `/auth/password-reset-request` | Prośba o reset hasła, bez ujawniania czy konto istnieje | Publiczny, limit IP i raz na 24 godziny dla konta |
 | GET | `/support/status` | Informacja, czy wewnętrzny kontakt jest włączony | Zalogowany |
-| GET/PUT | `/support/settings` | Odczyt i zmiana ustawienia modułu kontaktu | Admin |
+| GET/PUT | `/support/settings` | Odczyt i zmiana przełączników modułów, limitu kont, tematów i retencji rozmów | Admin |
 | GET | `/support/unread-count` | Liczba nowych rozmów administratora | Admin |
-| GET/POST | `/support/tickets` | Lista własnych zgłoszeń lub utworzenie zgłoszenia | Zalogowany |
+| GET/POST | `/support/tickets` | Lista własnych rozmów lub utworzenie nowej | Zalogowany |
 | GET | `/support/tickets/{id}` | Odczyt własnego wątku albo dowolnego wątku administratora | Właściciel/Admin |
 | POST | `/support/tickets/{id}/messages` | Odpowiedź w wątku | Właściciel/Admin |
-| PATCH | `/support/tickets/{id}` | Zmiana statusu i flagi ważności | Admin |
+| PATCH | `/support/tickets/{id}` | Zmiana flagi lub statusu z wymaganym powodem | Admin |
 | GET/PUT | `/notifications/password-reset-requests/settings` | Odczyt i zapis koloru próśb o reset hasła | Admin |
 | POST | `/auth/activity` | Potwierdzenie aktywności użytkownika | Zalogowany |
 | PUT | `/auth/profile` | Zmiana własnego aliasu | Zalogowany |
@@ -28,7 +29,6 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 | POST | `/admin/password-reset-requests/{id}/resolve` | Decyzja `handled` lub `rejected` wraz z wymaganym powodem | Admin |
 | GET | `/admin/employees/archive` | Lista zarchiwizowanych użytkowników | Admin |
 | POST | `/admin/employees/{id}/archive` | Archiwizacja konta i unieważnienie sesji | Admin |
-| DELETE | `/admin/employees/{id}/permanent` | Trwałe usunięcie konta oraz powiązanych rozmów z wpisem w dzienniku | Admin |
 | POST | `/admin/employees/{id}/restore` | Przywrócenie konta z archiwum | Admin |
 | POST | `/tables/{id}/copy` | Kopiowanie struktury i opcjonalnie danych | Admin |
 | GET/PUT | `/tables/{id}/backups/settings` | Konfiguracja harmonogramu kopii tabeli | Admin |

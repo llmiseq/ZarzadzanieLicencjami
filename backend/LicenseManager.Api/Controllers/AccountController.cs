@@ -244,6 +244,10 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
         return await IssueSessionCookieAsync(account, session, name, requireOtp, recoveryCodes);
     }
 
+    [AllowAnonymous, HttpGet("password-reset-request/status")]
+    public async Task<IActionResult> PasswordResetRequestStatus(CancellationToken ct) =>
+        Ok(new { enabled = !await db.ApplicationSettings.AnyAsync(settings => settings.Id == 1 && !settings.PasswordResetRequestsEnabled, ct) });
+
     [AllowAnonymous, EnableRateLimiting("password-reset"), HttpPost("password-reset-request")]
     public async Task<IActionResult> RequestPasswordReset(PasswordResetRequestInput input, CancellationToken ct)
     {
@@ -251,6 +255,9 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
         const string response = "Jeśli login jest powiązany z kontem, administrator otrzymał prośbę o reset hasła.";
         if (string.IsNullOrWhiteSpace(input.Login) || input.Login.Length > 80)
             return Ok(new { message = response });
+
+        if (await db.ApplicationSettings.AnyAsync(settings => settings.Id == 1 && !settings.PasswordResetRequestsEnabled, ct))
+            return NotFound(new { message = "Prośby o reset hasła są wyłączone." });
 
         var login = AccountService.NormalizeLogin(input.Login);
         await using var transaction = await db.Database.BeginTransactionAsync(ct);

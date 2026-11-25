@@ -2,18 +2,20 @@
 
 ## Powiadomienia i kontakt z administratorem
 
+- Dodano osobne przełączniki kontaktu, próśb o reset hasła i archiwum kont w ustawieniach administratora.
+
 - Rozbudowano kontakt do rozmów: dodano konfigurowalne tematy, filtrowanie, archiwum i automatyczne odświeżanie. Administrator widzi licznik nowych rozmów.
 - Dodano automatycznie zapisywany limit aktywnych kont użytkowników. Limit jest opcjonalny i sprawdzany przy tworzeniu konta.
-- Decyzje o prośbach o reset przeniesiono do osobnego okna; administrator może przejść do danych logowania, archiwizować konto albo usunąć je na stałe.
+- Uporządkowano zarządzanie kontami: strona główna prowadzi do katalogu lub próśb, historia decyzji jest pod prośbami, a archiwum kont jest dostępne w sekcji Archiwum.
 - Dodano zakładkę historii obsłużonych i odrzuconych próśb o reset hasła oraz osobny kafelek ustawień kontaktu z administratorem.
 - Uaktywniono na ekranie odzyskiwania prośbę o reset hasła; jest wyróżniona czerwienią i prosi o login, jeśli pole jest puste.
-- Dodano osobne panele katalogu użytkowników, próśb o reset i archiwum kont. Administrator musi podać powód obsłużenia albo odrzucenia prośby.
+- Administrator otwiera profil z katalogu przyciskiem „Otwórz użytkownika”; archiwizację wykonuje ikoną archiwum w wierszu konta. Prośby o reset nadal wymagają podania powodu obsłużenia lub odrzucenia.
 - Reset danych logowania wydaje jednorazowo nowe kody odzyskiwania. Login, hasło tymczasowe i kody są wyświetlane razem tylko w dokumencie przekazywanym użytkownikowi.
 - Archiwizacja zachowuje dane i uprawnienia, blokuje logowanie oraz unieważnia aktywne sesje. Konto można przywrócić z archiwum.
 - Prośby, decyzje, reset danych logowania i operacje archiwizacji są zapisywane w dzienniku zdarzeń, który można eksportować.
 - Rejestrowane są też działania w module zgłoszeń, bez kopiowania treści wiadomości do dziennika.
 - Dodano prośby o reset do powiadomień administratora i ustawienie ich koloru.
-- Dodano opcjonalny moduł wewnętrznych zgłoszeń z wątkami odpowiedzi, sortowaniem, flagowaniem oraz przenoszeniem między statusami. Administrator włącza i wyłącza go w ustawieniach.
+- Dodano opcjonalny moduł rozmów z administratorami: wątki odpowiedzi, filtrowanie, flagowanie, oznaczanie jako zrobione i archiwizację z wymaganym powodem w osobnym oknie. Archiwum rozmów znajduje się w sekcji Archiwum, a jego retencję administrator ustawia w dniach. Zmiany modułu, tematów, limitu kont i retencji zapisują się automatycznie.
 
 ## Odzyskiwanie konta i kod 2FA
 

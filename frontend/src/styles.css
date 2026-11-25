@@ -842,7 +842,7 @@ body { font-size: 14px; line-height: 1.5; }
 .employee-admin-tabs button span { min-width: 22px; padding: 1px 6px; border-radius: 99px; background: var(--surface-muted); color: var(--muted); text-align: center; font-size: .78em; }
 .password-reset-decision { display: grid; flex: 1 0 100%; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-muted); }
 .password-reset-decision label { display: grid; gap: 6px; color: var(--muted); }
-.password-reset-decision>div { display: flex; justify-content: flex-end; gap: 8px; }
+.password-reset-decision>.password-reset-decision-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .employee-archive-panel { display: grid; gap: 10px; padding: 16px; }
 .employee-archive-panel>header { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .employee-archive-panel h2,.employee-archive-panel p { margin: 0; }
@@ -852,6 +852,11 @@ body { font-size: 14px; line-height: 1.5; }
 .employee-archive-item small { color: var(--muted); overflow-wrap: anywhere; }
 @media (max-width: 560px) { .password-reset-inbox > header, .password-reset-request { align-items: flex-start; flex-direction: column; } .password-reset-actions { justify-content: flex-start; } .auth-otp-input { letter-spacing: .48em; text-indent: .48em; } }
 .employee-delete-button { display: inline-grid; width: 34px; height: 34px; padding: 7px; place-items: center; }
+.employee-archive-button { border-color: #e3a048 !important; color: #a85c00 !important; background: #fff8ef !important; }
+.employee-archive-button:hover { border-color: #c47a19 !important; color: #fff !important; background: #c47a19 !important; }
+.employee-choice { grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); }
+.employee-subpage-toolbar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface-muted); }
+.employee-subpage-toolbar .employee-admin-tabs { flex: 1; padding: 0; border: 0; background: transparent; }
 .employee-delete-button svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .employee-status { display: inline-flex; align-items: center; white-space: nowrap; padding: 3px 8px; border-radius: 999px; background: var(--surface-muted); color: var(--muted); font-size: 12px; }
 .employee-status-secure { color: var(--accent); }
@@ -1052,3 +1057,5 @@ body { font-size: 14px; line-height: 1.5; }
   outline-offset: -2px;
   background-color: var(--accent-soft);
 }
+
+.employee-profile-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }

@@ -138,8 +138,11 @@ public sealed class ApplicationSetting
     public int SessionIdleMinutes { get; set; } = 10;
     public bool RequireOtp { get; set; }
     [MaxLength(7)] public string PasswordResetNoticeColor { get; set; } = "#d83b4b";
+    public bool PasswordResetRequestsEnabled { get; set; } = true;
+    public bool EmployeeArchiveEnabled { get; set; } = true;
     public bool SupportEnabled { get; set; } = true;
     public int? SupportMaxAccounts { get; set; }
+    public int SupportArchiveRetentionDays { get; set; } = 180;
     public string SupportTopicsJson { get; set; } = "[]";
 }
 
@@ -150,6 +153,7 @@ public sealed class SupportTicket
     [MaxLength(160)] public required string Subject { get; set; }
     [MaxLength(80)] public string? Topic { get; set; }
     [MaxLength(500)] public string? StateReason { get; set; }
+    public DateTimeOffset? ArchivedAt { get; set; }
     [MaxLength(20)] public string Status { get; set; } = "open";
     public bool IsFlagged { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

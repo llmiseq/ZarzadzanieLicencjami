@@ -126,10 +126,16 @@ namespace LicenseManager.Api.Data.Migrations
                     b.Property<string>("PasswordResetNoticeColor")
                         .IsRequired().HasMaxLength(7).HasColumnType("character varying(7)");
 
+                    b.Property<bool>("PasswordResetRequestsEnabled").HasColumnType("boolean");
+                    b.Property<bool>("EmployeeArchiveEnabled").HasColumnType("boolean");
+
                     b.Property<bool>("SupportEnabled")
                         .HasColumnType("boolean");
 
                     b.Property<int?>("SupportMaxAccounts")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SupportArchiveRetentionDays")
                         .HasColumnType("integer");
 
                     b.Property<string>("SupportTopicsJson")
@@ -492,6 +498,7 @@ namespace LicenseManager.Api.Data.Migrations
                     b.Property<string>("Topic").HasMaxLength(80).HasColumnType("character varying(80)");
                     b.Property<string>("Status").IsRequired().HasMaxLength(20).HasColumnType("character varying(20)");
                     b.Property<string>("StateReason").HasMaxLength(500).HasColumnType("character varying(500)");
+                    b.Property<DateTimeOffset?>("ArchivedAt").HasColumnType("timestamp with time zone");
                     b.Property<string>("Subject").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
                     b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
                     b.HasKey("Id");
