@@ -8,7 +8,7 @@ export interface AccountHandoff { login:string; temporaryPassword:string; expire
 export interface SessionDeadlines { idleExpiresAt:string; expiresAt:string; serverNow:string; otpEnabled:boolean; requireOtp:boolean; }
 export interface AuthSession extends SessionDeadlines { login:string; name:string; role:'Admin'|'User'; employeeId:string|null; alias?:string|null; recoveryCodes?:string[]; }
 export interface OtpEnrollment { enrollmentKey:string; qrImage?:string|null; }
-export interface PasswordResetRequest { id:string; login:string; createdAt:string; employeeId:string|null; employeeName:string; }
+export interface PasswordResetRequest { id:string; login:string; createdAt:string; employeeId:string|null; employeeName:string; outcome?:'handled'|'rejected'|null; resolutionReason?:string|null; resolvedAt?:string|null; resolvedBy?:string|null; }
 export type SignInResponse = AuthSession | { requiresNewPassword:boolean; requiresOtp:boolean; enrollmentKey?:string; qrImage?:string|null };
 export interface TableBackupSettings { enabled:boolean; intervalHours:number; retentionCount:number; }
 export interface TableBackupFile { fileName:string; length:number; createdAt:string; }
@@ -22,6 +22,7 @@ export class ApiService {
   }
   requestPasswordReset(login:string) { return this.http.post<{message:string}>(`${this.base}/auth/password-reset-request`,{login}); }
   passwordResetRequests() { return this.http.get<PasswordResetRequest[]>(`${this.base}/admin/password-reset-requests`); }
+  passwordResetRequestHistory() { return this.http.get<PasswordResetRequest[]>(`${this.base}/admin/password-reset-requests/history`); }
   resolvePasswordResetRequest(id:string,outcome:'handled'|'rejected',reason:string) { return this.http.post(`${this.base}/admin/password-reset-requests/${id}/resolve`,{outcome,reason}); }
   supportStatus() { return this.http.get<{enabled:boolean}>(`${this.base}/support/status`); }
   markActive() { return this.http.post<SessionDeadlines>(`${this.base}/auth/activity`,{}); }

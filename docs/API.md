@@ -23,6 +23,7 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 | POST | `/auth/employees/{id}/reset` | Wydanie hasła tymczasowego i jednorazowych kodów odzyskiwania | Admin |
 | POST | `/auth/employees/{id}/renew-recovery` | Odnowienie kodów przy następnym logowaniu | Admin |
 | GET | `/admin/password-reset-requests` | Oczekujące prośby o reset hasła | Admin |
+| GET | `/admin/password-reset-requests/history` | Ostatnie zatwierdzone i odrzucone prośby wraz z powodem i administratorem | Admin |
 | POST | `/admin/password-reset-requests/{id}/resolve` | Decyzja `handled` lub `rejected` wraz z wymaganym powodem | Admin |
 | GET | `/admin/employees/archive` | Lista zarchiwizowanych użytkowników | Admin |
 | POST | `/admin/employees/{id}/archive` | Archiwizacja konta i unieważnienie sesji | Admin |

@@ -2,6 +2,7 @@
 
 ## Powiadomienia i kontakt z administratorem
 
+- Dodano zakładkę historii obsłużonych i odrzuconych próśb o reset hasła oraz osobny kafelek ustawień kontaktu z administratorem.
 - Uaktywniono na ekranie odzyskiwania prośbę o reset hasła; jest wyróżniona czerwienią i prosi o login, jeśli pole jest puste.
 - Dodano osobne panele katalogu użytkowników, próśb o reset i archiwum kont. Administrator musi podać powód obsłużenia albo odrzucenia prośby.
 - Reset danych logowania wydaje jednorazowo nowe kody odzyskiwania. Login, hasło tymczasowe i kody są wyświetlane razem tylko w dokumencie przekazywanym użytkownikowi.

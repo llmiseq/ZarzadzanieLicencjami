@@ -419,6 +419,37 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         }));
     }
 
+    [HttpGet("password-reset-requests/history"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> PasswordResetRequestHistory(CancellationToken ct)
+    {
+        var requests = await db.PasswordResetRequests.AsNoTracking()
+            .Where(request => request.ResolvedAt != null)
+            .OrderByDescending(request => request.ResolvedAt)
+            .Take(500)
+            .ToListAsync(ct);
+        if (requests.Count == 0) return Ok(Array.Empty<object>());
+
+        var accountIds = requests.Select(request => request.AccountId).Distinct().ToArray();
+        var accounts = await db.Accounts.AsNoTracking().Where(account => accountIds.Contains(account.Id))
+            .Select(account => new { account.Id, account.EmployeeId })
+            .ToDictionaryAsync(account => account.Id, ct);
+        var employeeIds = accounts.Values.Where(account => account.EmployeeId.HasValue)
+            .Select(account => account.EmployeeId!.Value).Distinct().ToArray();
+        var employees = await db.Employees.AsNoTracking().Where(employee => employeeIds.Contains(employee.Id))
+            .Select(employee => new { employee.Id, employee.FirstName, employee.LastName })
+            .ToDictionaryAsync(employee => employee.Id, ct);
+
+        return Ok(requests.Select(request =>
+        {
+            accounts.TryGetValue(request.AccountId, out var account);
+            var employeeId = account?.EmployeeId;
+            employees.TryGetValue(employeeId ?? Guid.Empty, out var employee);
+            return new { request.Id, request.Login, request.CreatedAt, employeeId,
+                employeeName = employee is null ? "Konto administratora" : $"{employee.FirstName} {employee.LastName}".Trim(),
+                request.Outcome, request.ResolutionReason, request.ResolvedAt, request.ResolvedBy };
+        }));
+    }
+
     [HttpPost("password-reset-requests/{id:guid}/resolve"), Authorize(Roles = "Admin")]
     public async Task<IActionResult> ResolvePasswordResetRequest(Guid id, PasswordResetDecisionInput input, CancellationToken ct)
     {

@@ -831,6 +831,11 @@ body { font-size: 14px; line-height: 1.5; }
 .password-reset-request small, .password-reset-request span { color: var(--muted); }
 .password-reset-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .password-reset-note { font-size: .875rem; }
+.password-reset-resolution { display: grid; gap: 3px; margin: 7px 0 0 !important; padding-left: 9px; border-left: 3px solid var(--line); }
+.password-reset-history { border-color: var(--line); background: var(--surface-muted); }
+.password-reset-history .password-reset-resolution b { color: var(--muted); }
+.password-reset-history .password-reset-resolution b.text-success { color: #23845b; }
+.password-reset-history .password-reset-resolution b.text-danger { color: #c93442; }
 .employee-admin-tabs { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface-muted); }
 .employee-admin-tabs button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; }
 .employee-admin-tabs button.active { border-color: var(--line); background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px #15223812; }
