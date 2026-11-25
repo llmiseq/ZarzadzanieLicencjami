@@ -25,10 +25,20 @@ interface TicketDetail extends Ticket { messages:Message[]; }
 <section class="support-board">
  <header class="support-heading"><div><span class="eyebrow">{{mode==='settings'?'USTAWIENIA MODUŁU':'KONTAKT Z ADMINISTRATOREM'}}</span><h2>{{mode==='settings'?'Moduły i komunikacja':initialStatus==='archived'?'Archiwum rozmów':'Wiadomości'}}</h2><p>{{mode==='settings'?'Wybierz moduły dostępne w przestrzeni roboczej.':'Rozmowy są rejestrowane i przechowywane w aplikacji zgodnie z ustawioną retencją.'}}</p></div></header>
  <fieldset *ngIf="mode==='settings'&&isAdmin" class="support-settings-fields" [disabled]="!settingsLoaded">
+  <ng-template #moduleInfo let-key="key" let-label="label" let-description="description">
+   <span class="module-info">
+    <button #info type="button" class="module-info-button" [attr.aria-label]="'Informacje: '+label"
+      [attr.aria-describedby]="'module-info-'+key" (click)="info.focus()">i</button>
+    <span class="module-tooltip" role="tooltip" [id]="'module-info-'+key">{{description}}</span>
+   </span>
+  </ng-template>
   <div class="module-list">
    <section *ngFor="let module of workspaceModules" class="module-row">
     <div class="module-row-head">
-     <strong>{{module.label}}</strong>
+     <div class="module-row-title">
+      <strong>{{module.label}}</strong>
+      <ng-container *ngTemplateOutlet="moduleInfo; context: module"></ng-container>
+     </div>
      <label class="switch-option">
       <input type="checkbox" [checked]="!hiddenModules.includes(module.key)" (change)="toggleModule(module.key)" [attr.aria-label]="module.label">
       <span>{{hiddenModules.includes(module.key)?'Wyłączony':'Włączony'}}</span>
@@ -40,17 +50,31 @@ interface TicketDetail extends Ticket { messages:Message[]; }
     </details>
    </section>
    <section class="module-row">
-    <div class="module-row-head"><strong>Kontakt z administratorem</strong><label class="switch-option"><input type="checkbox" [(ngModel)]="enabled" (ngModelChange)="saveSettings()" aria-label="Kontakt z administratorem"><span>{{enabled?'Włączony':'Wyłączony'}}</span></label></div>
+    <div class="module-row-head">
+     <div class="module-row-title"><strong>Kontakt z administratorem</strong>
+      <ng-container *ngTemplateOutlet="moduleInfo; context: {key:'contact', label:'Kontakt z administratorem', description:'Pozwala użytkownikom wysyłać zgłoszenia i czytać odpowiedzi administratora.'}"></ng-container>
+     </div><label class="switch-option"><input type="checkbox" [(ngModel)]="enabled" (ngModelChange)="saveSettings()" aria-label="Kontakt z administratorem"><span>{{enabled?'Włączony':'Wyłączony'}}</span></label></div>
     <details *ngIf="enabled" class="module-details"><summary>Konfiguracja kontaktu</summary>
   <section class="support-config-card"><h3>Archiwum rozmów</h3><p>Zarchiwizowane rozmowy i ich wiadomości są automatycznie usuwane po upływie wybranego okresu.</p><label>Przechowuj przez (dni)<input class="form-control" type="number" min="1" max="3650" [(ngModel)]="archiveRetentionDays" (blur)="saveSettings()"></label></section>
   <section class="support-config-card"><header><div><h3>Tematy rozmów</h3><p>Wybierz tematy widoczne przy tworzeniu wiadomości.</p></div><button type="button" class="btn btn-outline-primary" (click)="addTopic()">＋ Dodaj temat</button></header><article *ngFor="let topic of topics;let i=index" class="support-topic-row"><input class="form-control" [(ngModel)]="topic.name" (blur)="saveSettings()" [name]="'topic'+i" maxlength="80" aria-label="Nazwa tematu"><label><input type="checkbox" [(ngModel)]="topic.enabled" [name]="'topicEnabled'+i" (change)="saveSettings()"> Aktywny</label><button type="button" class="btn btn-sm btn-outline-danger" (click)="removeTopic(i)" aria-label="Usuń temat" data-action-control="delete"><span class="action-control-label">Usuń</span><span class="action-control-icon" aria-hidden="true">🗑︎</span></button></article><p *ngIf="!topics.length" class="empty-small">Dodaj co najmniej jeden temat, aby użytkownicy mogli rozpocząć rozmowę.</p></section></details></section>
    <section class="module-row">
-    <div class="module-row-head"><strong>Prośby o reset hasła</strong><label class="switch-option"><input type="checkbox" [(ngModel)]="passwordResetRequestsEnabled" (ngModelChange)="saveSettings()" aria-label="Prośby o reset hasła"><span>{{passwordResetRequestsEnabled?'Włączone':'Wyłączone'}}</span></label></div>
+    <div class="module-row-head">
+     <div class="module-row-title"><strong>Prośby o reset hasła</strong>
+      <ng-container *ngTemplateOutlet="moduleInfo; context: {key:'password-reset', label:'Prośby o reset hasła', description:'Pozwala poprosić administratora o nowe hasło tymczasowe z ekranu logowania.'}"></ng-container>
+     </div><label class="switch-option"><input type="checkbox" [(ngModel)]="passwordResetRequestsEnabled" (ngModelChange)="saveSettings()" aria-label="Prośby o reset hasła"><span>{{passwordResetRequestsEnabled?'Włączone':'Wyłączone'}}</span></label></div>
    </section>
    <section class="module-row">
-    <div class="module-row-head"><strong>Archiwum użytkowników</strong><label class="switch-option"><input type="checkbox" [(ngModel)]="employeeArchiveEnabled" (ngModelChange)="saveSettings()" aria-label="Archiwum użytkowników"><span>{{employeeArchiveEnabled?'Włączone':'Wyłączone'}}</span></label></div>
+    <div class="module-row-head">
+     <div class="module-row-title"><strong>Archiwum użytkowników</strong>
+      <ng-container *ngTemplateOutlet="moduleInfo; context: {key:'employee-archive', label:'Archiwum użytkowników', description:'Pozwala zablokować konto przez archiwizację i przywrócić je później z zachowanymi uprawnieniami.'}"></ng-container>
+     </div><label class="switch-option"><input type="checkbox" [(ngModel)]="employeeArchiveEnabled" (ngModelChange)="saveSettings()" aria-label="Archiwum użytkowników"><span>{{employeeArchiveEnabled?'Włączone':'Wyłączone'}}</span></label></div>
    </section>
-   <details class="module-row module-details"><summary>Limit kont użytkowników</summary><label class="module-limit">Maksymalna liczba kont<input class="form-control" type="number" min="1" max="100000" [(ngModel)]="maxAccounts" (blur)="saveSettings()" placeholder="Bez limitu"></label></details>
+   <section class="module-row">
+    <div class="module-row-title"><strong>Limit kont użytkowników</strong>
+     <ng-container *ngTemplateOutlet="moduleInfo; context: {key:'account-limit', label:'Limit kont użytkowników', description:'Ogranicza liczbę aktywnych kont użytkowników. Puste pole oznacza brak limitu.'}"></ng-container>
+    </div>
+    <details class="module-details"><summary>Konfiguracja limitu</summary><label class="module-limit">Maksymalna liczba kont<input class="form-control" type="number" min="1" max="100000" [(ngModel)]="maxAccounts" (blur)="saveSettings()" placeholder="Bez limitu"></label></details>
+   </section>
   </div>
  </fieldset>
  <ng-container *ngIf="mode==='tickets'">
