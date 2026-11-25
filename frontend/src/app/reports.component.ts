@@ -43,6 +43,7 @@ export class ReportsComponent implements OnInit,OnDestroy {
   filters:{column:string;operator:string;value:string}[]=[];
   savedViews:SavedView[]=[];
   selectedSavedViewId='';
+  savedViewsOpen=false;
   logic:'AND'|'OR'='AND';
   showHeaders=true;
   includeResources=false;
@@ -110,6 +111,9 @@ export class ReportsComponent implements OnInit,OnDestroy {
   // Widoki eksportu współdzielą lokalny magazyn z przeglądaniem tabel.
   private savedViewKey(){return this.source?`zl-saved-views:${this.isAdmin?'Admin':'User'}:${this.employeeId||this.identity}:${this.source.id}`:'';}
   loadSavedViews(){try{this.savedViews=JSON.parse(appPreferences.getItem(this.savedViewKey())||'[]');}catch{this.savedViews=[];}this.selectedSavedViewId='';}
+  openExportViews(){this.loadSavedViews();this.savedViewsOpen=true;}
+  closeExportViews(){this.savedViewsOpen=false;}
+  chooseExportView(id:string){this.applySavedView(id);this.closeExportViews();}
   applySavedView(id:string){const view=this.savedViews.find(item=>item.id===id);if(!view)return;this.selectedSavedViewId=id;this.filters=structuredClone(view.filters||[]);this.logic=view.filterLogic||'AND';this.onlyCurrent=view.showOnlyActive;this.fields=(view.visibleColumns||[]).filter(name=>this.source?.columns.some(column=>column.name===name));this.auditSearch=view.search||'';this.auditSortBy=(['createdAt','actor','operation','tableName'].includes(view.sort)?view.sort:'createdAt') as typeof this.auditSortBy;this.auditDescending=view.descending;}
   saveExportView(){if(!this.source)return;const name=window.prompt('Nazwa widoku eksportu:');if(!name?.trim())return;const view:SavedView={id:crypto.randomUUID(),name:name.trim().slice(0,80),search:this.auditSearch,sort:this.auditSortBy,descending:this.auditDescending,filters:structuredClone(this.filters),filterLogic:this.logic,visibleColumns:[...this.fields],showOnlyActive:this.onlyCurrent,pageSize:100};this.savedViews=[...this.savedViews,view];this.selectedSavedViewId=view.id;appPreferences.setItem(this.savedViewKey(),JSON.stringify(this.savedViews));}
   deleteExportView(){const id=this.selectedSavedViewId;if(!id)return;const view=this.savedViews.find(item=>item.id===id);if(!view||!confirm(`Usunąć widok „${view.name}”?`))return;this.savedViews=this.savedViews.filter(item=>item.id!==id);appPreferences.setItem(this.savedViewKey(),JSON.stringify(this.savedViews));this.selectedSavedViewId='';}
