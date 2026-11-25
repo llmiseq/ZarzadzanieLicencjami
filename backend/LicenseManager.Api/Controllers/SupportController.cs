@@ -14,7 +14,7 @@ public sealed record SupportModuleSettingsInput(bool Enabled);
 public sealed record PasswordResetNoticeSettingsInput(string Color);
 
 [ApiController, Authorize, Route("api/support")]
-public sealed class SupportController(AppDbContext db) : ControllerBase
+public sealed class SupportController(AppDbContext db, AuditService audit) : ControllerBase
 {
     private Guid CurrentAccountId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private bool IsAdmin => User.IsInRole("Admin");
@@ -32,7 +32,7 @@ public sealed class SupportController(AppDbContext db) : ControllerBase
     {
         var settings = await GetSettings(ct);
         settings.SupportEnabled = input.Enabled;
-        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync("SUPPORT_MODULE_SETTING_CHANGE", null, new { enabled = input.Enabled }, ct);
         return NoContent();
     }
 
@@ -83,7 +83,7 @@ public sealed class SupportController(AppDbContext db) : ControllerBase
         var ticket = new SupportTicket { CreatedByAccountId = CurrentAccountId, Subject = subject, CreatedAt = now, UpdatedAt = now };
         db.SupportTickets.Add(ticket);
         db.SupportMessages.Add(new SupportMessage { TicketId = ticket.Id, AuthorAccountId = CurrentAccountId, Body = body, CreatedAt = now });
-        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync("SUPPORT_TICKET_CREATE", null, new { ticket.Id, subjectLength = subject.Length, messageLength = body.Length }, ct);
         return CreatedAtAction(nameof(GetTicket), new { id = ticket.Id }, new { ticket.Id });
     }
 
@@ -111,7 +111,7 @@ public sealed class SupportController(AppDbContext db) : ControllerBase
         db.SupportMessages.Add(new SupportMessage { TicketId = id, AuthorAccountId = CurrentAccountId, Body = body, CreatedAt = now });
         ticket.UpdatedAt = now;
         if (IsAdmin) ticket.Status = "in_progress";
-        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync("SUPPORT_MESSAGE_REPLY", null, new { ticket.Id, messageLength = body.Length, fromAdmin = IsAdmin }, ct);
         return NoContent();
     }
 
@@ -124,7 +124,7 @@ public sealed class SupportController(AppDbContext db) : ControllerBase
         ticket.Status = input.Status;
         ticket.IsFlagged = input.IsFlagged;
         ticket.UpdatedAt = DateTimeOffset.UtcNow;
-        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync("SUPPORT_TICKET_STATE", null, new { ticket.Id, ticket.Status, ticket.IsFlagged }, ct);
         return NoContent();
     }
 

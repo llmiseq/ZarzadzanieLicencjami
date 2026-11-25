@@ -4,7 +4,7 @@ import { environment } from '../environments/environment';
 import { Column, Employee, ManagedTable, PageResult, QueryFilter, TableViewSettings, HistoryGroupResult } from './models';
 import { queryParams } from './helpers';
 import { ArchiveFieldRule } from './archive-actions';
-export interface AccountHandoff { login:string; temporaryPassword:string; expiresAt:string; }
+export interface AccountHandoff { login:string; temporaryPassword:string; expiresAt:string; recoveryCodes:string[]; }
 export interface SessionDeadlines { idleExpiresAt:string; expiresAt:string; serverNow:string; otpEnabled:boolean; requireOtp:boolean; }
 export interface AuthSession extends SessionDeadlines { login:string; name:string; role:'Admin'|'User'; employeeId:string|null; alias?:string|null; recoveryCodes?:string[]; }
 export interface OtpEnrollment { enrollmentKey:string; qrImage?:string|null; }
@@ -22,7 +22,7 @@ export class ApiService {
   }
   requestPasswordReset(login:string) { return this.http.post<{message:string}>(`${this.base}/auth/password-reset-request`,{login}); }
   passwordResetRequests() { return this.http.get<PasswordResetRequest[]>(`${this.base}/admin/password-reset-requests`); }
-  resolvePasswordResetRequest(id:string) { return this.http.post(`${this.base}/admin/password-reset-requests/${id}/resolve`,{}); }
+  resolvePasswordResetRequest(id:string,outcome:'handled'|'rejected',reason:string) { return this.http.post(`${this.base}/admin/password-reset-requests/${id}/resolve`,{outcome,reason}); }
   supportStatus() { return this.http.get<{enabled:boolean}>(`${this.base}/support/status`); }
   markActive() { return this.http.post<SessionDeadlines>(`${this.base}/auth/activity`,{}); }
   sessionPolicy() { return this.http.get<{idleMinutes:number;requireOtp:boolean}>(`${this.base}/auth/session-policy`); }
@@ -105,8 +105,10 @@ export class ApiService {
   deleteRow(id:string,key:unknown) { return this.http.delete(`${this.base}/tables/${id}/rows/${encodeURIComponent(String(key))}`); }
   export(id:string, search:string, sort:string, descending:boolean, filters:QueryFilter[], filterLogic:'AND'|'OR', includeInactive=false) { let params=new HttpParams().set('includeInactive',includeInactive); if(search)params=params.set('search',search); if(sort)params=params.set('sort',sort); params=params.set('descending',descending); if(filters.length){params=params.set('filters',JSON.stringify(filters));params=params.set('filterLogic',filterLogic);} return this.http.get(`${this.base}/tables/${id}/export`, {params, responseType:'blob'}); }
   employees() { return this.http.get<Employee[]>(`${this.base}/admin/employees`); }
+  archivedEmployees() { return this.http.get<(Employee & {archivedAt:string;archivedBy:string|null})[]>(`${this.base}/admin/employees/archive`); }
+  archiveEmployee(id:string) { return this.http.post(`${this.base}/admin/employees/${id}/archive`,{}); }
+  restoreEmployee(id:string) { return this.http.post(`${this.base}/admin/employees/${id}/restore`,{}); }
   addEmployee(body:Partial<Employee>) { return this.http.post<{id:string;handoff:AccountHandoff}>(`${this.base}/admin/employees`,body); }
   updateEmployee(id:string,body:Partial<Employee>) { return this.http.put(`${this.base}/admin/employees/${id}`,body); }
-  removeEmployee(id:string) { return this.http.delete(`${this.base}/admin/employees/${id}`); }
   audit(page=1,pageSize=500) { return this.http.get<{items:{id:number;actor:string|null;employeeId:string|null;department:string|null;operation:string;tableName:string|null;createdAt:string;details:string}[];total:number}>(`${this.base}/admin/audit?page=${page}&pageSize=${pageSize}`); }
 }

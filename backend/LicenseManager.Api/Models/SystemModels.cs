@@ -46,6 +46,9 @@ public sealed class Employee
     public string Description { get; set; } = "";
     public string ExtraFields { get; set; } = "{}";
     public string PermissionsJson { get; set; } = "[\"records.edit\",\"records.archive\"]";
+    public bool IsArchived { get; set; }
+    public DateTimeOffset? ArchivedAt { get; set; }
+    [MaxLength(80)] public string? ArchivedBy { get; set; }
     public List<TableGrant> Grants { get; set; } = [];
 }
 
@@ -181,6 +184,8 @@ public sealed class PasswordResetRequest
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? ResolvedAt { get; set; }
     [MaxLength(80)] public string? ResolvedBy { get; set; }
+    [MaxLength(20)] public string? Outcome { get; set; }
+    [MaxLength(1000)] public string? ResolutionReason { get; set; }
 }
 
 public sealed class RecordChangeSnapshot

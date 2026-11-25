@@ -3,6 +3,11 @@
 ## Powiadomienia i kontakt z administratorem
 
 - Uaktywniono na ekranie odzyskiwania prośbę o reset hasła; jest wyróżniona czerwienią i prosi o login, jeśli pole jest puste.
+- Dodano osobne panele katalogu użytkowników, próśb o reset i archiwum kont. Administrator musi podać powód obsłużenia albo odrzucenia prośby.
+- Reset danych logowania wydaje jednorazowo nowe kody odzyskiwania. Login, hasło tymczasowe i kody są wyświetlane razem tylko w dokumencie przekazywanym użytkownikowi.
+- Archiwizacja zachowuje dane i uprawnienia, blokuje logowanie oraz unieważnia aktywne sesje. Konto można przywrócić z archiwum.
+- Prośby, decyzje, reset danych logowania i operacje archiwizacji są zapisywane w dzienniku zdarzeń, który można eksportować.
+- Rejestrowane są też działania w module zgłoszeń, bez kopiowania treści wiadomości do dziennika.
 - Dodano prośby o reset do powiadomień administratora i ustawienie ich koloru.
 - Dodano opcjonalny moduł wewnętrznych zgłoszeń z wątkami odpowiedzi, sortowaniem, flagowaniem oraz przenoszeniem między statusami. Administrator włącza i wyłącza go w ustawieniach.
 

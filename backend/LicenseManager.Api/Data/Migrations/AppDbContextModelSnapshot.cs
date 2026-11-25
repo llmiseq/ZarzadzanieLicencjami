@@ -303,6 +303,10 @@ namespace LicenseManager.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("IsArchived").HasColumnType("boolean");
+                    b.Property<DateTimeOffset?>("ArchivedAt").HasColumnType("timestamp with time zone");
+                    b.Property<string>("ArchivedBy").HasMaxLength(80).HasColumnType("character varying(80)");
+
                     b.HasKey("Id");
 
                     b.ToTable("_lm_employees", (string)null);
@@ -460,6 +464,8 @@ namespace LicenseManager.Api.Data.Migrations
                     b.Property<string>("Login").IsRequired().HasMaxLength(80).HasColumnType("character varying(80)");
                     b.Property<DateTimeOffset?>("ResolvedAt").HasColumnType("timestamp with time zone");
                     b.Property<string>("ResolvedBy").HasMaxLength(80).HasColumnType("character varying(80)");
+                    b.Property<string>("Outcome").HasMaxLength(20).HasColumnType("character varying(20)");
+                    b.Property<string>("ResolutionReason").HasMaxLength(1000).HasColumnType("character varying(1000)");
                     b.HasKey("Id");
                     b.HasIndex("AccountId", "CreatedAt");
                     b.ToTable("_zl_password_reset_requests", (string)null);

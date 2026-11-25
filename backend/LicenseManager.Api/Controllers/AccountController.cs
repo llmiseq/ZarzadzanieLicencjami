@@ -184,6 +184,7 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
             return Unauthorized(new { message = denied });
         }
         if (!valid || account.EmployeeId.HasValue && employee is null) return await RejectAsync();
+        if (employee?.IsArchived == true) return Unauthorized(new { message = denied });
 
         var changeRequired = input.Recovery || account.TemporaryUntil is not null;
         if (changeRequired)
@@ -268,6 +269,9 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
                     CreatedAt = now
                 });
                 await db.SaveChangesAsync(ct);
+                await audit.WriteAsync("PASSWORD_RESET_REQUEST_CREATED", null,
+                    new { account.Id, account.Login }, ct,
+                    account.EmployeeId is { } employeeId ? $"employee:{employeeId}" : "role:Admin");
             }
         }
 
@@ -399,6 +403,7 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
         Response.Headers.CacheControl = "no-store";
         var employee = await db.Employees.FindAsync([employeeId], ct);
         if (employee is null) return NotFound();
+        if (employee.IsArchived) return Conflict(new { message = "Przywróć użytkownika z archiwum przed wydaniem nowych danych logowania." });
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var handoff = await accounts.PrepareEmployeeAsync(employee, ct, resetOtp);
         await db.SaveChangesAsync(ct);
@@ -410,12 +415,16 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
     [Authorize(Roles = "Admin"), HttpPost("employees/{employeeId:guid}/renew-recovery")]
     public async Task<IActionResult> RenewRecovery(Guid employeeId, CancellationToken ct)
     {
+        if (await db.Employees.AsNoTracking().AnyAsync(employee => employee.Id == employeeId && employee.IsArchived, ct))
+            return Conflict(new { message = "Przywróć użytkownika z archiwum przed odnowieniem kodów." });
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var changed = await db.Accounts.Where(account => account.EmployeeId == employeeId)
             .ExecuteUpdateAsync(set => set.SetProperty(account => account.RecoveryHashes, "[]")
                 .SetProperty(account => account.IssueRecoveryCodes, true)
                 .SetProperty(account => account.SessionVersion, Guid.NewGuid()), ct);
         if (changed == 0) return NotFound(new { message = "Najpierw wydaj dane dostępowe." });
         await audit.WriteAsync("EMPLOYEE_RECOVERY_RENEW", null, new { employeeId }, ct);
+        await transaction.CommitAsync(ct);
         return NoContent();
     }
 

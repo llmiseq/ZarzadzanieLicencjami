@@ -19,6 +19,7 @@ public sealed record BackupSettingsInput(bool Enabled, int IntervalHours, int Re
 public sealed record BackupRestoreInput(string ChallengeToken, string ConfirmationCode);
 public sealed record BackupRestoreChallengeInput(string Purpose);
 public sealed record BackupCompareInput(string BeforeFileName, string AfterFileName);
+public sealed record PasswordResetDecisionInput(string Outcome, string Reason);
 
 [ApiController, Route("api/admin"), Authorize]
 public sealed class AdminController(AppDbContext db, AuditService audit, IConfiguration config, DynamicTableService tables, EmployeeAccessService access, BackupArchiveService backupArchive, ILogger<AdminController> logger, AccountService accounts, ReportPdfRenderer renderer) : ControllerBase
@@ -361,7 +362,7 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
     [HttpGet("employees"), Authorize(Roles = "Admin")]
     public async Task<IActionResult> Employees(CancellationToken ct)
     {
-        var employees = await db.Employees.Include(employee => employee.Grants).AsNoTracking()
+        var employees = await db.Employees.Include(employee => employee.Grants).AsNoTracking().Where(employee => !employee.IsArchived)
             .OrderBy(employee => employee.LastName).ToListAsync(ct);
         var logins = await db.Accounts.AsNoTracking().Where(account => account.EmployeeId.HasValue)
             .Select(account => new { account.EmployeeId, account.Login, OtpEnabled = account.OtpProtectedKey != null && account.LastOtpStep >= 0 })
@@ -373,6 +374,19 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
             login = logins.GetValueOrDefault(employee.Id)?.Login,
             otpEnabled = logins.GetValueOrDefault(employee.Id)?.OtpEnabled ?? false
         }));
+    }
+
+    [HttpGet("employees/archive"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> ArchivedEmployees(CancellationToken ct)
+    {
+        var employees = await db.Employees.Include(employee => employee.Grants).AsNoTracking()
+            .Where(employee => employee.IsArchived).OrderByDescending(employee => employee.ArchivedAt).ToListAsync(ct);
+        var logins = await db.Accounts.AsNoTracking().Where(account => account.EmployeeId.HasValue)
+            .Select(account => new { account.EmployeeId, account.Login })
+            .ToDictionaryAsync(item => item.EmployeeId!.Value, item => item.Login, ct);
+        return Ok(employees.Select(employee => new { employee.Id, employee.FirstName, employee.LastName, employee.Department,
+            employee.Position, employee.Description, employee.ExtraFields, employee.PermissionsJson, employee.Grants,
+            employee.ArchivedAt, employee.ArchivedBy, login = logins.GetValueOrDefault(employee.Id) }));
     }
 
     [HttpGet("password-reset-requests"), Authorize(Roles = "Admin")]
@@ -406,16 +420,60 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
     }
 
     [HttpPost("password-reset-requests/{id:guid}/resolve"), Authorize(Roles = "Admin")]
-    public async Task<IActionResult> ResolvePasswordResetRequest(Guid id, CancellationToken ct)
+    public async Task<IActionResult> ResolvePasswordResetRequest(Guid id, PasswordResetDecisionInput input, CancellationToken ct)
     {
+        var outcome = input.Outcome?.Trim();
+        var reason = input.Reason?.Trim();
+        if (outcome is not ("handled" or "rejected") || string.IsNullOrWhiteSpace(reason) || reason.Length > 1000)
+            return BadRequest(new { message = "Wybierz decyzję i podaj jej powód (do 1000 znaków)." });
         var request = await db.PasswordResetRequests.SingleOrDefaultAsync(item => item.Id == id, ct);
         if (request is null) return NotFound();
         if (request.ResolvedAt is null)
         {
             request.ResolvedAt = DateTimeOffset.UtcNow;
             request.ResolvedBy = User.Identity?.Name;
+            request.Outcome = outcome;
+            request.ResolutionReason = reason;
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
             await db.SaveChangesAsync(ct);
+            await audit.WriteAsync(outcome == "handled" ? "PASSWORD_RESET_REQUEST_HANDLED" : "PASSWORD_RESET_REQUEST_REJECTED",
+                null, new { request.Id, request.AccountId, request.Login, request.Outcome, request.ResolutionReason }, ct);
+            await transaction.CommitAsync(ct);
         }
+        return NoContent();
+    }
+
+    [HttpPost("employees/{id:guid}/archive"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> ArchiveEmployee(Guid id, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var employee = await db.Employees.SingleOrDefaultAsync(item => item.Id == id, ct);
+        if (employee is null) return NotFound();
+        if (employee.IsArchived) return NoContent();
+        employee.IsArchived = true;
+        employee.ArchivedAt = DateTimeOffset.UtcNow;
+        employee.ArchivedBy = User.Identity?.Name;
+        await db.Accounts.Where(account => account.EmployeeId == id)
+            .ExecuteUpdateAsync(update => update.SetProperty(account => account.SessionVersion, Guid.NewGuid()), ct);
+        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync("EMPLOYEE_ARCHIVE", null, new { employee.Id, employee.FirstName, employee.LastName }, ct);
+        await transaction.CommitAsync(ct);
+        return NoContent();
+    }
+
+    [HttpPost("employees/{id:guid}/restore"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> RestoreEmployee(Guid id, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var employee = await db.Employees.SingleOrDefaultAsync(item => item.Id == id, ct);
+        if (employee is null) return NotFound();
+        if (!employee.IsArchived) return NoContent();
+        employee.IsArchived = false;
+        employee.ArchivedAt = null;
+        employee.ArchivedBy = null;
+        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync("EMPLOYEE_RESTORE", null, new { employee.Id, employee.FirstName, employee.LastName }, ct);
+        await transaction.CommitAsync(ct);
         return NoContent();
     }
 
@@ -464,17 +522,7 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         await db.SaveChangesAsync(ct); await audit.WriteAsync("EMPLOYEE_ACCESS_CHANGE", null, new { employee.Id, tableIds }, ct); return NoContent();
     }
     [HttpDelete("employees/{id:guid}"), Authorize(Roles = "Admin")]
-    public async Task<IActionResult> DeleteEmployee(Guid id, CancellationToken ct)
-    {
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var employee = await db.Employees.FindAsync([id], ct);
-        if (employee is null) return NotFound();
-        await db.Accounts.Where(account => account.EmployeeId == id).ExecuteDeleteAsync(ct);
-        db.Employees.Remove(employee);
-        await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
-        return NoContent();
-    }
+    public Task<IActionResult> DeleteEmployee(Guid id, CancellationToken ct) => ArchiveEmployee(id, ct);
     [HttpGet("audit")] public async Task<IActionResult> Audit([FromQuery] int page = 1, [FromQuery] int pageSize = 100, CancellationToken ct = default)
     {
         if (!await access.HasAsync(User, "archive.logs", ct)) return Forbid();

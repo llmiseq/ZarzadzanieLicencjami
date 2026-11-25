@@ -167,7 +167,7 @@ using (var scope = app.Services.CreateScope())
             Environment.ExitCode = 1;
             return;
         }
-        Console.WriteLine($"Login: {handoff.Login}\nHasło jednorazowe: {handoff.TemporaryPassword}\nWażne do UTC: {handoff.ExpiresAt:u}");
+        Console.WriteLine($"Login: {handoff.Login}\nHasło jednorazowe: {handoff.TemporaryPassword}\nWażne do UTC: {handoff.ExpiresAt:u}\nKody odzyskiwania (zapisz bezpiecznie):\n{string.Join(Environment.NewLine, handoff.RecoveryCodes)}");
         return;
     }
     await accounts.BootstrapAsync();

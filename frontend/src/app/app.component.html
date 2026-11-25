@@ -224,7 +224,7 @@
       <section *ngIf="workspaceMode==='dashboard'" class="dashboard-home">
         <div class="dashboard-welcome"><div class="dashboard-welcome-copy"><h2>Dzień dobry,&nbsp;{{accountAlias||identity||'Użytkowniku'}}</h2><p>Wybierz tabelę lub przejdź do zarządzania danymi.</p></div><details class="dashboard-customize"><summary>Personalizuj pulpit <span>⌄</span></summary><div><label><input type="checkbox" [checked]="dashboardCards.tables" (change)="toggleDashboardCard('tables')"> Skróty do tabel</label><label *ngIf="canAccess('notifications.view')"><input type="checkbox" [checked]="dashboardCards.notifications" (change)="toggleDashboardCard('notifications')"> Powiadomienia</label><label *ngIf="canAccess('archive.logs')"><input type="checkbox" [checked]="dashboardCards.activity" (change)="toggleDashboardCard('activity')"> Ostatnia aktywność</label></div></details></div>
         <section *ngIf="dashboardCards.tables" class="dashboard-card"><header><div><h2>Twoje tabele</h2><p>Wybierz tabelę, aby otworzyć rekordy i filtry.</p></div><div class="dashboard-table-actions"><button *ngIf="isAdmin" type="button" class="btn btn-sm btn-outline-secondary" (click)="showTableManagement()">Zarządzaj tabelami</button><button type="button" class="btn btn-sm btn-outline-primary" (click)="showBrowse()">Wszystkie tabele</button></div></header><div class="dashboard-table-shortcuts"><button *ngFor="let table of tables.slice(0,8)" type="button" (click)="selectTable(table);showBrowse()"><span class="table-icon">▤</span><strong>{{table.name}}</strong><small>{{table.columns.length}} pól</small><span aria-hidden="true">›</span></button><p *ngIf="!tables.length" class="empty-small">Nie masz jeszcze dostępnych tabel.</p></div></section>
-        <section *ngIf="dashboardCards.notifications&&canAccess('notifications.view')" class="dashboard-card dashboard-notices"><zl-notifications [tables]="tables" [isAdmin]="isAdmin" mode="list" [timeZoneId]="timezoneId" (openTable)="openNotificationTable($event.tableId,$event.key)" (openUserManagement)="showEmployees()"></zl-notifications></section>
+        <section *ngIf="dashboardCards.notifications&&canAccess('notifications.view')" class="dashboard-card dashboard-notices"><zl-notifications [tables]="tables" [isAdmin]="isAdmin" mode="list" [timeZoneId]="timezoneId" (openTable)="openNotificationTable($event.tableId,$event.key)" (openUserManagement)="showEmployees('requests')"></zl-notifications></section>
         <section *ngIf="dashboardCards.activity&&canAccess('archive.logs')" class="dashboard-card"><header><div><h2>Ostatnia aktywność</h2><p>Najnowsze zdarzenia z dziennika bezpieczeństwa.</p></div><button type="button" class="btn btn-sm btn-outline-primary" (click)="showAudit()">Otwórz dziennik</button></header><p *ngIf="dashboardActivityLoading" class="empty-small">Wczytuję ostatnie zdarzenia…</p><div *ngIf="!dashboardActivityLoading&&dashboardActivity.length" class="dashboard-activity"><article *ngFor="let event of dashboardActivity"><span class="activity-dot"></span><div><strong>{{auditSummary(event)}}</strong><small>{{event.actor||'Administrator'}} · {{event.tableName||'Aplikacja'}}</small></div><time>{{auditDateTime(event.createdAt)}}</time></article></div><p *ngIf="!dashboardActivityLoading&&!dashboardActivity.length" class="empty-small">{{dashboardActivityError||'Brak zdarzeń do wyświetlenia.'}}</p></section>
       </section>
       <ng-container *ngIf="workspaceMode==='reports'"><zl-reports [tables]="tables" [initialId]="selected?.id||''" [isAdmin]="isAdmin" [permissions]="currentPermissions" [identity]="identity" [employeeId]="employeeId"></zl-reports></ng-container>
@@ -243,7 +243,7 @@
       <zl-backups *ngIf="workspaceMode==='backups'&&(isAdmin||canAccess('backups.preview')||canAccess('backups.download')||canAccess('backups.restore.upload')||canAccess('backups.restore.saved'))" [mode]="backupPreviewFile?'preview':'manage'" [previewFile]="backupPreviewFile" [isAdmin]="isAdmin" [canPreview]="isAdmin||canAccess('backups.preview')" [canDownload]="isAdmin||canAccess('backups.download')" [canRestoreUploaded]="isAdmin||canAccess('backups.restore.upload')" [canRestoreSaved]="isAdmin||canAccess('backups.restore.saved')"></zl-backups><zl-backups *ngIf="workspaceMode==='backup-settings'&&isAdmin" mode="settings"></zl-backups><zl-backups *ngIf="workspaceMode==='backup-retention'&&isAdmin" mode="retention"></zl-backups>
       <zl-support *ngIf="workspaceMode==='support'" mode="tickets" [isAdmin]="isAdmin"></zl-support>
       <zl-support *ngIf="workspaceMode==='support-settings'&&isAdmin" mode="settings" [isAdmin]="true"></zl-support>
-      <zl-notifications *ngIf="workspaceMode==='notifications'" [tables]="tables" [isAdmin]="isAdmin" [timeZoneId]="timezoneId" (openTable)="openNotificationTable($event.tableId,$event.key)" (openUserManagement)="showEmployees()"></zl-notifications>
+      <zl-notifications *ngIf="workspaceMode==='notifications'" [tables]="tables" [isAdmin]="isAdmin" [timeZoneId]="timezoneId" (openTable)="openNotificationTable($event.tableId,$event.key)" (openUserManagement)="showEmployees('requests')"></zl-notifications>
       <zl-notifications *ngIf="workspaceMode==='notification-settings'&&isAdmin" [tables]="tables" [isAdmin]="true" [timeZoneId]="timezoneId" mode="settings"></zl-notifications>
       <zl-admin-archive *ngIf="workspaceMode==='archive'&&(canAccess('archive.documents.preview')||canAccess('archive.documents.download')||canAccess('archive.documents')||canAccess('archive.logs'))" [isAdmin]="isAdmin" [permissions]="currentPermissions" [timeZoneId]="timezoneId"></zl-admin-archive>
       <section *ngIf="workspaceMode==='settings'&&isAdmin" class="table-management-panel display-settings-panel">
@@ -306,21 +306,42 @@
         </section>
       </section>
       <section *ngIf="workspaceMode==='employees'&&isAdmin" class="table-management-panel employee-directory">
-        <div class="management-toolbar">
+        <nav class="employee-admin-tabs" aria-label="Zarządzanie użytkownikami">
+          <button type="button" [class.active]="employeeSection==='users'" (click)="employeeSection='users'">Użytkownicy <span>{{employees.length}}</span></button>
+          <button type="button" [class.active]="employeeSection==='requests'" (click)="employeeSection='requests'">Prośby o reset <span>{{passwordResetRequests.length}}</span></button>
+          <button type="button" [class.active]="employeeSection==='archive'" (click)="employeeSection='archive'">Archiwum <span>{{archivedEmployees.length}}</span></button>
+        </nav>
+        <div *ngIf="employeeSection==='users'" class="management-toolbar">
           <div><strong>Katalog użytkowników</strong><span>{{filteredEmployees.length}} z {{employees.length}}</span></div>
           <button type="button" class="btn action-record" (click)="newEmployee()">＋ Dodaj użytkownika</button>
         </div>
-        <section *ngIf="passwordResetRequests.length" class="password-reset-inbox" aria-labelledby="password-reset-inbox-title">
+        <section *ngIf="employeeSection==='requests'" class="password-reset-inbox" aria-labelledby="password-reset-inbox-title">
           <header><div><h2 id="password-reset-inbox-title">Prośby o reset hasła</h2><p>{{passwordResetRequests.length}} oczekujących zgłoszeń</p></div><span class="employee-status employee-status-secure">Działanie administratora wymagane</span></header>
           <article *ngFor="let request of passwordResetRequests" class="password-reset-request">
             <div><strong>{{request.employeeName}}</strong><span>Login: <code>{{request.login}}</code></span><small>{{request.createdAt|date:'dd.MM.yyyy, HH:mm'}}</small></div>
             <div class="password-reset-actions">
               <button *ngIf="request.employeeId" type="button" class="btn btn-sm btn-outline-primary" (click)="managePasswordResetRequest(request)">Otwórz konto</button>
-              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="resolvePasswordResetRequest(request)">Oznacz jako obsłużone</button>
+              <button type="button" class="btn btn-sm btn-outline-success" (click)="beginPasswordResetDecision(request,'handled')">Oznacz jako obsłużone</button>
+              <button type="button" class="btn btn-sm btn-outline-danger" (click)="beginPasswordResetDecision(request,'rejected')">Odrzuć prośbę</button>
             </div>
+            <form *ngIf="requestDecision?.request?.id===request.id" class="password-reset-decision" (ngSubmit)="submitPasswordResetDecision()">
+              <strong>{{requestDecision?.outcome==='handled'?'Potwierdź obsłużenie':'Potwierdź odrzucenie'}}</strong>
+              <label>Powód decyzji<textarea class="form-control" [(ngModel)]="requestDecisionReason" name="decisionReason" maxlength="1000" rows="3" required></textarea></label>
+              <div><button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancelPasswordResetDecision()">Anuluj</button><button type="submit" class="btn btn-sm" [class.btn-success]="requestDecision?.outcome==='handled'" [class.btn-danger]="requestDecision?.outcome==='rejected'" [disabled]="!requestDecisionReason.trim()">Zapisz decyzję</button></div>
+            </form>
           </article>
-          <p class="password-reset-note">Po sprawdzeniu tożsamości możesz wydać nowe hasło tymczasowe w danych logowania użytkownika. Prośby tego samego konta są ograniczone do jednej na 24 godziny.</p>
+          <p *ngIf="!passwordResetRequests.length" class="password-reset-note">Brak oczekujących próśb. Decyzje są rejestrowane w dzienniku zdarzeń.</p>
+          <p class="password-reset-note">Najpierw sprawdź tożsamość, a następnie w danych logowania wydaj nowe hasło tymczasowe i kody odzyskiwania. Powód obsłużenia lub odrzucenia zostanie zapisany w dzienniku zdarzeń.</p>
         </section>
+        <section *ngIf="employeeSection==='archive'" class="employee-archive-panel">
+          <header><div><h2>Archiwum użytkowników</h2><p>{{archivedEmployees.length}} kont z zachowanymi uprawnieniami</p></div></header>
+          <article *ngFor="let employee of archivedEmployees;trackBy:trackEmployee" class="employee-archive-item">
+            <div><strong>{{employee.firstName}} {{employee.lastName}}</strong><small>{{employee.login||'Brak loginu'}} · {{employee.department||'Bez działu'}}</small><small>Przeniesiono do archiwum: {{employee.archivedAt|date:'dd.MM.yyyy, HH:mm'}}</small></div>
+            <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="employeeAccountBusy" (click)="restoreEmployee(employee)">Przywróć użytkownika</button>
+          </article>
+          <p *ngIf="!archivedEmployees.length" class="password-reset-note">Archiwum użytkowników jest puste.</p>
+        </section>
+        <ng-container *ngIf="employeeSection==='users'">
         <div class="management-search-row">
           <span aria-hidden="true">⌕</span>
           <input class="form-control" type="search" aria-label="Szukaj użytkownika" [(ngModel)]="employeeSearch"
@@ -347,11 +368,11 @@
                 [attr.aria-label]="'Dane logowania: '+employee.firstName+' '+employee.lastName" (click)="openEmployeeCredentials(employee)">Dane logowania</button>
               <button type="button" class="btn btn-sm btn-outline-danger employee-delete-button"
                 [disabled]="employeeAccountBusy"
-                [attr.aria-label]="'Usuń użytkownika: '+employee.firstName+' '+employee.lastName"
-                [title]="'Usuń użytkownika: '+employee.firstName+' '+employee.lastName"
-                (click)="removeEmployee(employee)">
+                [attr.aria-label]="'Archiwizuj użytkownika: '+employee.firstName+' '+employee.lastName"
+                [title]="'Archiwizuj użytkownika: '+employee.firstName+' '+employee.lastName"
+                (click)="archiveEmployee(employee)">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3" />
+                  <path d="M4 4h16v4H4zM5 8l1 12h12l1-12M9 12h6m-3-4v8m-3-3 3 3 3-3" />
                 </svg>
               </button>
             </div>
@@ -368,6 +389,7 @@
           <h2>{{employees.length?'Brak pasujących użytkowników':'Nie dodano jeszcze użytkowników'}}</h2>
           <p>{{employees.length?'Spróbuj użyć innej frazy.':'Dodaj użytkownika i przypisz mu dostęp do tabel.'}}</p>
         </div>
+        </ng-container>
       </section>
       <section *ngIf="workspaceMode==='audit'&&canAccess('archive.logs')" class="table-management-panel">
         <div class="management-toolbar"><div><strong>Aktywność</strong><span>{{auditRows.length}} zdarzeń · według dnia, użytkownika i okresu aktywności · limit 500 wyników</span></div></div>
@@ -637,14 +659,14 @@
         </section>
         <section class="employee-editor-section employee-account-actions">
           <h3>Odzyskiwanie dostępu</h3>
-          <p>Wydanie hasła tymczasowego kończy istniejące sesje. Nowe kody odzyskiwania użytkownik zobaczy po zalogowaniu.</p>
+          <p>Wydanie hasła tymczasowego unieważnia sesje i zastępuje dotychczasowe kody nowym jednorazowym zestawem.</p>
           <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="employeeAccountBusy" (click)="resetEmployeeCredentials(employee)">{{employee.login?'Resetuj hasło':'Wydaj dane logowania'}}</button>
           <button *ngIf="employee.otpEnabled" type="button" class="btn btn-sm btn-outline-secondary" [disabled]="employeeAccountBusy" (click)="resetEmployeeCredentials(employee,true)">Resetuj hasło i 2FA</button>
           <button *ngIf="employee.login" type="button" class="btn btn-sm btn-outline-secondary" [disabled]="employeeAccountBusy" (click)="renewEmployeeRecovery(employee)">Odnów kody odzyskiwania</button>
         </section>
         <section class="employee-editor-section employee-remove-section">
-          <div><h3>Usuń konto</h3><p>Użytkownik utraci możliwość logowania i dostęp do tabel.</p></div>
-          <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="employeeAccountBusy" (click)="removeEmployee(employee)">Usuń użytkownika</button>
+          <div><h3>Archiwizuj konto</h3><p>Użytkownik utraci możliwość logowania. Dane i uprawnienia pozostaną zachowane, a konto można będzie przywrócić.</p></div>
+          <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="employeeAccountBusy" (click)="archiveEmployee(employee)">Archiwizuj użytkownika</button>
         </section>
       </ng-container>
     </div>
@@ -724,7 +746,8 @@
       <strong>Zarządzanie Licencjami</strong>
       <ng-container *ngIf="accountHandoff as sheet;else recoverySheet">
         <dl><dt>Adres aplikacji</dt><dd>{{accessUrl}}</dd><dt>Login</dt><dd><code>{{sheet.login}}</code></dd><dt>Hasło tymczasowe</dt><dd><code>{{sheet.temporaryPassword}}</code></dd>
-          <dt>Ważne do</dt><dd>{{sheet.expiresAt|date:'dd.MM.yyyy HH:mm'}}</dd></dl>
+          <dt>Ważne do</dt><dd>{{sheet.expiresAt|date:'dd.MM.yyyy HH:mm'}}</dd>
+          <dt>Kody odzyskiwania</dt><dd><ul class="zl-recovery-codes"><li *ngFor="let code of sheet.recoveryCodes"><code>{{code}}</code></li></ul></dd></dl>
         <p>Przy pierwszym logowaniu ustaw własne hasło. Przekaż ten dokument bezpośrednio użytkownikowi.</p>
       </ng-container>
       <ng-template #recoverySheet><p>Przechowuj kody poza aplikacją. Użycie jednego kodu zastąpi cały zestaw.</p>

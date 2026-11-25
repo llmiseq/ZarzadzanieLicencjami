@@ -20,10 +20,13 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 | GET/PUT | `/auth/session-policy` | Limit bezczynności i wymaganie TOTP dla kont | Admin |
 | GET | `/auth/session` | Dane bieżącej sesji | Admin/User |
 | POST | `/auth/logout` | Unieważnienie sesji konta | Admin/User |
-| POST | `/auth/employees/{id}/reset` | Wydanie hasła tymczasowego | Admin |
+| POST | `/auth/employees/{id}/reset` | Wydanie hasła tymczasowego i jednorazowych kodów odzyskiwania | Admin |
 | POST | `/auth/employees/{id}/renew-recovery` | Odnowienie kodów przy następnym logowaniu | Admin |
 | GET | `/admin/password-reset-requests` | Oczekujące prośby o reset hasła | Admin |
-| POST | `/admin/password-reset-requests/{id}/resolve` | Oznaczenie prośby jako obsłużonej | Admin |
+| POST | `/admin/password-reset-requests/{id}/resolve` | Decyzja `handled` lub `rejected` wraz z wymaganym powodem | Admin |
+| GET | `/admin/employees/archive` | Lista zarchiwizowanych użytkowników | Admin |
+| POST | `/admin/employees/{id}/archive` | Archiwizacja konta i unieważnienie sesji | Admin |
+| POST | `/admin/employees/{id}/restore` | Przywrócenie konta z archiwum | Admin |
 | POST | `/tables/{id}/copy` | Kopiowanie struktury i opcjonalnie danych | Admin |
 | GET/PUT | `/tables/{id}/backups/settings` | Konfiguracja harmonogramu kopii tabeli | Admin |
 | GET/POST | `/tables/{id}/backups` | Lista kopii lub utworzenie nowej | Admin |

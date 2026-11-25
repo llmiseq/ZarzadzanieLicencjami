@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LicenseManager.Api.Services;
 
-public sealed record AccountHandoff(string Login, string TemporaryPassword, DateTimeOffset ExpiresAt);
+public sealed record AccountHandoff(string Login, string TemporaryPassword, DateTimeOffset ExpiresAt, string[] RecoveryCodes);
 
 public sealed class AccountService(AppDbContext db, IPasswordHasher<Account> hasher, IConfiguration configuration)
 {
@@ -53,8 +53,8 @@ public sealed class AccountService(AppDbContext db, IPasswordHasher<Account> has
         var until = DateTimeOffset.UtcNow.AddHours(24);
         account.PasswordHash = Hash(account, temporary);
         account.TemporaryUntil = until;
-        account.RecoveryHashes = "[]";
-        account.IssueRecoveryCodes = true;
+        // Show a fresh, one-time recovery-code set with every credential handoff.
+        var recoveryCodes = IssueCodes(account);
         account.PendingOtpKey = null;
         account.PendingOtpUntil = null;
         if (resetOtp)
@@ -63,7 +63,7 @@ public sealed class AccountService(AppDbContext db, IPasswordHasher<Account> has
             account.LastOtpStep = -1;
         }
         Revoke(account);
-        return new(account.Login, temporary, until);
+        return new(account.Login, temporary, until, recoveryCodes);
     }
 
     public static void Revoke(Account account)
@@ -105,8 +105,7 @@ public sealed class AccountService(AppDbContext db, IPasswordHasher<Account> has
         var expires = DateTimeOffset.UtcNow.AddHours(24);
         account.PasswordHash = Hash(account, password);
         account.TemporaryUntil = expires;
-        account.RecoveryHashes = "[]";
-        account.IssueRecoveryCodes = true;
+        var recoveryCodes = IssueCodes(account);
         account.OtpProtectedKey = null;
         account.PendingOtpKey = null;
         account.PendingOtpUntil = null;
@@ -114,7 +113,7 @@ public sealed class AccountService(AppDbContext db, IPasswordHasher<Account> has
         Revoke(account);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        return new(account.Login, password, expires);
+        return new(account.Login, password, expires, recoveryCodes);
     }
 
     public async Task BootstrapAsync(CancellationToken ct = default)

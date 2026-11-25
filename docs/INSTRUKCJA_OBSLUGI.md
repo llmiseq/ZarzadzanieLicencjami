@@ -2,7 +2,7 @@
 
 ## Konto
 
-1. Zaloguj się loginem i hasłem. Przy pierwszym logowaniu ustaw własne hasło i zapisz kody odzyskiwania.
+1. Zaloguj się danymi startowymi. Przy pierwszym logowaniu ustaw własne hasło, a otrzymane kody odzyskiwania zachowaj poza aplikacją.
 2. Jeśli nie pamiętasz hasła, wybierz **Nie pamiętam hasła**. Najpierw spróbuj użyć jednego z zapisanych kodów odzyskiwania. Jeśli ich nie masz, wyślij administratorowi prośbę o reset. Administrator zweryfikuje Twoją tożsamość i przekaże nowe hasło tymczasowe.
 3. W menu **Konto** możesz zmienić alias, hasło i sposób wyświetlania wartości logicznych. W panelu weryfikacji dwuskładnikowej dodasz TOTP przez kod QR lub ręcznie wpisany klucz. Możesz użyć Google Authenticator, Microsoft Authenticator albo innej aplikacji zgodnej z TOTP.
 4. Polecenie wylogowania znajdziesz w menu użytkownika w prawym górnym rogu. Dłuższa bezczynność kończy sesję.
@@ -18,11 +18,13 @@
 ## Administracja
 
 - **Zarządzanie → Zarządzaj tabelami** pozwala tworzyć i kopiować tabele, edytować strukturę i zarządzać kopiami pojedynczych tabel.
-- **Zarządzanie → Użytkownicy** otwiera katalog użytkowników. Kreator prowadzi przez profil, tabele, uprawnienia i podsumowanie. Dane logowania obsługujesz osobną akcją przy użytkowniku.
-- Prośby o reset hasła pojawiają się w katalogu użytkowników z licznikiem w menu. Po potwierdzeniu tożsamości otwórz dane logowania i wydaj hasło tymczasowe; następnie oznacz prośbę jako obsłużoną.
-- **Powiadomienia** zawierają również prośby o reset hasła. Administrator może ustawić ich kolor w ustawieniach powiadomień, przejść do katalogu użytkowników i obsłużyć reset.
+- **Zarządzanie → Użytkownicy** otwiera trzy osobne panele: katalog, prośby o reset i archiwum. Kreator prowadzi przez profil, tabele, uprawnienia i podsumowanie. Dane logowania obsługujesz osobną akcją przy użytkowniku.
+- Po potwierdzeniu tożsamości otwórz panel próśb. Możesz oznaczyć prośbę jako obsłużoną albo ją odrzucić; każda decyzja wymaga podania powodu i trafia do dziennika zdarzeń.
+- Reset danych logowania wydaje hasło tymczasowe oraz nowy zestaw kodów odzyskiwania. Skopiuj lub wydrukuj dokument i przekaż go użytkownikowi bezpiecznym kanałem. Dane nie będą dostępne po zamknięciu dokumentu.
+- Archiwizacja blokuje logowanie i unieważnia aktywne sesje, zachowując dane oraz uprawnienia. Konto można przywrócić w panelu **Archiwum**.
+- **Powiadomienia** zawierają również prośby o reset hasła. Administrator może ustawić ich kolor w ustawieniach powiadomień i przejść bezpośrednio do panelu próśb.
 - Gdy administrator włączy **Ustawienia → Ogólne → Kontakt z administratorem**, w menu pojawi się wewnętrzny system zgłoszeń. Użytkownicy mogą tworzyć wątki i odpowiadać, a administrator może sortować zgłoszenia, flagować ważne i przenosić je między statusami.
-- **Zarządzanie → Archiwum** udostępnia zapisane dokumenty oraz dziennik zdarzeń. W dzienniku można filtrować wyniki, zmieniać kolejność i eksportować dane.
+- **Zarządzanie → Archiwum** udostępnia zapisane dokumenty oraz dziennik zdarzeń. W dzienniku można filtrować wyniki, zmieniać kolejność i eksportować dane, w tym decyzje o prośbach, reset danych logowania oraz archiwizację i przywracanie kont.
 - W **Ustawieniach** znajdują się panele przechowywania, wyświetlania, powiadomień i bezpieczeństwa sesji. Dostęp do paneli zależy od roli i przydzielonych uprawnień.
 - **Bufor danych** pozwala przywrócić rekord lub cofnąć operację w okresie retencji. Wybierz tabelę i typ operacji, otwórz szczegóły i potwierdź akcję po sprawdzeniu wartości.
 - **Kopie zapasowe** udostępniają listę kopii, podgląd tabel, porównanie i odtwarzanie. Na wybranych akcjach aplikacja wymaga ręcznego wpisania kodu potwierdzenia.

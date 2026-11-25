@@ -831,6 +831,20 @@ body { font-size: 14px; line-height: 1.5; }
 .password-reset-request small, .password-reset-request span { color: var(--muted); }
 .password-reset-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .password-reset-note { font-size: .875rem; }
+.employee-admin-tabs { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface-muted); }
+.employee-admin-tabs button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; }
+.employee-admin-tabs button.active { border-color: var(--line); background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px #15223812; }
+.employee-admin-tabs button span { min-width: 22px; padding: 1px 6px; border-radius: 99px; background: var(--surface-muted); color: var(--muted); text-align: center; font-size: .78em; }
+.password-reset-decision { display: grid; flex: 1 0 100%; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-muted); }
+.password-reset-decision label { display: grid; gap: 6px; color: var(--muted); }
+.password-reset-decision>div { display: flex; justify-content: flex-end; gap: 8px; }
+.employee-archive-panel { display: grid; gap: 10px; padding: 16px; }
+.employee-archive-panel>header { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.employee-archive-panel h2,.employee-archive-panel p { margin: 0; }
+.employee-archive-panel header p { color: var(--muted); }
+.employee-archive-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.employee-archive-item>div { display: grid; gap: 3px; min-width: 0; }
+.employee-archive-item small { color: var(--muted); overflow-wrap: anywhere; }
 @media (max-width: 560px) { .password-reset-inbox > header, .password-reset-request { align-items: flex-start; flex-direction: column; } .password-reset-actions { justify-content: flex-start; } .auth-otp-input { letter-spacing: .48em; text-indent: .48em; } }
 .employee-delete-button { display: inline-grid; width: 34px; height: 34px; padding: 7px; place-items: center; }
 .employee-delete-button svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }

@@ -101,7 +101,7 @@ export class AppComponent implements OnInit, OnDestroy {
   employeeAccountBusy=false;
   employeePage=1;
   readonly employeePageSize=20;
-  draft:Record<string,unknown>={}; editingKey:unknown=null; originalRecord:Record<string,unknown>|null=null; pendingRecordChanges:{name:string;before:unknown;after:unknown;type:string}[]=[]; confirmingRecordChanges=false; employees:Employee[]=[]; passwordResetRequests:PasswordResetRequest[]=[]; employeeSearch=''; tableManagementSearch=''; auditSearch=''; employeeDraft:Partial<Employee>={firstName:'',lastName:'',department:'',position:'',description:'',extraFields:'{}',tableIds:[]}; auditRows:AuditItem[]=[]; activityDays:ActivityDay[]=[]; selectedAuditEvent:AuditItem|null=null; readonly permissionGroups=PERMISSION_GROUPS; currentPermissions:string[]=[]; simulatedAccess:{employee:string;employeeId:string;department:string;note:string;permissions:string[];tables:{tableId:string;tableName:string;total:number;columns:string[];rows:Record<string,unknown>[]}[]}|null=null; simulatingAccess=false;
+  draft:Record<string,unknown>={}; editingKey:unknown=null; originalRecord:Record<string,unknown>|null=null; pendingRecordChanges:{name:string;before:unknown;after:unknown;type:string}[]=[]; confirmingRecordChanges=false; employees:Employee[]=[]; archivedEmployees:Employee[]=[]; passwordResetRequests:PasswordResetRequest[]=[]; employeeSection:'users'|'requests'|'archive'='users'; requestDecision:{request:PasswordResetRequest;outcome:'handled'|'rejected'}|null=null; requestDecisionReason=''; employeeSearch=''; tableManagementSearch=''; auditSearch=''; employeeDraft:Partial<Employee>={firstName:'',lastName:'',department:'',position:'',description:'',extraFields:'{}',tableIds:[]}; auditRows:AuditItem[]=[]; activityDays:ActivityDay[]=[]; selectedAuditEvent:AuditItem|null=null; readonly permissionGroups=PERMISSION_GROUPS; currentPermissions:string[]=[]; simulatedAccess:{employee:string;employeeId:string;department:string;note:string;permissions:string[];tables:{tableId:string;tableName:string;total:number;columns:string[];rows:Record<string,unknown>[]}[]}|null=null; simulatingAccess=false;
   recordAttachments:RecordAttachment[]=[]; pendingRecordFiles:File[]=[]; pendingRecordLinks:{name:string;url:string}[]=[]; pendingRecordKey:unknown=null; attachmentPreviewUrl=''; attachmentPreviewName=''; attachmentsLoading=false; attachmentBusy=false; attachmentMessage=''; showResourceLinkForm=false; resourceLinkName=''; resourceLinkUrl='';
   manageSection:'tables'|'archive'='tables'; archiveConfigTableId=''; archiveSettings:ArchiveFieldRule[]=[]; archiveConfigLoading=false; archiveConfigDirty=false; archiveTableSearch='';
   viewSettings:TableViewSettings={activeColumnName:null,activeOnlyByDefault:false,visibleColumns:[],historyRelations:[]}; viewSettingsDraft:TableViewSettings={...this.viewSettings}; viewSettingsTableId=''; viewSettingsDirty=false; visibleColumnSelection:string[]|null=null; showOnlyActive=true; historyPreview:HistoryPreview|null=null; historyView:'tree'|'comparison'='comparison'; historySourceValues:Record<string,unknown>={}; historySourceTableId=''; historyResult:{sourceTable:string;sourceKey:string;groups:HistoryGroupResult[];truncated:boolean;visitedItems:number}|null=null;
@@ -774,7 +774,7 @@ export class AppComponent implements OnInit, OnDestroy {
   showNotificationSettings(){this.workspaceMode='notification-settings';}
   showTableManagement(){this.workspaceMode='manage';this.manageSection='tables';}
   showArchiveManagement(){this.workspaceMode='manage';this.manageSection='archive';}
-  showEmployees(){this.workspaceMode='employees';this.loadEmployees();}
+  showEmployees(section:'users'|'requests'|'archive'='users'){this.workspaceMode='employees';this.employeeSection=section;this.loadEmployees();}
   showAudit(){this.workspaceMode='audit';this.loadAudit();}
   showViewSettings(){this.workspaceMode='settings';this.viewSettingsTableId=this.selected?.id||this.tables[0]?.id||'';if(this.viewSettingsTableId)this.loadViewSettingsDraft(this.viewSettingsTableId);}
   showGeneralSettings(){this.settingsPanel='general';this.workspaceMode='general-settings';}
@@ -997,7 +997,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.loadAudit();
   }
 
-  operationLabel(operation:string){return ({READ:'odczytał dane',SEARCH:'wyszukał dane',EXPORT:'wyeksportował dane',ROW_CREATE:'dodał rekord',ROW_UPDATE:'edytował rekord',ROW_DELETE:'usunął rekord',ROW_BUFFER_RESTORE:'przywrócił wpis z bufora',AUTH_LOGIN:'zalogował się',AUTH_PASSWORD_CHANGE:'zmienił hasło',AUTH_2FA_ENABLED:'włączył 2FA',AUTH_2FA_DISABLED:'wyłączył 2FA',REPORT_CREATED:'utworzył dokument',REPORT_DELETED:'usunął dokument',AUDIT_PDF_EXPORT:'wyeksportował dziennik do PDF',ROW_ARCHIVE_BATCH:'zarchiwizował rekordy',ARCHIVE_CONFIG_CHANGE:'zmienił reguły archiwizacji',TABLE_CREATE:'utworzył tabelę',TABLE_UPDATE:'zmienił tabelę',TABLE_DELETE:'usunął tabelę',SCHEMA_ADD_COLUMN:'dodał kolumnę',SCHEMA_DROP_COLUMN:'usunął kolumnę',SCHEMA_RENAME_COLUMN:'zmienił nazwę kolumny',SCHEMA_CHANGE_TYPE:'zmienił typ kolumny',SCHEMA_COLUMN_PROPERTIES:'zmienił właściwości kolumny',SCHEMA_REORDER_COLUMNS:'zmienił kolejność kolumn',EMPLOYEE_CREATE:'dodał użytkownika',EMPLOYEE_ACCESS_CHANGE:'zmienił dostęp użytkownika'} as Record<string,string>)[operation]||operation;}
+  operationLabel(operation:string){return ({READ:'odczytał dane',SEARCH:'wyszukał dane',EXPORT:'wyeksportował dane',AUDIT_EXPORT:'wyeksportował dziennik do CSV',ROW_CREATE:'dodał rekord',ROW_UPDATE:'edytował rekord',ROW_DELETE:'usunął rekord',ROW_BUFFER_RESTORE:'przywrócił wpis z bufora',AUTH_LOGIN:'zalogował się',AUTH_PASSWORD_CHANGE:'zmienił hasło',AUTH_2FA_ENABLED:'włączył 2FA',AUTH_2FA_DISABLED:'wyłączył 2FA',REPORT_CREATED:'utworzył dokument',REPORT_DELETED:'usunął dokument',AUDIT_PDF_EXPORT:'wyeksportował dziennik do PDF',ROW_ARCHIVE_BATCH:'zarchiwizował rekordy',ARCHIVE_CONFIG_CHANGE:'zmienił reguły archiwizacji',TABLE_CREATE:'utworzył tabelę',TABLE_UPDATE:'zmienił tabelę',TABLE_DELETE:'usunął tabelę',SCHEMA_ADD_COLUMN:'dodał kolumnę',SCHEMA_DROP_COLUMN:'usunął kolumnę',SCHEMA_RENAME_COLUMN:'zmienił nazwę kolumny',SCHEMA_CHANGE_TYPE:'zmienił typ kolumny',SCHEMA_COLUMN_PROPERTIES:'zmienił właściwości kolumny',SCHEMA_REORDER_COLUMNS:'zmienił kolejność kolumn',EMPLOYEE_CREATE:'dodał użytkownika',EMPLOYEE_ACCESS_CHANGE:'zmienił dostęp użytkownika',EMPLOYEE_ARCHIVE:'przeniósł użytkownika do archiwum',EMPLOYEE_RESTORE:'przywrócił użytkownika z archiwum',EMPLOYEE_DELETE:'trwale usunął użytkownika',EMPLOYEE_CREDENTIAL_RESET:'zresetował dane logowania',EMPLOYEE_RECOVERY_RENEW:'wygenerował kody odzyskiwania',PASSWORD_RESET_REQUEST_CREATED:'wysłał prośbę o reset hasła',PASSWORD_RESET_REQUEST_HANDLED:'obsłużył prośbę o reset hasła',PASSWORD_RESET_REQUEST_REJECTED:'odrzucił prośbę o reset hasła',SUPPORT_MODULE_SETTING_CHANGE:'zmienił dostępność kontaktu z administratorem',SUPPORT_TICKET_CREATE:'utworzył zgłoszenie',SUPPORT_MESSAGE_REPLY:'wysłał odpowiedź w zgłoszeniu',SUPPORT_TICKET_STATE:'zmienił status lub flagę zgłoszenia'} as Record<string,string>)[operation]||operation;}
   auditSummary(event:AuditItem){const details=this.auditDetails(event);const prefix=this.operationLabel(event.operation);if(event.operation==='ROW_CREATE')return 'Dodano rekord';if(event.operation==='ROW_UPDATE')return 'Zmieniono rekord';if(event.operation==='ROW_DELETE')return 'Usunięto rekord';if(event.operation.startsWith('SCHEMA_')){const column=details&&typeof details==='object'?(details.column||details.oldName||details.name):null;return `${prefix}${column?` · kolumna: ${column}`:''}`;}if(event.operation==='TABLE_CREATE')return `Utworzono tabelę${event.tableName?` „${event.tableName}”`:''}`;if(event.operation==='TABLE_DELETE')return `Usunięto tabelę${event.tableName?` „${event.tableName}”`:''}`;if(event.operation==='TABLE_UPDATE')return `Zmieniono ustawienia tabeli${event.tableName?` „${event.tableName}”`:''}`;return `${prefix}${event.tableName?` · ${event.tableName}`:''}`;}
   auditFields(event:AuditItem):string[]{const details=this.auditDetails(event);return details&&typeof details==='object'&&Array.isArray(details.fields)?details.fields.map(String):[];}
   auditIcon(operation:string){if(operation.includes('DELETE')||operation==='TABLE_DELETE')return '−';if(operation.includes('CREATE'))return '+';if(operation==='SEARCH'||operation==='READ')return '⌕';if(operation==='EXPORT')return '⇩';if(operation.includes('UPDATE')||operation.includes('CHANGE'))return '✎';return '•';}
@@ -1140,7 +1140,7 @@ export class AppComponent implements OnInit, OnDestroy {
   removeRow(row:Record<string,unknown>){const key=this.keyColumn();if(!this.selected||!key||!confirm('Przenieść rekord do bufora odzyskiwania? Administrator może go przywrócić przez okres ustawiony w Ustawieniach → Bufor danych.'))return;if(!confirm('Potwierdź usunięcie. Po upływie okresu buforowania kopia zostanie automatycznie usunięta.'))return;this.api.deleteRow(this.selected.id,row[key.name]).subscribe({next:()=>{this.modal='';this.reviewRecord=null;this.ok('Rekord przeniesiono do bufora odzyskiwania.');this.loadRows();},error:e=>this.fail(e)});}
   openResourceValue(value:unknown){if(typeof value==='string'&&/^https:\/\//i.test(value))window.open(value,'_blank','noopener,noreferrer');}
   exportCsv(){if(!this.selected)return;this.api.export(this.selected.id,this.search,this.sort,this.descending,this.effectiveFilters(),this.filterLogic,this.viewSettings.activeOnlyByDefault&&!this.showOnlyActive).subscribe({next:blob=>{const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download=this.selected!.name+'.csv';anchor.click();URL.revokeObjectURL(url);this.ok('Eksport CSV został pobrany.');},error:e=>this.fail(e)});}
-  loadEmployees(){this.api.employees().subscribe({next:v=>this.employees=v,error:e=>this.fail(e)});this.loadPasswordResetRequests();}
+  loadEmployees(){this.api.employees().subscribe({next:v=>this.employees=v,error:e=>this.fail(e)});this.api.archivedEmployees().subscribe({next:v=>this.archivedEmployees=v,error:e=>this.fail(e)});this.loadPasswordResetRequests();}
   private loadPasswordResetRequests(){this.api.passwordResetRequests().subscribe({next:v=>this.passwordResetRequests=v,error:e=>this.fail(e)});}
   get employeePanel(){return this.employeeSteps[this.employeeStepIndex].id;}
   get employeeStepLabel(){return this.employeeSteps[this.employeeStepIndex].label;}
@@ -1285,12 +1285,11 @@ export class AppComponent implements OnInit, OnDestroy {
     if(employee)this.openEmployeeCredentials(employee);
   }
 
-  resolvePasswordResetRequest(request:PasswordResetRequest){
-    this.api.resolvePasswordResetRequest(request.id).subscribe({
-      next:()=>{this.passwordResetRequests=this.passwordResetRequests.filter(item=>item.id!==request.id);this.ok('Oznaczono prośbę jako obsłużoną.');},
-      error:error=>this.fail(error)
-    });
-  }
+  beginPasswordResetDecision(request:PasswordResetRequest,outcome:'handled'|'rejected'){this.requestDecision={request,outcome};this.requestDecisionReason='';}
+  cancelPasswordResetDecision(){this.requestDecision=null;this.requestDecisionReason='';}
+  submitPasswordResetDecision(){const decision=this.requestDecision;const reason=this.requestDecisionReason.trim();if(!decision||!reason||reason.length>1000)return;this.api.resolvePasswordResetRequest(decision.request.id,decision.outcome,reason).subscribe({next:()=>{this.passwordResetRequests=this.passwordResetRequests.filter(item=>item.id!==decision.request.id);this.cancelPasswordResetDecision();this.ok(decision.outcome==='handled'?'Oznaczono prośbę jako obsłużoną.':'Odrzucono prośbę.');},error:error=>this.fail(error)});}
+  archiveEmployee(employee:Employee){if(this.employeeAccountBusy||!confirm(`Przenieść konto ${employee.firstName} ${employee.lastName} do archiwum? Użytkownik utraci dostęp, a jego uprawnienia zostaną zachowane.`))return;this.employeeAccountBusy=true;this.api.archiveEmployee(employee.id).subscribe({next:()=>{this.employeeAccountBusy=false;this.loadEmployees();this.ok('Przeniesiono użytkownika do archiwum.');},error:error=>this.failEmployeeAction(error)});}
+  restoreEmployee(employee:Employee){if(this.employeeAccountBusy)return;this.employeeAccountBusy=true;this.api.restoreEmployee(employee.id).subscribe({next:()=>{this.employeeAccountBusy=false;this.loadEmployees();this.ok('Przywrócono użytkownika z archiwum.');},error:error=>this.failEmployeeAction(error)});}
 
   toggleEmployeeTableAccess(tableId:string){const current=this.employeeDraft.tableIds||[];const removing=current.includes(tableId);this.employeeDraft.tableIds=removing?current.filter(id=>id!==tableId):[...current,tableId];if(removing){const next={...this.employeeColumnDraft};delete next[tableId];this.employeeColumnDraft=next;}}
   employeeColumnChecked(tableId:string,columnName:string){if(!(this.employeeDraft.tableIds||[]).includes(tableId))return false;const explicit=this.employeeColumnDraft[tableId];return explicit===undefined||explicit.includes(columnName);}
@@ -1339,15 +1338,6 @@ export class AppComponent implements OnInit, OnDestroy {
     this.modal='';
     this.loadEmployees();
     this.ok(message);
-  }
-
-  removeEmployee(employee:Employee){
-    if(this.employeeAccountBusy||!confirm(`Usunąć konto: ${employee.firstName} ${employee.lastName}?`))return;
-    this.employeeAccountBusy=true;
-    this.api.removeEmployee(employee.id).subscribe({
-      next:()=>this.finishEmployeeSave('Usunięto konto użytkownika.'),
-      error:error=>this.failEmployeeAction(error)
-    });
   }
 
   loadAudit(){

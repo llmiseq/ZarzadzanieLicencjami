@@ -33,7 +33,7 @@ docker compose -f compose.single.yml down
 
 Przed aktualizacją zrób kopię trzech wolumenów. Polecenie `down` zachowuje wolumeny. Opcja `down -v` je kasuje. Śledź w logach start PostgreSQL, migracje, renderer PDF i zadania kopii. Gdy interfejs podaje identyfikator zgłoszenia, użyj go do znalezienia wpisu w logach serwera.
 
-Aby odzyskać konto administratora w wariancie jednokontenerowym, uruchom `docker compose -f compose.single.yml exec --user app app zl-api --reset-admin-account`. W wariancie wielokontenerowym użyj `docker compose exec backend dotnet LicenseManager.Api.dll --reset-admin-account`. Polecenie wydaje nowe dane tymczasowe oraz unieważnia dotychczasowe sesje, kody odzyskiwania i konfigurację TOTP tego konta. Do wydania pierwszego konta użyj argumentu `--create-admin-account`.
+Aby odzyskać konto administratora w wariancie jednokontenerowym, uruchom `docker compose -f compose.single.yml exec --user app app zl-api --reset-admin-account`. W wariancie wielokontenerowym użyj `docker compose exec backend dotnet LicenseManager.Api.dll --reset-admin-account`. Polecenie wydaje nowe dane tymczasowe, nowy zestaw kodów odzyskiwania oraz unieważnia dotychczasowe sesje, kody i konfigurację TOTP tego konta. Zapisz wszystkie dane z terminala w bezpiecznym miejscu. Do wydania pierwszego konta użyj argumentu `--create-admin-account`.
 
 ## Dane i przeniesienie istniejącej instalacji
 
