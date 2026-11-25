@@ -46,16 +46,7 @@
           <strong>{{selectedExportViewName}}</strong>
           <small>Filtry, wybrane pola i ustawienie aktywności</small>
         </div>
-        <button *ngIf="!exportViewNameOpen" type="button" class="btn btn-primary"
-                (click)="openExportViewName()">＋ Zapisz ten widok</button>
-        <form *ngIf="exportViewNameOpen" class="export-view-name-form" (ngSubmit)="saveExportView()">
-          <label for="new-export-view-name">Nazwa nowego widoku</label>
-          <div class="export-view-name-controls">
-            <input id="new-export-view-name" class="form-control" name="exportViewName"
-                   [(ngModel)]="exportViewName" maxlength="80" required>
-            <button type="submit" class="btn btn-primary" [disabled]="!exportViewName.trim()">＋ Zapisz ten widok</button>
-          </div>
-        </form>
+        <button type="button" class="btn btn-primary" (click)="saveExportView()">＋ Zapisz ten widok</button>
       </div>
       <div class="saved-view-list" *ngIf="savedViews.length;else noExportViews">
         <article *ngFor="let view of savedViews;let i=index" class="export-view-row"

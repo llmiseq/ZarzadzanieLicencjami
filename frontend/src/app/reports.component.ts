@@ -44,8 +44,6 @@ export class ReportsComponent implements OnInit,OnDestroy {
   savedViews:SavedView[]=[];
   selectedSavedViewId='';
   savedViewsOpen=false;
-  exportViewNameOpen=false;
-  exportViewName='';
   renamingExportViewId='';
   renamedExportViewName='';
   logic:'AND'|'OR'='AND';
@@ -119,15 +117,20 @@ export class ReportsComponent implements OnInit,OnDestroy {
   openExportViews(){this.loadSavedViews();this.savedViewsOpen=true;}
   closeExportViews(){
     this.savedViewsOpen=false;
-    this.exportViewName='';
-    this.exportViewNameOpen=false;
     this.cancelExportViewRename();
   }
-  openExportViewName(){this.exportViewName='';this.exportViewNameOpen=true;}
   chooseExportView(id:string){this.applySavedView(id);this.closeExportViews();}
   get selectedExportViewName(){return this.savedViews.find(view=>view.id===this.selectedSavedViewId)?.name||'Bieżący układ';}
   applySavedView(id:string){const view=this.savedViews.find(item=>item.id===id);if(!view)return;this.selectedSavedViewId=id;this.filters=structuredClone(view.filters||[]);this.logic=view.filterLogic||'AND';this.onlyCurrent=view.showOnlyActive;this.fields=(view.visibleColumns||[]).filter(name=>this.source?.columns.some(column=>column.name===name));this.auditSearch=view.search||'';this.auditSortBy=(['createdAt','actor','operation','tableName'].includes(view.sort)?view.sort:'createdAt') as typeof this.auditSortBy;this.auditDescending=view.descending;}
-  saveExportView(){if(!this.source||!this.exportViewName.trim())return;const view:SavedView={id:crypto.randomUUID(),name:this.exportViewName.trim().slice(0,80),search:this.auditSearch,sort:this.auditSortBy,descending:this.auditDescending,filters:structuredClone(this.filters),filterLogic:this.logic,visibleColumns:[...this.fields],showOnlyActive:this.onlyCurrent,pageSize:100};this.savedViews=[...this.savedViews,view];this.selectedSavedViewId=view.id;appPreferences.setItem(this.savedViewKey(),JSON.stringify(this.savedViews));this.exportViewName='';this.exportViewNameOpen=false;}
+  saveExportView(){
+    if(!this.source)return;
+    const name=window.prompt('Nazwa zapisanego widoku:');
+    if(!name?.trim())return;
+    const view:SavedView={id:crypto.randomUUID(),name:name.trim().slice(0,80),search:this.auditSearch,sort:this.auditSortBy,descending:this.auditDescending,filters:structuredClone(this.filters),filterLogic:this.logic,visibleColumns:[...this.fields],showOnlyActive:this.onlyCurrent,pageSize:100};
+    this.savedViews=[...this.savedViews,view];
+    this.selectedSavedViewId=view.id;
+    appPreferences.setItem(this.savedViewKey(),JSON.stringify(this.savedViews));
+  }
   startExportViewRename(view:SavedView){
     this.renamingExportViewId=view.id;
     this.renamedExportViewName=view.name;
