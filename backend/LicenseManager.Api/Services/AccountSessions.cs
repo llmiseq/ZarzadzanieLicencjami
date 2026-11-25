@@ -46,6 +46,8 @@ public sealed class AccountSessions(AppDbContext db)
         var minutes = policy?.SessionIdleMinutes ?? DefaultIdleMinutes;
         var requireOtp = policy?.RequireOtp ?? false;
         var cutoff = now.AddMinutes(-minutes);
+        // Wersja konta unieważnia wszystkie stare ciasteczka po zmianie danych logowania.
+        // Aktualna polityka może skrócić bezczynność wcześniej, niż wskazuje zapisany termin sesji.
         var result = await (from session in db.AccountSessions.AsNoTracking()
                             join account in db.Accounts.AsNoTracking() on session.AccountId equals account.Id
                             where session.Id == sessionId && account.Id == accountId && account.SessionVersion == version

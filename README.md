@@ -38,6 +38,13 @@ Dostępność modułów zmienisz w **Zarządzanie → Ustawienia → Moduły i k
 - [Bezpieczeństwo](docs/SECURITY.md)
 - [Historia zmian](docs/CHANGELOG.md)
 
+## Dla programistów
+
+- **Uprawnienia i widoczność.** API rozstrzyga dostęp na podstawie sesji, roli i grantów do tabel oraz kolumn. Widoczność modułu steruje obszarem roboczym. Ukrycie pozycji w menu nie zmienia uprawnień konta.
+- **Samouczek.** Tematy i pojedyncze kroki filtruje `tutorial.component.ts`. Ćwiczenia korzystają ze stanu menu, roli, grantów funkcji i informacji o dostępnych tabelach. Nowy krok administracyjny oznacz jako taki nawet wtedy, gdy należy do wspólnego tematu. Przy braku dostępnych lekcji nie ma ekranu zastępczego ani ramki.
+- **Ramka ćwiczeń.** `tutorial-preview.ts` odpowiada z pamięci na żądania próbnej wersji aplikacji. Parametry ramki określają widoczność interfejsu ćwiczenia. Żądania ramki nie trafiają do produkcyjnego API, a zapisane w niej preferencje nie nadpisują preferencji użytkownika.
+- **Zapis rekordów.** Kontroler pilnuje uprawnień, a `DynamicTableService` wykonuje zapytania do fizycznych tabel. Gdy operacja zapisuje migawkę bufora, blokada i transakcja wiążą stan rekordu z zapisanym wpisem. Szczegóły warstw i ścieżki do kodu są opisane w [architekturze](docs/ARCHITECTURE.md).
+
 ## Sprawdzanie zmian
 
 ```sh

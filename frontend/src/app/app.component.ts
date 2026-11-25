@@ -74,6 +74,9 @@ export class AppComponent implements OnInit, OnDestroy {
   // The workspace loads after the API confirms the current session.
   role=''; identity=''; employeeId=''; dark=appPreferences.getItem('zl-theme')==='dark'; loading=false; error=''; notice=''; modal=''; backupPreviewFile='';
   hiddenModules:string[]=[];
+  tutorialModulesReady=false;
+  tutorialPermissionsReady=false;
+  tutorialTablesReady=false;
   moduleEnabled(key:string){return !this.hiddenModules.includes(key);}
   // Kilka ekranów korzysta z jednego przełącznika Archiwum w menu.
   private moduleForWorkspace(mode:WorkspaceMode){
@@ -94,7 +97,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private activeWorkspace:WorkspaceMode='dashboard';
   get workspaceMode(){return this.activeWorkspace;}
   set workspaceMode(mode:WorkspaceMode){
-    if(!isTutorialPreview&&!this.moduleEnabled(this.moduleForWorkspace(mode)))return;
+    if(!this.moduleEnabled(this.moduleForWorkspace(mode)))return;
+    if(isTutorialPreview&&!this.canOpenTutorialWorkspace(mode))return;
     if(this.activeWorkspace==='account'&&mode!=='account')this.clearAccountForms();
     this.activeWorkspace=mode;
   }
@@ -320,7 +324,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   openAccount(panel:AccountPanel='overview'){
-    if((!isTutorialPreview&&!this.moduleEnabled('account'))||this.accountActionBusy||(this.workspaceMode==='account'&&this.accountPanel===panel))return;
+    if(!this.moduleEnabled('account')||this.accountActionBusy||(this.workspaceMode==='account'&&this.accountPanel===panel))return;
     this.workspaceMode='account';
     this.modal='';
     this.accountPanel=panel;
@@ -568,13 +572,30 @@ export class AppComponent implements OnInit, OnDestroy {
 
   private refreshSupportUnreadCount(){if(this.role!=='Admin')return;this.api.supportUnreadCount().subscribe({next:value=>this.supportUnreadCount=value.count,error:()=>{}});}
 
+  // Menu i wejście z adresu ramki przechodzą przez tę samą kontrolę ekranu.
+  private canOpenTutorialWorkspace(mode:WorkspaceMode):boolean{
+    if(mode==='support'||mode==='support-archive')return this.supportEnabled&&(mode==='support'||this.isAdmin);
+    if(this.isAdmin)return true;
+    switch(mode){
+      case 'dashboard': case 'browse': case 'account': case 'unavailable': return true;
+      case 'notifications': return this.canAccess('notifications.view');
+      case 'reports': return this.canExport;
+      case 'audit': return this.canAccess('archive.logs');
+      case 'buffer': return this.canAccess('records.restore');
+      case 'backups': return ['backups.preview','backups.download','backups.restore.upload','backups.restore.saved'].some(permission=>this.canAccess(permission));
+      case 'archive': case 'archive-home':
+        return ['archive.documents','archive.documents.preview','archive.documents.download','archive.logs'].some(permission=>this.canAccess(permission));
+      default: return false;
+    }
+  }
+
   readonly isTutorialPreview=isTutorialPreview;
 
   // Ramka otwiera właściwy ekran na podstawie kroku wybranego w samouczku.
   private openTutorialWorkspace(){
     switch(tutorialPreviewView){
       case 'browse': this.showBrowse(); break;
-      case 'edit': this.showBrowse(); this.recordEditMode=true; break;
+      case 'edit': this.showBrowse(); this.recordEditMode=this.canAccess('records.edit'); break;
       case 'account': this.openAccount(); break;
       case 'account-display': this.openAccount('display'); break;
       case 'modules': this.showSettingsHome(); this.openSettingsCategory('contact'); break;
@@ -582,11 +603,14 @@ export class AppComponent implements OnInit, OnDestroy {
       case 'employees': this.showEmployees(); break;
       case 'settings': this.showSettingsHome(); break;
       case 'manage': this.showTableManagement(); break;
+      case 'manage-archive': this.showArchiveManagement(); break;
       case 'notifications': this.workspaceMode='notifications'; break;
       case 'notification-settings': this.showNotificationSettings(); break;
       case 'reports': this.workspaceMode='reports'; break;
       case 'archive': this.showAdminArchive(); break;
       case 'audit': this.showAudit(); break;
+      case 'unavailable': this.workspaceMode='unavailable'; break;
+      case 'dashboard': this.showDashboard(); break;
     }
     const track=(event:Event)=>{
       const target=event.target instanceof Element?event.target.closest<HTMLElement>('[data-tutorial-target]'):null;
@@ -767,7 +791,7 @@ export class AppComponent implements OnInit, OnDestroy {
   canManageTableStructure(permission:string){return this.isAdmin||this.currentPermissions.includes('tables.structure')||this.currentPermissions.includes(permission);}
   get canViewTableStructure(){return this.isAdmin||this.canAccess('tables.structure')||['tables.columns.add','tables.columns.delete','tables.columns.reorder','tables.columns.rename','tables.columns.type','tables.columns.properties'].some(permission=>this.canAccess(permission));}
   get canExport(){return ['export.csv','export.pdf','export.expert','archive.logs'].some(permission=>this.canAccess(permission));}
-  loadCurrentAccess(){if(this.isAdmin){this.currentPermissions=[];this.loadDashboardActivity();return;}this.api.currentAccess().subscribe({next:value=>{this.currentPermissions=value.permissions||[];this.ensureAvailableWorkspace();this.loadDashboardActivity();if(this.workspaceMode==='reports'&&!this.canExport||this.workspaceMode==='notifications'&&!this.canAccess('notifications.view')||this.workspaceMode==='audit'&&!this.canAccess('archive.logs')||this.workspaceMode==='archive'&&!this.canAccess('archive.documents.preview')&&!this.canAccess('archive.documents.download')&&!this.canAccess('archive.documents')&&!this.canAccess('archive.logs'))this.showBrowse();},error:()=>{this.currentPermissions=[];this.dashboardActivity=[];}});}
+  loadCurrentAccess(){if(this.isAdmin){this.currentPermissions=[];this.tutorialPermissionsReady=true;this.loadDashboardActivity();return;}this.api.currentAccess().subscribe({next:value=>{this.currentPermissions=value.permissions||[];this.tutorialPermissionsReady=true;this.ensureAvailableWorkspace();this.loadDashboardActivity();if(this.workspaceMode==='reports'&&!this.canExport||this.workspaceMode==='notifications'&&!this.canAccess('notifications.view')||this.workspaceMode==='audit'&&!this.canAccess('archive.logs')||this.workspaceMode==='archive'&&!this.canAccess('archive.documents.preview')&&!this.canAccess('archive.documents.download')&&!this.canAccess('archive.documents')&&!this.canAccess('archive.logs'))this.showBrowse();},error:()=>{this.currentPermissions=[];this.dashboardActivity=[];}});}
   private get employeePermissionIds():string[]{
     try{
       const ids:unknown=JSON.parse(this.employeeDraft.permissionsJson||'[]');
@@ -784,7 +808,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private sidebarPreferenceKey(){return `zl-sidebar-collapsed:${this.employeeId||`${this.role}:${this.identity}`}`;}
   toggleSidebar(){this.sidebarCollapsed=!this.sidebarCollapsed;appPreferences.setItem(this.sidebarPreferenceKey(),String(this.sidebarCollapsed));}
   toggleTableList(){this.tableListCollapsed=!this.tableListCollapsed;appPreferences.setItem('zl-table-list-collapsed',String(this.tableListCollapsed));}
-  loadTables(){this.error='';this.api.tables().subscribe({next:t=>{this.tables=t;if(this.selected){this.selected=t.find(x=>x.id===this.selected!.id)||null;}if(!t.length){this.selected=null;this.data=null;this.filters=[];this.filterDrafts=[];}if(!this.selected&&t.length)this.selectTable(t[0]);},error:e=>this.fail(e)});}
+  loadTables(){this.error='';this.api.tables().subscribe({next:t=>{this.tables=t;this.tutorialTablesReady=true;if(this.selected){this.selected=t.find(x=>x.id===this.selected!.id)||null;}if(!t.length){this.selected=null;this.data=null;this.filters=[];this.filterDrafts=[];}if(!this.selected&&t.length)this.selectTable(t[0]);},error:e=>this.fail(e)});}
   selectTable(table:ManagedTable,preserveNotificationRecord=false){if(!preserveNotificationRecord)this.notificationRecordKey=null;this.selected=table;this.page=1;this.filters=[];this.filterDrafts=[];this.sort='';this.descending=false;this.search='';this.selectedSavedViewId='';this.loadSavedViews(table.id);this.visibleColumnSelection=null;this.viewSettings={activeColumnName:null,activeOnlyByDefault:false,visibleColumns:table.columns.map(column=>column.name),historyRelations:[]};this.showOnlyActive=false;this.api.viewSettings(table.id).subscribe({next:settings=>{if(this.selected?.id!==table.id)return;this.viewSettings=settings;this.visibleColumnSelection=this.isAdmin?null:settings.personalVisibleColumns??null;this.showOnlyActive=settings.activeOnlyByDefault;this.loadRows();},error:()=>this.loadRows()});}
   private restoredTableId:string|null=null;
   refreshRestoredTable(tableId:string){if(this.selected?.id===tableId)this.restoredTableId=tableId;}
@@ -796,6 +820,17 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
   showDashboard(){this.workspaceMode='dashboard';this.modal='';this.loadDashboardActivity();}
+  showTutorial(){
+    // Konto mogło dostać inne uprawnienia od czasu zalogowania. Ramka poczeka na aktualny stan.
+    this.tutorialModulesReady=false;
+    this.tutorialPermissionsReady=false;
+    this.tutorialTablesReady=false;
+    this.workspaceMode='tutorial';
+    this.modal='';
+    this.refreshModuleSettings();
+    this.loadCurrentAccess();
+    this.loadTables();
+  }
   private dashboardPreferenceKey(){return `zl-dashboard-cards:${this.role}:${this.employeeId||this.identity}`;}
   loadDashboardPreferences(){try{this.dashboardCards={tables:true,notifications:true,activity:true,...JSON.parse(appPreferences.getItem(this.dashboardPreferenceKey())||'{}')};}catch{this.dashboardCards={tables:true,notifications:true,activity:true};}}
   toggleDashboardCard(card:'tables'|'notifications'|'activity'){this.dashboardCards[card]=!this.dashboardCards[card];appPreferences.setItem(this.dashboardPreferenceKey(),JSON.stringify(this.dashboardCards));}
@@ -837,12 +872,12 @@ export class AppComponent implements OnInit, OnDestroy {
       this.passwordResetRequestsEnabled=value.passwordResetRequestsEnabled;
       this.employeeArchiveEnabled=value.employeeArchiveEnabled;
       this.hiddenModules=value.hiddenModules??[];
+      this.tutorialModulesReady=true;
       this.ensureAvailableWorkspace();
       if(this.isAdmin)this.loadPasswordResetRequests();
     },error:()=>{}});
   }
   private ensureAvailableWorkspace(){
-    if(isTutorialPreview)return;
     if(this.moduleEnabled(this.moduleForWorkspace(this.workspaceMode))&&this.workspaceMode!=='unavailable')return;
     this.modal='';
     this.workspaceMode=this.availableWorkspace();

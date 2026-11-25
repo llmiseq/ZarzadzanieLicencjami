@@ -153,6 +153,8 @@ export class SupportComponent implements OnChanges, OnDestroy {
  }
 
  // Keep saves in order when the administrator changes several settings quickly.
+ // W trakcie zapisu przechowujemy najnowszą pełną konfigurację. Starsza odpowiedź
+ // nie nadpisuje pól, które administrator zmienił w międzyczasie.
  private persistSettings(){
   if(this.configSaving||!this.pendingSettings)return;
   const settings=this.pendingSettings;

@@ -17,6 +17,7 @@
     </nav>
   </aside>
 
+  @if (lesson && step) {
   <article class="guide-content" aria-labelledby="guide-topic-title">
     <header class="guide-task-head">
       <h2 id="guide-topic-title">{{lesson.title}}</h2>
@@ -25,10 +26,10 @@
     <div class="guide-workspace" [class.guide-expanded]="practiceExpanded">
       <div class="guide-instructions">
         <div class="guide-instruction-body">
-          <div *ngIf="lesson.steps.length>1" class="visually-hidden" role="progressbar" aria-label="Postęp instrukcji"
+          <div *ngIf="steps.length>1" class="visually-hidden" role="progressbar" aria-label="Postęp instrukcji"
             [attr.aria-valuenow]="verticalProgress" [attr.aria-valuetext]="step[0]"></div>
           <ol class="guide-step-list" aria-label="Kroki instrukcji">
-            @for (item of lesson.steps; track $index) {
+            @for (item of steps; track $index) {
               <li [class.step-complete]="$index<currentIndex" [class.step-current]="$index===currentIndex">
                 <button type="button" (click)="goToStep($index)" [attr.aria-current]="$index===currentIndex?'step':null">
                   <span class="guide-step-dot" aria-hidden="true">{{ $index < currentIndex ? '✓' : '' }}</span>
@@ -39,10 +40,10 @@
           </ol>
           <p class="guide-step-instruction" aria-live="polite">{{step[1]}}</p>
         </div>
-        <footer *ngIf="lesson.steps.length>1">
+        <footer *ngIf="steps.length>1">
           <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="currentIndex===0" (click)="goToStep(currentIndex-1)">Wstecz</button>
-          <button type="button" class="btn btn-sm btn-primary" (click)="goToStep(currentIndex+1===lesson.steps.length?0:currentIndex+1)">
-            {{currentIndex+1===lesson.steps.length?'Od początku':'Dalej'}}
+          <button type="button" class="btn btn-sm btn-primary" (click)="goToStep(currentIndex+1===steps.length?0:currentIndex+1)">
+            {{currentIndex+1===steps.length?'Od początku':'Dalej'}}
           </button>
         </footer>
       </div>
@@ -69,4 +70,7 @@
       </section>
     </div>
   </article>
+  } @else {
+    <p class="hint-box" role="status">{{accessReady?'Brak tematów dostępnych dla tego konta.':'Sprawdzam dostępność tematów…'}}</p>
+  }
 </div>

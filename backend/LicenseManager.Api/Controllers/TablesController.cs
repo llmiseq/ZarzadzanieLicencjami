@@ -401,6 +401,8 @@ public sealed class TablesController(DynamicTableService tables, AuditService au
         var table = await tables.GetTable(id, ct);
         await using (var transaction = await db.Database.BeginTransactionAsync(ct))
         {
+            // Blokada wiersza spina odczyt, zapis i migawkę. Bufor potrzebuje pełnych wartości z bazy,
+            // choć sam zapis nadal respektuje uprawnienia do kolumn przekazane w UpdateAsync.
             var before = await tables.ReadByKeyAsync(id, key, null, true, ct, lockRow: true);
             if (before.Items.FirstOrDefault() is not { } oldRow) return NotFound();
             await tables.UpdateAsync(id, key, values, EmployeeId, IsAdmin, ct);
@@ -549,6 +551,8 @@ public sealed class TablesController(DynamicTableService tables, AuditService au
         await using (var transaction = await db.Database.BeginTransactionAsync(ct))
         {
             var beforeRows = new Dictionary<string, Dictionary<string, object?>>(StringComparer.Ordinal);
+            // Pary mogą przyjść w różnej kolejności. Zakładamy blokady według klucza, żeby paczki
+            // z tymi samymi wierszami nie zajmowały ich w odwrotnej kolejności.
             foreach (var archiveItem in items.OrderBy(item => item.Key, StringComparer.Ordinal))
             {
                 var current = await tables.ReadByKeyAsync(id, archiveItem.Key, null, true, ct, lockRow: true);

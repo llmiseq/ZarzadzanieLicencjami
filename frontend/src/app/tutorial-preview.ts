@@ -6,7 +6,13 @@ export const tutorialPreviewPath = '/tutorial-preview';
 const previewParams = new URLSearchParams(window.location.search);
 export const isTutorialPreview = window.location.pathname === tutorialPreviewPath && window.parent !== window;
 export const tutorialPreviewView = isTutorialPreview ? previewParams.get('view') : null;
+// Parametry wejściowe ustawiają widoczność atrapy. API produkcyjne uwierzytelnia własną sesję.
 const isDemoAdmin = previewParams.get('role') === 'admin';
+const previewHasTables = previewParams.get('tables') === '1';
+const hiddenAtStart = previewParams.getAll('hidden');
+const supportAtStart = previewParams.get('support') === '1';
+const resetsAtStart = previewParams.get('resets') === '1';
+const employeeArchiveAtStart = previewParams.get('employeeArchive') === '1';
 
 const temporaryPreferences = new Map<string, string>();
 if (isTutorialPreview && previewParams.get('theme') === 'dark') temporaryPreferences.set('zl-theme','dark');
@@ -44,8 +50,8 @@ const viewSettings: TableViewSettings = {
 // Każda ramka samouczka ma własne dane. Odświeżenie ćwiczenia je resetuje.
 const demoTopics = [{name:'Dostęp do danych',enabled:true},{name:'Pytanie o raport',enabled:true}];
 const moduleSettings = {
-  enabled:true, passwordResetRequestsEnabled:true, employeeArchiveEnabled:true,
-  hiddenModules:[] as string[], maxAccounts:null, archiveRetentionDays:180, topics:demoTopics
+  enabled:supportAtStart, passwordResetRequestsEnabled:resetsAtStart, employeeArchiveEnabled:employeeArchiveAtStart,
+  hiddenModules:[...hiddenAtStart], maxAccounts:null, archiveRetentionDays:180, topics:demoTopics
 };
 type DemoMessage = {id:string; body:string; createdAt:string; author:string; isAdmin:boolean};
 type DemoTicket = {
@@ -76,10 +82,19 @@ export const tutorialPreviewApi: HttpInterceptorFn = request => {
   const ticketRoute=path.match(/\/support\/tickets\/([^/]+)(\/messages)?$/);
   const ticket=ticketRoute&&tickets.find(item=>item.id===ticketRoute[1]);
   const now=new Date().toISOString();
+  const forbidden=()=>throwError(()=>new HttpErrorResponse({status:403,error:{message:'Ta funkcja jest niedostępna w ćwiczeniu.'}}));
+  if(!isDemoAdmin&&(path.includes('/admin/employees')||path.includes('/auth/employees')
+      ||path.includes('/admin/password-reset-requests')||path.endsWith('/support/settings')))return forbidden();
+  if(!moduleSettings.enabled&&(path.endsWith('/support/tickets')||ticketRoute))return forbidden();
   if (request.method==='POST'&&path.endsWith('/auth/activity')) return respond(sessionDeadlines());
   if (request.method!=='GET') {
     if (path.endsWith('/support/settings')&&request.method==='PUT'&&isDemoAdmin) {
       Object.assign(moduleSettings,request.body);
+      // Ćwiczenie zapisuje własny stan, ale nie rozszerza widoczności względem konta otwierającego ramkę.
+      moduleSettings.hiddenModules=[...new Set([...hiddenAtStart,...moduleSettings.hiddenModules])];
+      moduleSettings.enabled&&=supportAtStart;
+      moduleSettings.passwordResetRequestsEnabled&&=resetsAtStart;
+      moduleSettings.employeeArchiveEnabled&&=employeeArchiveAtStart;
       return respond(null);
     }
     if (path.endsWith('/support/tickets')&&request.method==='POST') {
@@ -167,9 +182,9 @@ export const tutorialPreviewApi: HttpInterceptorFn = request => {
       &&(topic==='all'||item.topic===topic)));
   }
   if (ticket) return respond(ticket);
-  if (path.endsWith('/admin/employees/archive')) return respond(archivedEmployees);
-  if (path.endsWith('/admin/password-reset-requests')) return respond(pendingResets);
-  if (path.endsWith('/admin/password-reset-requests/history')) return respond(resetHistory);
+  if (path.endsWith('/admin/employees/archive')) return respond(moduleSettings.employeeArchiveEnabled?archivedEmployees:[]);
+  if (path.endsWith('/admin/password-reset-requests')) return respond(moduleSettings.passwordResetRequestsEnabled?pendingResets:[]);
+  if (path.endsWith('/admin/password-reset-requests/history')) return respond(moduleSettings.passwordResetRequestsEnabled?resetHistory:[]);
 
   if (path.endsWith('/auth/session')) return respond({
     ...sessionDeadlines(), login:isDemoAdmin?'administrator':'annanowak',
@@ -184,7 +199,7 @@ export const tutorialPreviewApi: HttpInterceptorFn = request => {
   if (path.endsWith('/admin/employees')) return respond(employees);
   if (path.endsWith('/admin/audit')) return respond({items:[],total:0});
   if (path.endsWith('/admin/documents/retention')) return respond({defaultDays:null,tables:[]});
-  if (path.endsWith('/tables')) return respond(tables);
+  if (path.endsWith('/tables')) return respond(previewHasTables?tables:[]);
   if (path.endsWith('/view-settings')) return respond(viewSettings);
   if (path.includes(`/tables/${tableId}/record/`)) {
     const key=Number(path.split('/').at(-1));

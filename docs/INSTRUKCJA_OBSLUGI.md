@@ -13,7 +13,7 @@
 - Tryby **Przegląd** i **Edycja** pozwalają oglądać i modyfikować dane. Dostępne akcje zależą od uprawnień do tabeli, kolumn i funkcji.
 - **Historia zmian**, **Aktywność rekordu** i **Zasoby** pokazują dostępne powiązania, zdarzenia i pliki dla rekordu.
 - **Powiadomienia** pokazują rekordy i zdarzenia spełniające skonfigurowane reguły. **Eksport danych** udostępnia CSV oraz raporty PDF, w tym raport łączący tabele.
-- **Samouczek** zawiera instrukcje i ćwiczenia na przykładowych danych. W sekcji administracji znajdziesz konfigurację modułów, obsługę rozmów oraz katalog i prośby użytkowników. „Od nowa” przywraca dane początkowe ćwiczenia.
+- **Samouczek** zawiera instrukcje i ćwiczenia na przykładowych danych. W sekcji administracji znajdziesz konfigurację modułów, obsługę rozmów oraz katalog i prośby użytkowników. Zakres tematów i kroków zależy od modułów i uprawnień konta. „Od nowa” przywraca dane początkowe ćwiczenia.
 
 W **Ustawienia konta → Wyświetlanie** wybierz tekst lub ikony przycisków akcji. Preferencja jest zapisana dla konta w tej przeglądarce.
 

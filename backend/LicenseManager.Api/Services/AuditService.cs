@@ -15,6 +15,8 @@ public sealed class AuditService(AppDbContext db, IHttpContextAccessor context, 
         if (string.IsNullOrWhiteSpace(actor) && context.HttpContext?.User.IsInRole("Admin") == true) actor = "role:Admin";
         var auditEvent = new AuditEvent { Actor = string.IsNullOrWhiteSpace(actor) ? null : actor, Operation = operation, TableName = table, Details = JsonSerializer.Serialize(details ?? new { }) };
         db.AuditEvents.Add(auditEvent);
+        // Ten DbContext należy do bieżącego żądania. SaveChanges zapisze też zmiany wywołującego,
+        // a przy otwartej transakcji wpis i operacja zostaną zatwierdzone razem.
         try { await db.SaveChangesAsync(ct); }
         catch (Exception ex)
         {

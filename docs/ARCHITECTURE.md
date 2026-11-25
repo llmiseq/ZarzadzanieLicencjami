@@ -27,4 +27,4 @@ Migracje EF Core są wykonywane przy uruchomieniu API. Szczegóły startu i prze
 
 - Zmiany formularza lub widoku zacznij od komponentu Angulara. Kontrakty HTTP dla wspólnych ekranów są w `api.service.ts`. Komponenty z własnym API, takie jak kontakt, deklarują swoje żądania obok widoku.
 - Przy zmianie zapisu najpierw znajdź kontroler danego endpointu. Operacje współdzielone są w `Services`. Zachowanie schematu w istniejącej instalacji zmienia kolejna migracja EF Core.
-- Ekrany ćwiczeń wybierane są w `tutorial.component.ts` i otwierane przez `openTutorialWorkspace`. Dane i obsługiwane akcje ćwiczeń są w `tutorial-preview.ts`. Po odświeżeniu ramka zaczyna od danych początkowych.
+- Ekrany ćwiczeń wybierane są w `tutorial.component.ts` i otwierane przez `openTutorialWorkspace`. Dane i obsługiwane akcje ćwiczeń są w `tutorial-preview.ts`. Lista i kroki są filtrowane po roli, grantach i widoczności modułów. Po odświeżeniu ramka zaczyna od danych początkowych oraz ustawień widoczności przekazanych przez aplikację.
