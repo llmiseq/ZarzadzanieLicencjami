@@ -3,10 +3,23 @@
     <header class="zl-auth-brand"><span class="brand-mark" aria-hidden="true">ZL</span><h1>Zarządzanie Licencjami</h1></header>
     <p *ngIf="sessionLoading" role="status">Sprawdzam sesję…</p>
     <ng-container *ngIf="!sessionLoading">
-      <h2>{{recoveryMode?'Odzyskaj dostęp':newPasswordRequired?'Ustaw własne hasło':'Zaloguj się'}}</h2>
-      <label>Login<input class="form-control" name="login" autocomplete="username" [(ngModel)]="loginName" [readOnly]="newPasswordRequired||otpRequired" maxlength="80" required></label>
-      <label>{{recoveryMode?'Kod odzyskiwania':newPasswordRequired?'Hasło tymczasowe':'Hasło'}}
-        <input class="form-control" name="secret" type="password" [attr.autocomplete]="recoveryMode?'off':'current-password'" [(ngModel)]="loginSecret" [readOnly]="newPasswordRequired||otpRequired" maxlength="256" required>
+      <h2>{{recoveryHelp?'Odzyskaj dostęp':recoveryMode?'Użyj kodu odzyskiwania':newPasswordRequired?'Ustaw własne hasło':'Zaloguj się'}}</h2>
+      <label *ngIf="!newPasswordRequired">Login<input class="form-control" name="login" autocomplete="username" [(ngModel)]="loginName" [readOnly]="otpRequired" maxlength="80" required></label>
+      <ng-container *ngIf="recoveryHelp;else signInFields">
+        <div class="auth-recovery-help">
+          <p>Jeśli zachowałeś kody odzyskiwania, użyj jednego z nich, aby zalogować się i ustawić nowe hasło.</p>
+          <button type="button" class="btn btn-primary" (click)="useRecoveryCode()">Mam kod odzyskiwania</button>
+          <div class="auth-reset-request">
+            <strong>Nie mam kodu odzyskiwania</strong>
+            <p>Wyślij prośbę do administratora o wydanie nowego hasła tymczasowego. Administrator musi przekazać je Tobie bezpiecznym kanałem.</p>
+            <button type="button" class="btn btn-outline-primary" (click)="requestPasswordReset()" [disabled]="passwordResetBusy||!!passwordResetMessage||!loginName.trim()">{{passwordResetBusy?'Wysyłanie…':passwordResetMessage?'Prośba wysłana':'Poproś administratora o reset hasła'}}</button>
+            <p *ngIf="passwordResetMessage" class="alert alert-success" role="status">{{passwordResetMessage}}</p>
+          </div>
+        </div>
+      </ng-container>
+      <ng-template #signInFields>
+      <label *ngIf="!otpRequired">{{recoveryMode?'Kod odzyskiwania':newPasswordRequired?'Hasło tymczasowe':'Hasło'}}
+        <input class="form-control" name="secret" type="password" [attr.autocomplete]="recoveryMode?'off':newPasswordRequired?'current-password':'current-password'" [(ngModel)]="loginSecret" [readOnly]="newPasswordRequired||otpRequired" maxlength="256" required>
       </label>
       <ng-container *ngIf="newPasswordRequired">
         <p>Użyj co najmniej 15 znaków. Możesz wkleić hasło z menedżera haseł.</p>
@@ -15,16 +28,26 @@
       </ng-container>
       <ng-container *ngIf="otpRequired">
         <div *ngIf="otpEnrollmentKey" class="zl-otp-enrollment">
-          <p>Zeskanuj kod QR w aplikacji uwierzytelniającej lub wpisz klucz ręcznie.</p>
+          <p>Zeskanuj kod w aplikacji Google Authenticator lub Microsoft Authenticator. Możesz też wpisać klucz ręcznie.</p>
           <img *ngIf="otpEnrollmentQr" [src]="otpEnrollmentQr" alt="Kod QR do konfiguracji 2FA" width="190" height="190">
           <code>{{otpEnrollmentKey}}</code>
         </div>
-        <label>Kod z aplikacji uwierzytelniającej<input class="form-control" name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" [(ngModel)]="otpCode" required></label>
+        <section class="auth-otp-card" aria-labelledby="login-otp-title">
+          <span class="auth-otp-lock" aria-hidden="true">◈</span>
+          <div><h3 id="login-otp-title">Potwierdź logowanie</h3><p>Wpisz 6-cyfrowy kod z Google Authenticator, Microsoft Authenticator lub innej aplikacji TOTP. Jeśli nie masz jeszcze aplikacji, pobierz ją z oficjalnego sklepu.</p></div>
+          <label>Kod weryfikacyjny
+            <input class="form-control auth-otp-input" name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" [ngModel]="otpCode" (ngModelChange)="setOtpCode($event)" required>
+          </label>
+          <small>Kod odświeża się co kilkadziesiąt sekund. Jeśli nie masz dostępu do aplikacji, wróć i użyj kodu odzyskiwania.</small>
+        </section>
       </ng-container>
+      </ng-template>
       <p *ngIf="authError" class="alert alert-danger" role="alert">{{authError}}</p>
-      <button class="btn btn-primary" type="submit" [disabled]="authBusy">{{otpRequired?'Potwierdź kod':newPasswordRequired?'Zapisz hasło':recoveryMode?'Kontynuuj odzyskiwanie':'Zaloguj się'}}</button>
-      <button class="btn btn-link zl-auth-alternative" type="button" (click)="changeLoginMode()" [disabled]="authBusy">{{recoveryMode?'Wróć do logowania':'Użyj kodu odzyskiwania'}}</button>
-      <details *ngIf="!newPasswordRequired&&!otpRequired&&!recoveryMode" class="zl-auth-help">
+      <button *ngIf="!recoveryHelp" class="btn btn-primary" type="submit" [disabled]="authBusy">{{otpRequired?'Potwierdź kod':newPasswordRequired?'Zapisz hasło':recoveryMode?'Kontynuuj odzyskiwanie':'Zaloguj się'}}</button>
+      <button *ngIf="recoveryHelp" class="btn btn-link zl-auth-alternative" type="button" (click)="recoveryHelp=false">Wróć do logowania</button>
+      <button *ngIf="!newPasswordRequired&&!recoveryHelp&&(recoveryMode||otpRequired)" class="btn btn-link zl-auth-alternative" type="button" (click)="changeLoginMode()" [disabled]="authBusy">{{recoveryMode?'Wróć do logowania':'Użyj kodu odzyskiwania'}}</button>
+      <button *ngIf="!newPasswordRequired&&!otpRequired&&!recoveryMode&&!recoveryHelp" class="btn btn-link zl-auth-alternative" type="button" (click)="openRecoveryHelp()">Nie pamiętam hasła</button>
+      <details *ngIf="!newPasswordRequired&&!otpRequired&&!recoveryMode&&!recoveryHelp" class="zl-auth-help">
         <summary>Pierwsze logowanie?</summary>
         <p>Użyj loginu i hasła tymczasowego z dokumentu wydanego przez administratora. Dane pierwszego administratora wydaje osoba uruchamiająca aplikację.</p>
       </details>
@@ -49,7 +72,7 @@
     <div class="side-section-label admin-nav-label" *ngIf="isAdmin||canAccess('records.restore')||canAccess('archive.documents.preview')||canAccess('archive.documents.download')||canAccess('archive.documents')||canAccess('archive.logs')||canAccess('backups.preview')||canAccess('backups.download')||canAccess('backups.restore.upload')||canAccess('backups.restore.saved')">ZARZĄDZANIE</div>
     <details class="side-nav-group" *ngIf="isAdmin||canAccess('records.restore')||canAccess('archive.documents.preview')||canAccess('archive.documents.download')||canAccess('archive.documents')||canAccess('archive.logs')||canAccess('backups.preview')||canAccess('backups.download')||canAccess('backups.restore.upload')||canAccess('backups.restore.saved')" [open]="workspaceMode==='buffer'||workspaceMode==='manage'||workspaceMode==='employees'||workspaceMode==='archive-home'||workspaceMode==='archive'||workspaceMode==='audit'||workspaceMode==='settings-home'||workspaceMode==='general-settings'||workspaceMode==='settings'||workspaceMode==='notification-settings'||workspaceMode==='backup-settings'||workspaceMode==='backup-retention'||workspaceMode==='backups'"><summary><span class="side-nav-group-icon">⌘</span><span class="nav-copy">Zarządzanie</span><span class="side-nav-chevron">⌄</span></summary>
       <button class="side-link" *ngIf="isAdmin" [class.active]="workspaceMode==='manage'" (click)="showTableManagement();modal=''" title="Zarządzaj tabelami"><span>▤</span><span class="nav-copy">Zarządzaj tabelami</span></button>
-      <button class="side-link" *ngIf="isAdmin" [class.active]="workspaceMode==='employees'" (click)="showEmployees();modal=''" title="Użytkownicy"><span>♙</span><span class="nav-copy">Użytkownicy</span></button>
+      <button class="side-link" *ngIf="isAdmin" [class.active]="workspaceMode==='employees'" (click)="showEmployees();modal=''" title="Użytkownicy"><span>♙</span><span class="nav-copy">Użytkownicy</span><span *ngIf="passwordResetRequests.length" class="count" aria-label="Oczekujące prośby o reset hasła">{{passwordResetRequests.length}}</span></button>
       <button class="side-link" *ngIf="isAdmin||canAccess('archive.documents.preview')||canAccess('archive.documents.download')||canAccess('archive.documents')||canAccess('archive.logs')" [class.active]="workspaceMode==='archive-home'||workspaceMode==='archive'||workspaceMode==='audit'" (click)="showArchiveHome();modal=''" title="Archiwum"><span>▣</span><span class="nav-copy">Archiwum</span></button>
       <button class="side-link" *ngIf="!isAdmin&&(canAccess('backups.preview')||canAccess('backups.download')||canAccess('backups.restore.upload')||canAccess('backups.restore.saved'))" [class.active]="workspaceMode==='backups'" (click)="workspaceMode='backups';modal=''" title="Kopie zapasowe"><span>▧</span><span class="nav-copy">Kopie zapasowe</span></button>
       <button class="side-link" *ngIf="isAdmin||canAccess('records.restore')" [class.active]="workspaceMode==='buffer'" (click)="showBufferSettings();modal=''" title="Bufor danych"><span>↶</span><span class="nav-copy">Bufor danych</span></button>
@@ -141,7 +164,7 @@
                 </label>
 
                 <div *ngIf="twoFactorEnrollment as enrollment" class="zl-otp-enrollment account-otp-setup">
-                  <p *ngIf="enrollment.qrImage">Zeskanuj kod QR w aplikacji uwierzytelniającej.</p>
+                  <p *ngIf="enrollment.qrImage">Zeskanuj kod QR w Google Authenticator, Microsoft Authenticator lub innej aplikacji TOTP.</p>
                   <img *ngIf="enrollment.qrImage" [src]="enrollment.qrImage" alt="Kod QR do konfiguracji 2FA" width="190" height="190">
                   <details [open]="!enrollment.qrImage"><summary>Klucz konfiguracji ręcznej</summary><code>{{enrollment.enrollmentKey}}</code></details>
                 </div>
@@ -284,6 +307,17 @@
           <div><strong>Katalog użytkowników</strong><span>{{filteredEmployees.length}} z {{employees.length}}</span></div>
           <button type="button" class="btn action-record" (click)="newEmployee()">＋ Dodaj użytkownika</button>
         </div>
+        <section *ngIf="passwordResetRequests.length" class="password-reset-inbox" aria-labelledby="password-reset-inbox-title">
+          <header><div><h2 id="password-reset-inbox-title">Prośby o reset hasła</h2><p>{{passwordResetRequests.length}} oczekujących zgłoszeń</p></div><span class="employee-status employee-status-secure">Działanie administratora wymagane</span></header>
+          <article *ngFor="let request of passwordResetRequests" class="password-reset-request">
+            <div><strong>{{request.employeeName}}</strong><span>Login: <code>{{request.login}}</code></span><small>{{request.createdAt|date:'dd.MM.yyyy, HH:mm'}}</small></div>
+            <div class="password-reset-actions">
+              <button *ngIf="request.employeeId" type="button" class="btn btn-sm btn-outline-primary" (click)="managePasswordResetRequest(request)">Otwórz konto</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="resolvePasswordResetRequest(request)">Oznacz jako obsłużone</button>
+            </div>
+          </article>
+          <p class="password-reset-note">Po sprawdzeniu tożsamości możesz wydać nowe hasło tymczasowe w danych logowania użytkownika. Prośby tego samego konta są ograniczone do jednej na 24 godziny.</p>
+        </section>
         <div class="management-search-row">
           <span aria-hidden="true">⌕</span>
           <input class="form-control" type="search" aria-label="Szukaj użytkownika" [(ngModel)]="employeeSearch"

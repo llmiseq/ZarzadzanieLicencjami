@@ -3,8 +3,9 @@
 ## Konto
 
 1. Zaloguj się loginem i hasłem. Przy pierwszym logowaniu ustaw własne hasło i zapisz kody odzyskiwania.
-2. W menu **Konto** możesz zmienić alias, hasło i sposób wyświetlania wartości logicznych. W panelu weryfikacji dwuskładnikowej dodasz TOTP przez kod QR lub ręcznie wpisany klucz.
-3. Polecenie wylogowania znajdziesz w menu użytkownika w prawym górnym rogu. Dłuższa bezczynność kończy sesję.
+2. Jeśli nie pamiętasz hasła, wybierz **Nie pamiętam hasła**. Najpierw spróbuj użyć jednego z zapisanych kodów odzyskiwania. Jeśli ich nie masz, wyślij administratorowi prośbę o reset. Administrator zweryfikuje Twoją tożsamość i przekaże nowe hasło tymczasowe.
+3. W menu **Konto** możesz zmienić alias, hasło i sposób wyświetlania wartości logicznych. W panelu weryfikacji dwuskładnikowej dodasz TOTP przez kod QR lub ręcznie wpisany klucz. Możesz użyć Google Authenticator, Microsoft Authenticator albo innej aplikacji zgodnej z TOTP.
+4. Polecenie wylogowania znajdziesz w menu użytkownika w prawym górnym rogu. Dłuższa bezczynność kończy sesję.
 
 ## Codzienna praca
 
@@ -18,6 +19,7 @@
 
 - **Zarządzanie → Zarządzaj tabelami** pozwala tworzyć i kopiować tabele, edytować strukturę i zarządzać kopiami pojedynczych tabel.
 - **Zarządzanie → Użytkownicy** otwiera katalog użytkowników. Kreator prowadzi przez profil, tabele, uprawnienia i podsumowanie. Dane logowania obsługujesz osobną akcją przy użytkowniku.
+- Prośby o reset hasła pojawiają się w katalogu użytkowników z licznikiem w menu. Po potwierdzeniu tożsamości otwórz dane logowania i wydaj hasło tymczasowe; następnie oznacz prośbę jako obsłużoną.
 - **Zarządzanie → Archiwum** udostępnia zapisane dokumenty oraz dziennik zdarzeń. W dzienniku można filtrować wyniki, zmieniać kolejność i eksportować dane.
 - W **Ustawieniach** znajdują się panele przechowywania, wyświetlania, powiadomień i bezpieczeństwa sesji. Dostęp do paneli zależy od roli i przydzielonych uprawnień.
 - **Bufor danych** pozwala przywrócić rekord lub cofnąć operację w okresie retencji. Wybierz tabelę i typ operacji, otwórz szczegóły i potwierdź akcję po sprawdzeniu wartości.

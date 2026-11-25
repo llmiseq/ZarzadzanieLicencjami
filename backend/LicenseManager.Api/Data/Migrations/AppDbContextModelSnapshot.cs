@@ -445,6 +445,24 @@ namespace LicenseManager.Api.Data.Migrations
 
                     b.Navigation("Grants");
                 });
+
+            modelBuilder.Entity("LicenseManager.Api.Models.PasswordResetRequest", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+                    b.Property<Guid>("AccountId").HasColumnType("uuid");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+                    b.Property<string>("Login").IsRequired().HasMaxLength(80).HasColumnType("character varying(80)");
+                    b.Property<DateTimeOffset?>("ResolvedAt").HasColumnType("timestamp with time zone");
+                    b.Property<string>("ResolvedBy").HasMaxLength(80).HasColumnType("character varying(80)");
+                    b.HasKey("Id");
+                    b.HasIndex("AccountId", "CreatedAt");
+                    b.ToTable("_zl_password_reset_requests", (string)null);
+                });
+
+            modelBuilder.Entity("LicenseManager.Api.Models.PasswordResetRequest", b =>
+                {
+                    b.HasOne("LicenseManager.Api.Models.Account", null).WithMany().HasForeignKey("AccountId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                });
 #pragma warning restore 612, 618
         }
     }

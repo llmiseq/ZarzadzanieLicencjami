@@ -16,6 +16,7 @@ namespace LicenseManager.Api.Controllers;
 public sealed class AccountController(AppDbContext db, AccountService accounts, AdministratorOtp administratorOtp, AuditService audit, AccountSessions sessions, OtpQr qr) : ControllerBase
 {
     public sealed record Credentials(string Login, string Secret, string? NewPassword, bool Recovery = false, string? Otp = null);
+    public sealed record PasswordResetRequestInput(string Login);
 
     public sealed record SessionPolicy(int IdleMinutes, bool RequireOtp);
     public sealed record OtpChange(string CurrentPassword, string? Otp);
@@ -240,6 +241,38 @@ public sealed class AccountController(AppDbContext db, AccountService accounts, 
 
         var name = employee is null ? "Administrator" : $"{employee.FirstName} {employee.LastName}".Trim();
         return await IssueSessionCookieAsync(account, session, name, requireOtp, recoveryCodes);
+    }
+
+    [AllowAnonymous, EnableRateLimiting("password-reset"), HttpPost("password-reset-request")]
+    public async Task<IActionResult> RequestPasswordReset(PasswordResetRequestInput input, CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        const string response = "Jeśli login jest powiązany z kontem, administrator otrzymał prośbę o reset hasła.";
+        if (string.IsNullOrWhiteSpace(input.Login) || input.Login.Length > 80)
+            return Ok(new { message = response });
+
+        var login = AccountService.NormalizeLogin(input.Login);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var account = await accounts.LockAccountAsync(login, ct);
+        if (account is not null)
+        {
+            var now = DateTimeOffset.UtcNow;
+            var recentRequest = await db.PasswordResetRequests.AnyAsync(request =>
+                request.AccountId == account.Id && request.CreatedAt >= now.AddHours(-24), ct);
+            if (!recentRequest)
+            {
+                db.PasswordResetRequests.Add(new PasswordResetRequest
+                {
+                    AccountId = account.Id,
+                    Login = account.Login,
+                    CreatedAt = now
+                });
+                await db.SaveChangesAsync(ct);
+            }
+        }
+
+        await transaction.CommitAsync(ct);
+        return Ok(new { message = response });
     }
 
     private async Task<IActionResult> IssueSessionCookieAsync(

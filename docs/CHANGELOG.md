@@ -1,5 +1,11 @@
 # Historia zmian
 
+## Odzyskiwanie konta i kod 2FA
+
+- Uporządkowano ekran kodu 2FA i dodano instrukcję użycia Google Authenticator, Microsoft Authenticator lub aplikacji zgodnej z TOTP.
+- Dodano ekran „Nie pamiętam hasła”: prowadzi do kodu odzyskiwania albo pozwala poprosić administratora o reset hasła.
+- Dodano administratorowi listę oczekujących próśb z limitem jednej prośby na konto na 24 godziny i limitem żądań z adresu IP. Prośba nie zmienia hasła automatycznie.
+
 ## Widoki eksportu
 
 - Dodano panel zapisanych widoków w eksporcie danych. Układ jest oddzielny dla użytkownika i tabeli, współdzieli magazyn z widokami przeglądania i obejmuje filtry, pola oraz ustawienia aktywności.

@@ -5,6 +5,7 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 | Metoda | Endpoint | Opis | Dostęp |
 |---|---|---|---|
 | POST | `/auth/login` | Logowanie, aktywacja konta lub odzyskiwanie hasła | Publiczny, limit prób |
+| POST | `/auth/password-reset-request` | Prośba o reset hasła, bez ujawniania czy konto istnieje | Publiczny, limit IP i raz na 24 godziny dla konta |
 | POST | `/auth/activity` | Potwierdzenie aktywności użytkownika | Zalogowany |
 | PUT | `/auth/profile` | Zmiana własnego aliasu | Zalogowany |
 | POST | `/auth/password` | Zmiana własnego hasła | Zalogowany |
@@ -14,6 +15,8 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 | POST | `/auth/logout` | Unieważnienie sesji konta | Admin/User |
 | POST | `/auth/employees/{id}/reset` | Wydanie hasła tymczasowego | Admin |
 | POST | `/auth/employees/{id}/renew-recovery` | Odnowienie kodów przy następnym logowaniu | Admin |
+| GET | `/admin/password-reset-requests` | Oczekujące prośby o reset hasła | Admin |
+| POST | `/admin/password-reset-requests/{id}/resolve` | Oznaczenie prośby jako obsłużonej | Admin |
 | POST | `/tables/{id}/copy` | Kopiowanie struktury i opcjonalnie danych | Admin |
 | GET/PUT | `/tables/{id}/backups/settings` | Konfiguracja harmonogramu kopii tabeli | Admin |
 | GET/POST | `/tables/{id}/backups` | Lista kopii lub utworzenie nowej | Admin |

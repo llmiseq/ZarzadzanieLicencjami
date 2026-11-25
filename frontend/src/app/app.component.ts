@@ -14,7 +14,7 @@ import { Component, HostListener, NgZone, OnDestroy, OnInit, inject } from '@ang
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { AccountHandoff, ApiService, AuthSession, OtpEnrollment, SessionDeadlines, TableBackupFile, TableBackupSettings } from './api.service';
+import { AccountHandoff, ApiService, AuthSession, OtpEnrollment, PasswordResetRequest, SessionDeadlines, TableBackupFile, TableBackupSettings } from './api.service';
 import { Column, Employee, ManagedTable, PageResult, QueryFilter, TableViewSettings, HistoryRelation, HistoryGroupResult, HistoryItemResult } from './models';
 import { columnIdentifier, inputTypeFor, makeConfirmationCode, pageCount } from './helpers';
 
@@ -100,7 +100,7 @@ export class AppComponent implements OnInit, OnDestroy {
   employeeAccountBusy=false;
   employeePage=1;
   readonly employeePageSize=20;
-  draft:Record<string,unknown>={}; editingKey:unknown=null; originalRecord:Record<string,unknown>|null=null; pendingRecordChanges:{name:string;before:unknown;after:unknown;type:string}[]=[]; confirmingRecordChanges=false; employees:Employee[]=[]; employeeSearch=''; tableManagementSearch=''; auditSearch=''; employeeDraft:Partial<Employee>={firstName:'',lastName:'',department:'',position:'',description:'',extraFields:'{}',tableIds:[]}; auditRows:AuditItem[]=[]; activityDays:ActivityDay[]=[]; selectedAuditEvent:AuditItem|null=null; readonly permissionGroups=PERMISSION_GROUPS; currentPermissions:string[]=[]; simulatedAccess:{employee:string;employeeId:string;department:string;note:string;permissions:string[];tables:{tableId:string;tableName:string;total:number;columns:string[];rows:Record<string,unknown>[]}[]}|null=null; simulatingAccess=false;
+  draft:Record<string,unknown>={}; editingKey:unknown=null; originalRecord:Record<string,unknown>|null=null; pendingRecordChanges:{name:string;before:unknown;after:unknown;type:string}[]=[]; confirmingRecordChanges=false; employees:Employee[]=[]; passwordResetRequests:PasswordResetRequest[]=[]; employeeSearch=''; tableManagementSearch=''; auditSearch=''; employeeDraft:Partial<Employee>={firstName:'',lastName:'',department:'',position:'',description:'',extraFields:'{}',tableIds:[]}; auditRows:AuditItem[]=[]; activityDays:ActivityDay[]=[]; selectedAuditEvent:AuditItem|null=null; readonly permissionGroups=PERMISSION_GROUPS; currentPermissions:string[]=[]; simulatedAccess:{employee:string;employeeId:string;department:string;note:string;permissions:string[];tables:{tableId:string;tableName:string;total:number;columns:string[];rows:Record<string,unknown>[]}[]}|null=null; simulatingAccess=false;
   recordAttachments:RecordAttachment[]=[]; pendingRecordFiles:File[]=[]; pendingRecordLinks:{name:string;url:string}[]=[]; pendingRecordKey:unknown=null; attachmentPreviewUrl=''; attachmentPreviewName=''; attachmentsLoading=false; attachmentBusy=false; attachmentMessage=''; showResourceLinkForm=false; resourceLinkName=''; resourceLinkUrl='';
   manageSection:'tables'|'archive'='tables'; archiveConfigTableId=''; archiveSettings:ArchiveFieldRule[]=[]; archiveConfigLoading=false; archiveConfigDirty=false; archiveTableSearch='';
   viewSettings:TableViewSettings={activeColumnName:null,activeOnlyByDefault:false,visibleColumns:[],historyRelations:[]}; viewSettingsDraft:TableViewSettings={...this.viewSettings}; viewSettingsTableId=''; viewSettingsDirty=false; visibleColumnSelection:string[]|null=null; showOnlyActive=true; historyPreview:HistoryPreview|null=null; historyView:'tree'|'comparison'='comparison'; historySourceValues:Record<string,unknown>={}; historySourceTableId=''; historyResult:{sourceTable:string;sourceKey:string;groups:HistoryGroupResult[];truncated:boolean;visitedItems:number}|null=null;
@@ -128,6 +128,9 @@ export class AppComponent implements OnInit, OnDestroy {
   loginNewPassword='';
   loginConfirmPassword='';
   recoveryMode=false;
+  recoveryHelp=false;
+  passwordResetBusy=false;
+  passwordResetMessage='';
   newPasswordRequired=false;
   otpRequired=false;
   otpCode='';
@@ -519,6 +522,7 @@ export class AppComponent implements OnInit, OnDestroy {
     const previewFile=new URLSearchParams(window.location.search).get('backupPreview');
     if(previewFile){this.backupPreviewFile=previewFile;this.workspaceMode='backups';}
     this.loadDashboardPreferences();
+    if(session.role==='Admin')this.loadPasswordResetRequests();
     this.api.generalSettings().subscribe({next:settings=>this.timezoneId=settings.timeZoneId,error:()=>{}});
     this.loadCurrentAccess();
     this.loadTables();
@@ -554,14 +558,27 @@ export class AppComponent implements OnInit, OnDestroy {
 
   changeLoginMode(){
     this.recoveryMode=!this.recoveryMode;
+    this.recoveryHelp=false;
     this.newPasswordRequired=this.otpRequired=false;
     this.otpCode=this.otpEnrollmentKey='';
     this.otpEnrollmentQr=null;
     this.loginSecret=this.loginNewPassword=this.loginConfirmPassword=this.authError='';
   }
 
+  openRecoveryHelp(){this.recoveryHelp=true;this.recoveryMode=false;this.passwordResetMessage='';this.authError='';}
+  useRecoveryCode(){this.recoveryHelp=false;this.recoveryMode=true;this.passwordResetMessage='';this.loginSecret='';}
+  setOtpCode(value:string){this.otpCode=(value||'').replace(/\D/g,'').slice(0,6);}
+  requestPasswordReset(){
+    if(this.passwordResetBusy||!this.loginName.trim())return;
+    this.passwordResetBusy=true;this.passwordResetMessage='';this.authError='';
+    this.api.requestPasswordReset(this.loginName.trim()).subscribe({
+      next:result=>{this.passwordResetBusy=false;this.passwordResetMessage=result.message;},
+      error:error=>{this.passwordResetBusy=false;this.authError=error.status===429?'Zgłoszenie można wysłać ponownie później.':'Nie udało się wysłać prośby. Spróbuj ponownie później.';}
+    });
+  }
+
   signIn(){
-    if(this.authBusy)return;
+    if(this.authBusy||this.recoveryHelp)return;
     if(!window.isSecureContext){this.authError='Logowanie wymaga bezpiecznego połączenia HTTPS.';return;}
     this.authError='';
     if(this.newPasswordRequired&&this.loginNewPassword!==this.loginConfirmPassword){
@@ -1119,7 +1136,8 @@ export class AppComponent implements OnInit, OnDestroy {
   removeRow(row:Record<string,unknown>){const key=this.keyColumn();if(!this.selected||!key||!confirm('Przenieść rekord do bufora odzyskiwania? Administrator może go przywrócić przez okres ustawiony w Ustawieniach → Bufor danych.'))return;if(!confirm('Potwierdź usunięcie. Po upływie okresu buforowania kopia zostanie automatycznie usunięta.'))return;this.api.deleteRow(this.selected.id,row[key.name]).subscribe({next:()=>{this.modal='';this.reviewRecord=null;this.ok('Rekord przeniesiono do bufora odzyskiwania.');this.loadRows();},error:e=>this.fail(e)});}
   openResourceValue(value:unknown){if(typeof value==='string'&&/^https:\/\//i.test(value))window.open(value,'_blank','noopener,noreferrer');}
   exportCsv(){if(!this.selected)return;this.api.export(this.selected.id,this.search,this.sort,this.descending,this.effectiveFilters(),this.filterLogic,this.viewSettings.activeOnlyByDefault&&!this.showOnlyActive).subscribe({next:blob=>{const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download=this.selected!.name+'.csv';anchor.click();URL.revokeObjectURL(url);this.ok('Eksport CSV został pobrany.');},error:e=>this.fail(e)});}
-  loadEmployees(){this.api.employees().subscribe({next:v=>this.employees=v,error:e=>this.fail(e)});}
+  loadEmployees(){this.api.employees().subscribe({next:v=>this.employees=v,error:e=>this.fail(e)});this.loadPasswordResetRequests();}
+  private loadPasswordResetRequests(){this.api.passwordResetRequests().subscribe({next:v=>this.passwordResetRequests=v,error:e=>this.fail(e)});}
   get employeePanel(){return this.employeeSteps[this.employeeStepIndex].id;}
   get employeeStepLabel(){return this.employeeSteps[this.employeeStepIndex].label;}
   get employeeDialogBusy(){return this.employeeAccountBusy&&(this.modal==='employee'||this.modal==='employeeCredentials');}
@@ -1256,6 +1274,18 @@ export class AppComponent implements OnInit, OnDestroy {
     this.editingEmployeeId=employee.id;
     this.dismissAlert();
     this.modal='employeeCredentials';
+  }
+
+  managePasswordResetRequest(request:PasswordResetRequest){
+    const employee=this.employees.find(item=>item.id===request.employeeId);
+    if(employee)this.openEmployeeCredentials(employee);
+  }
+
+  resolvePasswordResetRequest(request:PasswordResetRequest){
+    this.api.resolvePasswordResetRequest(request.id).subscribe({
+      next:()=>{this.passwordResetRequests=this.passwordResetRequests.filter(item=>item.id!==request.id);this.ok('Oznaczono prośbę jako obsłużoną.');},
+      error:error=>this.fail(error)
+    });
   }
 
   toggleEmployeeTableAccess(tableId:string){const current=this.employeeDraft.tableIds||[];const removing=current.includes(tableId);this.employeeDraft.tableIds=removing?current.filter(id=>id!==tableId):[...current,tableId];if(removing){const next={...this.employeeColumnDraft};delete next[tableId];this.employeeColumnDraft=next;}}

@@ -21,6 +21,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<NotificationRule> NotificationRules => Set<NotificationRule>();
     public DbSet<RecordAttachment> RecordAttachments => Set<RecordAttachment>();
     public DbSet<InteractionNotificationRule> InteractionNotificationRules => Set<InteractionNotificationRule>();
+    public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
     public DbSet<RecordChangeSnapshot> RecordChangeSnapshots => Set<RecordChangeSnapshot>();
 
     protected override void OnModelCreating(ModelBuilder model)
@@ -57,6 +58,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         model.Entity<RecordAttachment>().ToTable("_lm_record_attachments").HasIndex(x => new { x.ManagedTableId, x.RecordKey });
         model.Entity<RecordAttachment>().HasOne<ManagedTable>().WithMany().HasForeignKey(x => x.ManagedTableId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<InteractionNotificationRule>().ToTable("_lm_interaction_notification_rules");
+        model.Entity<PasswordResetRequest>().ToTable("_zl_password_reset_requests");
+        model.Entity<PasswordResetRequest>().HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<PasswordResetRequest>().HasIndex(x => new { x.AccountId, x.CreatedAt });
         model.Entity<RecordChangeSnapshot>().ToTable("_lm_record_change_snapshots").HasIndex(x => new { x.ManagedTableId, x.RecordKey, x.CreatedAt });
         model.Entity<RecordChangeSnapshot>().HasOne<ManagedTable>().WithMany().HasForeignKey(x => x.ManagedTableId).OnDelete(DeleteBehavior.Cascade);
     }

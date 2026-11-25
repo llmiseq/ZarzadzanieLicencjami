@@ -150,6 +150,17 @@ public sealed class InteractionNotificationRule
     public bool Enabled { get; set; } = true;
 }
 
+// Requests stay visible to administrators until handled. A request never changes credentials by itself.
+public sealed class PasswordResetRequest
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid AccountId { get; set; }
+    [MaxLength(80)] public required string Login { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? ResolvedAt { get; set; }
+    [MaxLength(80)] public string? ResolvedBy { get; set; }
+}
+
 public sealed class RecordChangeSnapshot
 {
     public Guid Id { get; set; } = Guid.NewGuid();
