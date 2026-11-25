@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using LicenseManager.Api.Data;
 using LicenseManager.Api.Models;
+using LicenseManager.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
