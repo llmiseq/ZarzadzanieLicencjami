@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using LicenseManager.Api.Data;
 using LicenseManager.Api.Models;
 using LicenseManager.Api.Services;
@@ -12,20 +13,23 @@ public sealed record SupportTicketInput(string Subject, string Message, string? 
 public sealed record SupportMessageInput(string Message);
 public sealed record SupportTicketStateInput(string Status, bool IsFlagged, string? Reason = null);
 public sealed record SupportTopicInput(string Name, bool Enabled = true);
-public sealed record SupportModuleSettingsInput(bool Enabled, int? MaxAccounts = null, List<SupportTopicInput>? Topics = null, int ArchiveRetentionDays = 180, bool? PasswordResetRequestsEnabled = null, bool? EmployeeArchiveEnabled = null);
+public sealed record SupportModuleSettingsInput(bool Enabled, int? MaxAccounts = null, List<SupportTopicInput>? Topics = null, int ArchiveRetentionDays = 180, bool? PasswordResetRequestsEnabled = null, bool? EmployeeArchiveEnabled = null, string[]? HiddenModules = null);
 public sealed record PasswordResetNoticeSettingsInput(string Color);
 
 [ApiController, Authorize, Route("api/support")]
 public sealed class SupportController(AppDbContext db, AuditService audit) : ControllerBase
 {
     private Guid CurrentAccountId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private static readonly HashSet<string> WorkspaceModules =
+        ["dashboard", "browse", "notifications", "reports", "account", "buffer", "archive", "tutorial"];
+
     private bool IsAdmin => User.IsInRole("Admin");
 
     [HttpGet("status")]
     public async Task<IActionResult> Status(CancellationToken ct)
     {
         var settings = await GetSettings(ct);
-        return Ok(new { enabled = settings.SupportEnabled, settings.PasswordResetRequestsEnabled, settings.EmployeeArchiveEnabled, topics = ReadTopics(settings.SupportTopicsJson).Where(topic => topic.Enabled) });
+        return Ok(new { enabled = settings.SupportEnabled, hiddenModules = JsonSerializer.Deserialize<string[]>(settings.HiddenWorkspaceModulesJson), settings.PasswordResetRequestsEnabled, settings.EmployeeArchiveEnabled, topics = ReadTopics(settings.SupportTopicsJson).Where(topic => topic.Enabled) });
     }
 
     [HttpGet("settings"), Authorize(Roles = "Admin")]
@@ -47,6 +51,12 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
         if (input.ArchiveRetentionDays is < 1 or > 3650) return BadRequest(new { message = "Retencja archiwum rozmów musi wynosić od 1 do 3650 dni." });
         if (input.Topics is null || input.Topics.Count > 30 || input.Topics.Any(topic => string.IsNullOrWhiteSpace(topic.Name) || topic.Name.Trim().Length > 80))
             return BadRequest(new { message = "Dodaj maksymalnie 30 tematów, każdy o długości do 80 znaków." });
+        if (input.HiddenModules is { } hiddenModules)
+        {
+            if (hiddenModules.Any(module => !WorkspaceModules.Contains(module)))
+                return BadRequest(new { message = "Wybierz moduły z listy." });
+            settings.HiddenWorkspaceModulesJson = JsonSerializer.Serialize(hiddenModules.Distinct());
+        }
         settings.SupportEnabled = input.Enabled;
         settings.PasswordResetRequestsEnabled = input.PasswordResetRequestsEnabled ?? settings.PasswordResetRequestsEnabled;
         settings.EmployeeArchiveEnabled = input.EmployeeArchiveEnabled ?? settings.EmployeeArchiveEnabled;
@@ -56,7 +66,7 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
             .Select(topic => new SupportTopicInput(topic.Name.Trim(), topic.Enabled))
             .DistinctBy(topic => topic.Name, StringComparer.OrdinalIgnoreCase));
         await db.SaveChangesAsync(ct);
-        await audit.WriteAsync("SUPPORT_MODULE_SETTING_CHANGE", null, new { enabled = input.Enabled, input.MaxAccounts, input.ArchiveRetentionDays, settings.PasswordResetRequestsEnabled, settings.EmployeeArchiveEnabled, topicCount = input.Topics.Count }, ct);
+        await audit.WriteAsync("SUPPORT_MODULE_SETTING_CHANGE", null, new { enabled = input.Enabled, input.MaxAccounts, input.ArchiveRetentionDays, settings.PasswordResetRequestsEnabled, settings.EmployeeArchiveEnabled, input.HiddenModules, topicCount = input.Topics.Count }, ct);
         return NoContent();
     }
 
@@ -66,7 +76,7 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
         if (!await SupportIsEnabled(ct)) return NotFound();
         var query = db.SupportTickets.AsNoTracking();
         if (!IsAdmin) query = query.Where(ticket => ticket.CreatedByAccountId == CurrentAccountId);
-        if (status is "open" or "in_progress" or "closed") query = query.Where(ticket => ticket.Status == status);
+        if (status is "open" or "in_progress" or "closed" or "rejected") query = query.Where(ticket => ticket.Status == status);
         else query = query.Where(ticket => status == "archived" ? ticket.Status == "archived" : ticket.Status != "archived");
         if (topic != "all") query = query.Where(ticket => ticket.Topic == topic);
         query = sort == "created" ? query.OrderByDescending(ticket => ticket.CreatedAt) : query.OrderByDescending(ticket => ticket.UpdatedAt);
@@ -136,7 +146,7 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
         var body = input.Message?.Trim();
         if (string.IsNullOrWhiteSpace(body) || body.Length > 10000)
             return BadRequest(new { message = "Wpisz wiadomość do 10 000 znaków." });
-        if (ticket.Status is "closed" or "archived") return Conflict(new { message = "Ta rozmowa jest zamknięta lub zarchiwizowana. Administrator może ją ponownie otworzyć." });
+        if (ticket.Status is "closed" or "rejected" or "archived") return Conflict(new { message = "Ta rozmowa jest zamknięta lub zarchiwizowana. Administrator może ją ponownie otworzyć." });
         var now = DateTimeOffset.UtcNow;
         db.SupportMessages.Add(new SupportMessage { TicketId = id, AuthorAccountId = CurrentAccountId, Body = body, CreatedAt = now });
         ticket.UpdatedAt = now;
@@ -150,7 +160,7 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
     public async Task<IActionResult> SetTicketState(Guid id, SupportTicketStateInput input, CancellationToken ct)
     {
         if (!await SupportIsEnabled(ct)) return NotFound();
-        if (input.Status is not ("open" or "in_progress" or "closed" or "archived")) return BadRequest(new { message = "Wybierz poprawny status rozmowy." });
+        if (input.Status is not ("open" or "in_progress" or "closed" or "rejected" or "archived")) return BadRequest(new { message = "Wybierz poprawny status rozmowy." });
         var ticket = await db.SupportTickets.SingleOrDefaultAsync(item => item.Id == id, ct);
         if (ticket is null) return NotFound();
         var reason = input.Reason?.Trim();
@@ -191,7 +201,7 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
     private async Task<IActionResult> SettingsResult(CancellationToken ct)
     {
         var settings = await GetSettings(ct);
-        return Ok(new { enabled = settings.SupportEnabled, settings.PasswordResetRequestsEnabled, settings.EmployeeArchiveEnabled, maxAccounts = settings.SupportMaxAccounts, archiveRetentionDays = settings.SupportArchiveRetentionDays, topics = ReadTopics(settings.SupportTopicsJson) });
+        return Ok(new { enabled = settings.SupportEnabled, hiddenModules = JsonSerializer.Deserialize<string[]>(settings.HiddenWorkspaceModulesJson), settings.PasswordResetRequestsEnabled, settings.EmployeeArchiveEnabled, maxAccounts = settings.SupportMaxAccounts, archiveRetentionDays = settings.SupportArchiveRetentionDays, topics = ReadTopics(settings.SupportTopicsJson) });
     }
 
     private async Task<bool> SupportIsEnabled(CancellationToken ct) =>

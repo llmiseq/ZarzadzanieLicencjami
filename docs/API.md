@@ -29,6 +29,7 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 | POST | `/admin/password-reset-requests/{id}/resolve` | Decyzja `handled` lub `rejected` wraz z wymaganym powodem | Admin |
 | GET | `/admin/employees/archive` | Lista zarchiwizowanych użytkowników | Admin |
 | POST | `/admin/employees/{id}/archive` | Archiwizacja konta i unieważnienie sesji | Admin |
+| DELETE | `/admin/employees/{id}/permanent` | Trwałe usunięcie konta i jego powiązanych danych | Admin |
 | POST | `/admin/employees/{id}/restore` | Przywrócenie konta z archiwum | Admin |
 | POST | `/tables/{id}/copy` | Kopiowanie struktury i opcjonalnie danych | Admin |
 | GET/PUT | `/tables/{id}/backups/settings` | Konfiguracja harmonogramu kopii tabeli | Admin |

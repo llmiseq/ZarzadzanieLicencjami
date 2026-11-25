@@ -851,13 +851,11 @@ body { font-size: 14px; line-height: 1.5; }
 .employee-archive-item>div { display: grid; gap: 3px; min-width: 0; }
 .employee-archive-item small { color: var(--muted); overflow-wrap: anywhere; }
 @media (max-width: 560px) { .password-reset-inbox > header, .password-reset-request { align-items: flex-start; flex-direction: column; } .password-reset-actions { justify-content: flex-start; } .auth-otp-input { letter-spacing: .48em; text-indent: .48em; } }
-.employee-delete-button { display: inline-grid; width: 34px; height: 34px; padding: 7px; place-items: center; }
 .employee-archive-button { border-color: #e3a048 !important; color: #a85c00 !important; background: #fff8ef !important; }
 .employee-archive-button:hover { border-color: #c47a19 !important; color: #fff !important; background: #c47a19 !important; }
 .employee-choice { grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); }
 .employee-subpage-toolbar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface-muted); }
 .employee-subpage-toolbar .employee-admin-tabs { flex: 1; padding: 0; border: 0; background: transparent; }
-.employee-delete-button svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .employee-status { display: inline-flex; align-items: center; white-space: nowrap; padding: 3px 8px; border-radius: 999px; background: var(--surface-muted); color: var(--muted); font-size: 12px; }
 .employee-status-secure { color: var(--accent); }
 .support-nav-badge { display: inline-grid; min-width: 20px; height: 20px; padding: 0 5px; place-items: center; border-radius: 999px; background: #d83b4b; color: #fff; font-size: 11px; font-weight: 700; }
@@ -1059,3 +1057,29 @@ body { font-size: 14px; line-height: 1.5; }
 }
 
 .employee-profile-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* Keep the accessible label when the account uses icons. */
+.action-control-icon { display: none; }
+[data-action-display="icons"] .action-control-label {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+[data-action-display="icons"] .action-control-icon { display: inline-block; min-width: 1.25em; font-size: 1.15em; }
+[data-action-display="icons"] [data-action-control="approve"] .action-control-icon { color: var(--bs-success-text-emphasis); }
+[data-action-display="icons"] [data-action-control="reject"] .action-control-icon { color: var(--bs-danger-text-emphasis); }
+[data-action-display="icons"] .btn-primary[data-action-control="approve"] { background: var(--bs-success); border-color: var(--bs-success); }
+[data-action-display="icons"] .btn-primary .action-control-icon,
+[data-action-display="icons"] .btn-danger .action-control-icon { color: inherit; }
+
+.employee-directory .employee-choice { margin: 0; padding: clamp(14px, 3vw, 28px); gap: 16px; }
+.employee-directory-actions { align-items: center; }
+.module-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 12px; align-items: start; }
+.module-row { min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-muted); }
+.module-row-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.module-row-head .switch-option { display: flex; align-items: center; gap: 8px; margin: 0; }
+.module-details summary { color: var(--accent); cursor: pointer; font-weight: 600; }
+.module-row-head + .module-details { margin-top: 8px; }
+.module-details[open] > summary { margin-bottom: 12px; }
+.module-details > .support-config-card { margin-top: 8px; background: var(--surface); }
+.module-details > .support-config-card h3 { font-size: 1rem; }
+.module-limit { display: grid; gap: 6px; }

@@ -1,3 +1,4 @@
+import { WORKSPACE_MODULES } from './workspace-modules';
 import { ActivityDay, AuditItem, buildActivityDays } from './audit-activity';
 import { appPreferences, isTutorialPreview, sendTutorialAction, tutorialPreviewView } from './tutorial-preview';
 import { Observable, catchError, forkJoin, map, of, throwError, timeout } from 'rxjs';
@@ -44,7 +45,7 @@ type HistoryPreview={index:number;loading:boolean;message:string;matches:{value:
 type HistoryPathItem={item:HistoryItemResult;tableId:string;tableName:string};
 type HistoryTimelineEntry=HistoryPathItem&{relationLabel:string;depth:number;index:number};
 type SavedTableView={id:string;name:string;search:string;sort:string;descending:boolean;filters:QueryFilter[];filterLogic:'AND'|'OR';visibleColumns:string[]|null;showOnlyActive:boolean;pageSize:number};
-type WorkspaceMode='dashboard'|'account'|'browse'|'manage'|'employees'|'audit'|'tutorial'|'settings'|'general-settings'|'archive'|'archive-home'|'settings-home'|'reports'|'notifications'|'notification-settings'|'support'|'support-archive'|'support-settings'|'buffer'|'backups'|'backup-settings'|'backup-retention';
+type WorkspaceMode='unavailable'|'dashboard'|'account'|'browse'|'manage'|'employees'|'audit'|'tutorial'|'settings'|'general-settings'|'archive'|'archive-home'|'settings-home'|'reports'|'notifications'|'notification-settings'|'support'|'support-archive'|'support-settings'|'buffer'|'backups'|'backup-settings'|'backup-retention';
 type AccountPanel='overview'|'profile'|'password'|'two-factor'|'display';
 type EmployeeProfileField='firstName'|'lastName'|'department'|'position'|'description';
 type EmployeeEditBaseline={
@@ -72,9 +73,27 @@ export class AppComponent implements OnInit, OnDestroy {
   private alertTimer:ReturnType<typeof setTimeout>|null=null;
   // The workspace loads after the API confirms the current session.
   role=''; identity=''; employeeId=''; dark=appPreferences.getItem('zl-theme')==='dark'; loading=false; error=''; notice=''; modal=''; backupPreviewFile='';
+  hiddenModules:string[]=[];
+  moduleEnabled(key:string){return !this.hiddenModules.includes(key);}
+  private moduleForWorkspace(mode:WorkspaceMode){
+    return mode==='audit'||mode==='archive-home'||mode==='support-archive'||(mode==='employees'&&this.employeeSection==='archive')
+      ? 'archive' : mode;
+  }
+  private availableWorkspace():WorkspaceMode{
+    for(const {key} of WORKSPACE_MODULES){
+      if(!this.moduleEnabled(key))continue;
+      if(key==='notifications'&&!this.canAccess('notifications.view'))continue;
+      if(key==='reports'&&!this.canExport)continue;
+      if(key==='buffer'&&!this.canAccess('records.restore'))continue;
+      if(key==='archive'&&!this.isAdmin&&!['archive.documents','archive.documents.preview','archive.documents.download','archive.logs'].some(permission=>this.canAccess(permission)))continue;
+      return key==='archive'?'archive-home':key;
+    }
+    return this.isAdmin?'settings-home':this.supportEnabled?'support':'unavailable';
+  }
   private activeWorkspace:WorkspaceMode='dashboard';
   get workspaceMode(){return this.activeWorkspace;}
   set workspaceMode(mode:WorkspaceMode){
+    if(!isTutorialPreview&&!this.moduleEnabled(this.moduleForWorkspace(mode)))return;
     if(this.activeWorkspace==='account'&&mode!=='account')this.clearAccountForms();
     this.activeWorkspace=mode;
   }
@@ -160,6 +179,7 @@ export class AppComponent implements OnInit, OnDestroy {
   accountAliasDraft='';
   accountAliasBusy=false;
   accountPanel:AccountPanel='overview';
+  actionDisplay:'labels'|'icons'='labels';
   booleanDisplay:'symbols'|'labels'|'technical'='labels';
   readonly booleanDisplayOptions=[
     {value:'labels',label:'Polskie etykiety',yes:'Tak',no:'Nie'},
@@ -299,7 +319,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   openAccount(panel:AccountPanel='overview'){
-    if(this.accountActionBusy||(this.workspaceMode==='account'&&this.accountPanel===panel))return;
+    if((!isTutorialPreview&&!this.moduleEnabled('account'))||this.accountActionBusy||(this.workspaceMode==='account'&&this.accountPanel===panel))return;
     this.workspaceMode='account';
     this.modal='';
     this.accountPanel=panel;
@@ -338,7 +358,14 @@ export class AppComponent implements OnInit, OnDestroy {
 
   private loadDisplayPreferences(){
     const value=appPreferences.getItem(this.booleanPreferenceKey());
+    this.setActionDisplay(appPreferences.getItem(`zl-action-display:${this.employeeId||this.accountLogin}`)==='icons'?'icons':'labels');
     this.booleanDisplay=value==='symbols'||value==='technical'?value:'labels';
+  }
+
+  setActionDisplay(value:'labels'|'icons'){
+    this.actionDisplay=value;
+    document.documentElement.dataset['actionDisplay']=value;
+    appPreferences.setItem(`zl-action-display:${this.employeeId||this.accountLogin}`,value);
   }
 
   setBooleanDisplay(value:'symbols'|'labels'|'technical'){
@@ -735,7 +762,7 @@ export class AppComponent implements OnInit, OnDestroy {
   canManageTableStructure(permission:string){return this.isAdmin||this.currentPermissions.includes('tables.structure')||this.currentPermissions.includes(permission);}
   get canViewTableStructure(){return this.isAdmin||this.canAccess('tables.structure')||['tables.columns.add','tables.columns.delete','tables.columns.reorder','tables.columns.rename','tables.columns.type','tables.columns.properties'].some(permission=>this.canAccess(permission));}
   get canExport(){return ['export.csv','export.pdf','export.expert','archive.logs'].some(permission=>this.canAccess(permission));}
-  loadCurrentAccess(){if(this.isAdmin){this.currentPermissions=[];this.loadDashboardActivity();return;}this.api.currentAccess().subscribe({next:value=>{this.currentPermissions=value.permissions||[];this.loadDashboardActivity();if(this.workspaceMode==='reports'&&!this.canExport||this.workspaceMode==='notifications'&&!this.canAccess('notifications.view')||this.workspaceMode==='audit'&&!this.canAccess('archive.logs')||this.workspaceMode==='archive'&&!this.canAccess('archive.documents.preview')&&!this.canAccess('archive.documents.download')&&!this.canAccess('archive.documents')&&!this.canAccess('archive.logs'))this.showBrowse();},error:()=>{this.currentPermissions=[];this.dashboardActivity=[];}});}
+  loadCurrentAccess(){if(this.isAdmin){this.currentPermissions=[];this.loadDashboardActivity();return;}this.api.currentAccess().subscribe({next:value=>{this.currentPermissions=value.permissions||[];this.ensureAvailableWorkspace();this.loadDashboardActivity();if(this.workspaceMode==='reports'&&!this.canExport||this.workspaceMode==='notifications'&&!this.canAccess('notifications.view')||this.workspaceMode==='audit'&&!this.canAccess('archive.logs')||this.workspaceMode==='archive'&&!this.canAccess('archive.documents.preview')&&!this.canAccess('archive.documents.download')&&!this.canAccess('archive.documents')&&!this.canAccess('archive.logs'))this.showBrowse();},error:()=>{this.currentPermissions=[];this.dashboardActivity=[];}});}
   private get employeePermissionIds():string[]{
     try{
       const ids:unknown=JSON.parse(this.employeeDraft.permissionsJson||'[]');
@@ -784,7 +811,7 @@ export class AppComponent implements OnInit, OnDestroy {
   showNotificationSettings(){this.workspaceMode='notification-settings';}
   showTableManagement(){this.workspaceMode='manage';this.manageSection='tables';}
   showArchiveManagement(){this.workspaceMode='manage';this.manageSection='archive';}
-  showEmployees(section:'home'|'users'|'requests'|'archive'='home'){this.workspaceMode='employees';this.employeeSection=section;if(section==='requests')this.requestSubsection='active';this.loadEmployees();}
+  showEmployees(section:'home'|'users'|'requests'|'archive'='home'){if(section==='archive'&&!this.moduleEnabled('archive'))return;this.employeeSection=section;this.workspaceMode='employees';if(section==='requests')this.requestSubsection='active';this.loadEmployees();}
   showAudit(){this.workspaceMode='audit';this.loadAudit();}
   showViewSettings(){this.workspaceMode='settings';this.viewSettingsTableId=this.selected?.id||this.tables[0]?.id||'';if(this.viewSettingsTableId)this.loadViewSettingsDraft(this.viewSettingsTableId);}
   showGeneralSettings(){this.settingsPanel='general';this.workspaceMode='general-settings';}
@@ -804,8 +831,22 @@ export class AppComponent implements OnInit, OnDestroy {
       this.supportEnabled=value.enabled;
       this.passwordResetRequestsEnabled=value.passwordResetRequestsEnabled;
       this.employeeArchiveEnabled=value.employeeArchiveEnabled;
+      this.hiddenModules=value.hiddenModules??[];
+      this.ensureAvailableWorkspace();
       if(this.isAdmin)this.loadPasswordResetRequests();
     },error:()=>{}});
+  }
+  private ensureAvailableWorkspace(){
+    if(isTutorialPreview)return;
+    if(this.moduleEnabled(this.moduleForWorkspace(this.workspaceMode))&&this.workspaceMode!=='unavailable')return;
+    this.modal='';
+    this.workspaceMode=this.availableWorkspace();
+  }
+  openModuleSettings(key:string){
+    if(!this.isAdmin||!this.moduleEnabled(key))return;
+    if(key==='notifications')this.showNotificationSettings();
+    if(key==='buffer')this.showBufferConfiguration();
+    if(key==='archive')this.showRetentionSettings();
   }
   openSettingsCategory(category:'general'|'data'|'workflow'|'backups'|'contact'){this.settingsCategory=category;}
   loadViewSettingsDraft(id:string){this.viewSettingsTableId=id;const table=this.tables.find(item=>item.id===id);this.viewSettingsDraft={activeColumnName:null,activeOnlyByDefault:false,visibleColumns:table?.columns.map(column=>column.name)||[],historyRelations:[]};this.api.viewSettings(id).subscribe({next:settings=>{if(this.viewSettingsTableId!==id)return;this.viewSettingsDraft=structuredClone(settings);this.viewSettingsDirty=false;},error:e=>this.fail(e)});}
@@ -1307,6 +1348,14 @@ export class AppComponent implements OnInit, OnDestroy {
   cancelPasswordResetDecision(){this.requestDecision=null;this.requestDecisionReason='';}
   submitPasswordResetDecision(){const decision=this.requestDecision;const reason=this.requestDecisionReason.trim();if(!decision||!reason||reason.length>1000)return;this.api.resolvePasswordResetRequest(decision.request.id,decision.outcome,reason).subscribe({next:()=>{this.passwordResetRequests=this.passwordResetRequests.filter(item=>item.id!==decision.request.id);this.api.passwordResetRequestHistory().subscribe({next:value=>this.passwordResetRequestHistory=value,error:error=>this.fail(error)});this.cancelPasswordResetDecision();this.ok(decision.outcome==='handled'?'Oznaczono prośbę jako obsłużoną.':'Odrzucono prośbę.');},error:error=>this.fail(error)});}
   archiveEmployee(employee:Employee){if(this.employeeAccountBusy||!confirm(`Przenieść konto ${employee.firstName} ${employee.lastName} do archiwum? Użytkownik utraci dostęp, a jego uprawnienia zostaną zachowane.`))return;this.employeeAccountBusy=true;this.api.archiveEmployee(employee.id).subscribe({next:()=>{this.employeeAccountBusy=false;this.loadEmployees();this.ok('Przeniesiono użytkownika do archiwum.');},error:error=>this.failEmployeeAction(error)});}
+  deleteEmployee(employee:Employee){
+    if(this.employeeAccountBusy||!confirm(`Usunąć na stałe konto ${employee.firstName} ${employee.lastName}? Spowoduje to usunięcie jego dostępów i powiązanych rozmów. Tej operacji nie można cofnąć.`))return;
+    this.employeeAccountBusy=true;
+    this.api.deleteEmployeePermanently(employee.id).subscribe({
+      next:()=>{this.employeeAccountBusy=false;this.loadEmployees();this.ok('Usunięto użytkownika.');},
+      error:error=>this.failEmployeeAction(error)
+    });
+  }
   restoreEmployee(employee:Employee){if(this.employeeAccountBusy)return;this.employeeAccountBusy=true;this.api.restoreEmployee(employee.id).subscribe({next:()=>{this.employeeAccountBusy=false;this.loadEmployees();this.ok('Przywrócono użytkownika z archiwum.');},error:error=>this.failEmployeeAction(error)});}
 
   toggleEmployeeTableAccess(tableId:string){const current=this.employeeDraft.tableIds||[];const removing=current.includes(tableId);this.employeeDraft.tableIds=removing?current.filter(id=>id!==tableId):[...current,tableId];if(removing){const next={...this.employeeColumnDraft};delete next[tableId];this.employeeColumnDraft=next;}}

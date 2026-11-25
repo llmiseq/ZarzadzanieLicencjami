@@ -129,6 +129,8 @@ namespace LicenseManager.Api.Data.Migrations
                     b.Property<bool>("PasswordResetRequestsEnabled").HasColumnType("boolean");
                     b.Property<bool>("EmployeeArchiveEnabled").HasColumnType("boolean");
 
+                    b.Property<string>("HiddenWorkspaceModulesJson").IsRequired().HasColumnType("text");
+
                     b.Property<bool>("SupportEnabled")
                         .HasColumnType("boolean");
 

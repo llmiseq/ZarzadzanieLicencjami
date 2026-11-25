@@ -140,6 +140,7 @@ public sealed class ApplicationSetting
     [MaxLength(7)] public string PasswordResetNoticeColor { get; set; } = "#d83b4b";
     public bool PasswordResetRequestsEnabled { get; set; } = true;
     public bool EmployeeArchiveEnabled { get; set; } = true;
+    public string HiddenWorkspaceModulesJson { get; set; } = "[]";
     public bool SupportEnabled { get; set; } = true;
     public int? SupportMaxAccounts { get; set; }
     public int SupportArchiveRetentionDays { get; set; } = 180;

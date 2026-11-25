@@ -28,7 +28,7 @@
             [placeholder]="col.isNullable ? 'Puste pole wyczyści wartość' : 'Wpisz wartość'"></ng-template>
         </label>
       </ng-template>
-      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="write(rule,stage,null)" [attr.aria-label]="'Usuń regułę dla '+col.name">Usuń regułę</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="write(rule,stage,null)" [attr.aria-label]="'Usuń regułę dla '+col.name" data-action-control="delete"><span class="action-control-label">Usuń regułę</span><span class="action-control-icon" aria-hidden="true">🗑︎</span></button>
     </ng-container>
   </article>
   <div class="add-rule" *ngIf="available(stage).length">

@@ -1,5 +1,11 @@
 # Historia zmian
 
+## 1.5.1
+
+- Dodano przełączniki widoczności modułów i rozwijaną konfigurację.
+- Przywrócono dostęp do danych logowania i osobną akcję usuwania konta.
+- Dodano wybór między ikonami a tekstem na przyciskach akcji i odrzucanie zgłoszeń z podaniem powodu.
+
 ## Powiadomienia i kontakt z administratorem
 
 - Dodano osobne przełączniki kontaktu, próśb o reset hasła i archiwum kont w ustawieniach administratora.

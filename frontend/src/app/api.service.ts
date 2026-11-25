@@ -25,7 +25,7 @@ export class ApiService {
   passwordResetRequestHistory() { return this.http.get<PasswordResetRequest[]>(`${this.base}/admin/password-reset-requests/history`); }
   resolvePasswordResetRequest(id:string,outcome:'handled'|'rejected',reason:string) { return this.http.post(`${this.base}/admin/password-reset-requests/${id}/resolve`,{outcome,reason}); }
   passwordResetStatus() { return this.http.get<{enabled:boolean}>(`${this.base}/auth/password-reset-request/status`); }
-  supportStatus() { return this.http.get<{enabled:boolean;passwordResetRequestsEnabled:boolean;employeeArchiveEnabled:boolean}>(`${this.base}/support/status`); }
+  supportStatus() { return this.http.get<{hiddenModules:string[];enabled:boolean;passwordResetRequestsEnabled:boolean;employeeArchiveEnabled:boolean}>(`${this.base}/support/status`); }
   supportUnreadCount() { return this.http.get<{count:number}>(`${this.base}/support/unread-count`); }
   markActive() { return this.http.post<SessionDeadlines>(`${this.base}/auth/activity`,{}); }
   sessionPolicy() { return this.http.get<{idleMinutes:number;requireOtp:boolean}>(`${this.base}/auth/session-policy`); }
@@ -110,6 +110,7 @@ export class ApiService {
   employees() { return this.http.get<Employee[]>(`${this.base}/admin/employees`); }
   archivedEmployees() { return this.http.get<(Employee & {archivedAt:string;archivedBy:string|null})[]>(`${this.base}/admin/employees/archive`); }
   archiveEmployee(id:string) { return this.http.post(`${this.base}/admin/employees/${id}/archive`,{}); }
+  deleteEmployeePermanently(id:string) { return this.http.delete(`${this.base}/admin/employees/${id}/permanent`); }
   restoreEmployee(id:string) { return this.http.post(`${this.base}/admin/employees/${id}/restore`,{}); }
   addEmployee(body:Partial<Employee>) { return this.http.post<{id:string;handoff:AccountHandoff}>(`${this.base}/admin/employees`,body); }
   updateEmployee(id:string,body:Partial<Employee>) { return this.http.put(`${this.base}/admin/employees/${id}`,body); }

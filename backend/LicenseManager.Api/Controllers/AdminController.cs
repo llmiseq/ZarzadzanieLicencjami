@@ -564,6 +564,21 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
     [HttpDelete("employees/{id:guid}"), Authorize(Roles = "Admin")]
     public Task<IActionResult> DeleteEmployee(Guid id, CancellationToken ct) => ArchiveEmployee(id, ct);
 
+    [HttpDelete("employees/{id:guid}/permanent"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> PermanentlyDeleteEmployee(Guid id, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var employee = await db.Employees.SingleOrDefaultAsync(item => item.Id == id, ct);
+        if (employee is null) return NotFound();
+        var account = await db.Accounts.SingleOrDefaultAsync(item => item.EmployeeId == id, ct);
+        if (account is not null) db.Accounts.Remove(account);
+        db.Employees.Remove(employee);
+        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync("EMPLOYEE_PERMANENT_DELETE", null, new { employee.Id, employee.FirstName, employee.LastName }, ct);
+        await transaction.CommitAsync(ct);
+        return NoContent();
+    }
+
     [HttpGet("audit")] public async Task<IActionResult> Audit([FromQuery] int page = 1, [FromQuery] int pageSize = 100, CancellationToken ct = default)
     {
         if (!await access.HasAsync(User, "archive.logs", ct)) return Forbid();
