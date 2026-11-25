@@ -129,6 +129,13 @@ namespace LicenseManager.Api.Data.Migrations
                     b.Property<bool>("SupportEnabled")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("SupportMaxAccounts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SupportTopicsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("TimeZoneId")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -482,7 +489,9 @@ namespace LicenseManager.Api.Data.Migrations
                     b.Property<Guid>("CreatedByAccountId").HasColumnType("uuid");
                     b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
                     b.Property<bool>("IsFlagged").HasColumnType("boolean");
+                    b.Property<string>("Topic").HasMaxLength(80).HasColumnType("character varying(80)");
                     b.Property<string>("Status").IsRequired().HasMaxLength(20).HasColumnType("character varying(20)");
+                    b.Property<string>("StateReason").HasMaxLength(500).HasColumnType("character varying(500)");
                     b.Property<string>("Subject").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
                     b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
                     b.HasKey("Id");

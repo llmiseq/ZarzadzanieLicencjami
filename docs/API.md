@@ -8,6 +8,7 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 | POST | `/auth/password-reset-request` | Prośba o reset hasła, bez ujawniania czy konto istnieje | Publiczny, limit IP i raz na 24 godziny dla konta |
 | GET | `/support/status` | Informacja, czy wewnętrzny kontakt jest włączony | Zalogowany |
 | GET/PUT | `/support/settings` | Odczyt i zmiana ustawienia modułu kontaktu | Admin |
+| GET | `/support/unread-count` | Liczba nowych rozmów administratora | Admin |
 | GET/POST | `/support/tickets` | Lista własnych zgłoszeń lub utworzenie zgłoszenia | Zalogowany |
 | GET | `/support/tickets/{id}` | Odczyt własnego wątku albo dowolnego wątku administratora | Właściciel/Admin |
 | POST | `/support/tickets/{id}/messages` | Odpowiedź w wątku | Właściciel/Admin |
@@ -27,6 +28,7 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 | POST | `/admin/password-reset-requests/{id}/resolve` | Decyzja `handled` lub `rejected` wraz z wymaganym powodem | Admin |
 | GET | `/admin/employees/archive` | Lista zarchiwizowanych użytkowników | Admin |
 | POST | `/admin/employees/{id}/archive` | Archiwizacja konta i unieważnienie sesji | Admin |
+| DELETE | `/admin/employees/{id}/permanent` | Trwałe usunięcie konta oraz powiązanych rozmów z wpisem w dzienniku | Admin |
 | POST | `/admin/employees/{id}/restore` | Przywrócenie konta z archiwum | Admin |
 | POST | `/tables/{id}/copy` | Kopiowanie struktury i opcjonalnie danych | Admin |
 | GET/PUT | `/tables/{id}/backups/settings` | Konfiguracja harmonogramu kopii tabeli | Admin |

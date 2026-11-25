@@ -855,6 +855,20 @@ body { font-size: 14px; line-height: 1.5; }
 .employee-delete-button svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .employee-status { display: inline-flex; align-items: center; white-space: nowrap; padding: 3px 8px; border-radius: 999px; background: var(--surface-muted); color: var(--muted); font-size: 12px; }
 .employee-status-secure { color: var(--accent); }
+.support-nav-badge { display: inline-grid; min-width: 20px; height: 20px; padding: 0 5px; place-items: center; border-radius: 999px; background: #d83b4b; color: #fff; font-size: 11px; font-weight: 700; }
+.support-config-card { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-muted); }
+.support-config-card > h3, .support-config-card > p, .support-config-card header h3, .support-config-card header p { margin: 0; }
+.support-config-card > p, .support-config-card header p { color: var(--muted); }
+.support-config-card > label { display: grid; gap: 6px; max-width: 420px; }
+.support-config-card > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.support-topic-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.support-topic-row > label { display: flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
+.password-reset-decision-dialog { width: min(640px, 100%); }
+.password-reset-decision-dialog .password-reset-decision { flex: initial; border: 0; border-radius: 0; background: var(--surface); }
+.password-reset-requester { display: grid; gap: 3px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-muted); }
+.password-reset-requester small { color: var(--muted); }
+.password-reset-decision-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+@media (max-width: 560px) { .support-config-card > header { align-items: flex-start; flex-direction: column; } .support-topic-row { grid-template-columns: minmax(0,1fr) auto; } .support-topic-row > button { grid-column: 2; } .password-reset-decision-actions { justify-content: flex-start; } }
 .employee-directory-pagination { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 .employee-editor { display: grid; gap: 14px; }
 .employee-editor-progress { display: grid; gap: 7px; color: var(--accent); }

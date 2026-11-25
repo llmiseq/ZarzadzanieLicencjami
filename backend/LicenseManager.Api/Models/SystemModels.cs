@@ -139,6 +139,8 @@ public sealed class ApplicationSetting
     public bool RequireOtp { get; set; }
     [MaxLength(7)] public string PasswordResetNoticeColor { get; set; } = "#d83b4b";
     public bool SupportEnabled { get; set; } = true;
+    public int? SupportMaxAccounts { get; set; }
+    public string SupportTopicsJson { get; set; } = "[]";
 }
 
 public sealed class SupportTicket
@@ -146,6 +148,8 @@ public sealed class SupportTicket
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid CreatedByAccountId { get; set; }
     [MaxLength(160)] public required string Subject { get; set; }
+    [MaxLength(80)] public string? Topic { get; set; }
+    [MaxLength(500)] public string? StateReason { get; set; }
     [MaxLength(20)] public string Status { get; set; } = "open";
     public bool IsFlagged { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

@@ -69,7 +69,7 @@
       [attr.aria-current]="workspaceMode==='account'?'page':null" (click)="openAccount()" aria-label="Konto" title="Konto">
       <span aria-hidden="true">♙</span><span class="nav-copy">Ustawienia konta</span>
     </button>
-    <button type="button" class="side-link" *ngIf="supportEnabled" [class.active]="workspaceMode==='support'" (click)="workspaceMode='support';modal=''" title="Kontakt z administratorem"><span aria-hidden="true">✉</span><span class="nav-copy">Kontakt z administratorem</span></button>
+    <button type="button" class="side-link" *ngIf="supportEnabled" [class.active]="workspaceMode==='support'" (click)="workspaceMode='support';modal=''" title="Kontakt z administratorem"><span aria-hidden="true">✉</span><span class="nav-copy">Kontakt z administratorem</span><span *ngIf="isAdmin&&supportUnreadCount" class="support-nav-badge">{{supportUnreadCount>99?'99+':supportUnreadCount}}</span></button>
     <div class="side-section-label admin-nav-label" *ngIf="isAdmin||canAccess('records.restore')||canAccess('archive.documents.preview')||canAccess('archive.documents.download')||canAccess('archive.documents')||canAccess('archive.logs')||canAccess('backups.preview')||canAccess('backups.download')||canAccess('backups.restore.upload')||canAccess('backups.restore.saved')">ZARZĄDZANIE</div>
     <details class="side-nav-group" *ngIf="isAdmin||canAccess('records.restore')||canAccess('archive.documents.preview')||canAccess('archive.documents.download')||canAccess('archive.documents')||canAccess('archive.logs')||canAccess('backups.preview')||canAccess('backups.download')||canAccess('backups.restore.upload')||canAccess('backups.restore.saved')" [open]="workspaceMode==='buffer'||workspaceMode==='manage'||workspaceMode==='employees'||workspaceMode==='archive-home'||workspaceMode==='archive'||workspaceMode==='audit'||workspaceMode==='settings-home'||workspaceMode==='general-settings'||workspaceMode==='settings'||workspaceMode==='notification-settings'||workspaceMode==='backup-settings'||workspaceMode==='backup-retention'||workspaceMode==='backups'"><summary><span class="side-nav-group-icon">⌘</span><span class="nav-copy">Zarządzanie</span><span class="side-nav-chevron">⌄</span></summary>
       <button class="side-link" *ngIf="isAdmin" [class.active]="workspaceMode==='manage'" (click)="showTableManagement();modal=''" title="Zarządzaj tabelami"><span>▤</span><span class="nav-copy">Zarządzaj tabelami</span></button>
@@ -241,7 +241,7 @@
       <zl-general-settings *ngIf="workspaceMode==='general-settings'&&isAdmin" [initialPanel]="settingsPanel"></zl-general-settings>
       <zl-change-buffer *ngIf="workspaceMode==='buffer'&&(isAdmin||canAccess('records.restore'))" [timeZone]="timezoneId" (recordRestored)="refreshRestoredTable($event)"></zl-change-buffer>
       <zl-backups *ngIf="workspaceMode==='backups'&&(isAdmin||canAccess('backups.preview')||canAccess('backups.download')||canAccess('backups.restore.upload')||canAccess('backups.restore.saved'))" [mode]="backupPreviewFile?'preview':'manage'" [previewFile]="backupPreviewFile" [isAdmin]="isAdmin" [canPreview]="isAdmin||canAccess('backups.preview')" [canDownload]="isAdmin||canAccess('backups.download')" [canRestoreUploaded]="isAdmin||canAccess('backups.restore.upload')" [canRestoreSaved]="isAdmin||canAccess('backups.restore.saved')"></zl-backups><zl-backups *ngIf="workspaceMode==='backup-settings'&&isAdmin" mode="settings"></zl-backups><zl-backups *ngIf="workspaceMode==='backup-retention'&&isAdmin" mode="retention"></zl-backups>
-      <zl-support *ngIf="workspaceMode==='support'" mode="tickets" [isAdmin]="isAdmin"></zl-support>
+      <zl-support *ngIf="workspaceMode==='support'" mode="tickets" [isAdmin]="isAdmin" (unreadCountChange)="updateSupportUnreadCount($event)"></zl-support>
       <zl-support *ngIf="(workspaceMode==='support-settings'||(workspaceMode==='settings-home'&&settingsCategory==='contact'))&&isAdmin" mode="settings" [isAdmin]="true"></zl-support>
       <zl-notifications *ngIf="workspaceMode==='notifications'" [tables]="tables" [isAdmin]="isAdmin" [timeZoneId]="timezoneId" (openTable)="openNotificationTable($event.tableId,$event.key)" (openUserManagement)="showEmployees('requests')"></zl-notifications>
       <zl-notifications *ngIf="workspaceMode==='notification-settings'&&isAdmin" [tables]="tables" [isAdmin]="true" [timeZoneId]="timezoneId" mode="settings"></zl-notifications>
@@ -321,15 +321,9 @@
           <article *ngFor="let request of passwordResetRequests" class="password-reset-request">
             <div><strong>{{request.employeeName}}</strong><span>Login: <code>{{request.login}}</code></span><small>{{request.createdAt|date:'dd.MM.yyyy, HH:mm'}}</small></div>
             <div class="password-reset-actions">
-              <button *ngIf="request.employeeId" type="button" class="btn btn-sm btn-outline-primary" (click)="managePasswordResetRequest(request)">Otwórz konto</button>
-              <button type="button" class="btn btn-sm btn-outline-success" (click)="beginPasswordResetDecision(request,'handled')">Oznacz jako obsłużone</button>
+              <button type="button" class="btn btn-sm btn-outline-primary" (click)="beginPasswordResetDecision(request,'handled')">Obsłuż</button>
               <button type="button" class="btn btn-sm btn-outline-danger" (click)="beginPasswordResetDecision(request,'rejected')">Odrzuć prośbę</button>
             </div>
-            <form *ngIf="requestDecision?.request?.id===request.id" class="password-reset-decision" (ngSubmit)="submitPasswordResetDecision()">
-              <strong>{{requestDecision?.outcome==='handled'?'Potwierdź obsłużenie':'Potwierdź odrzucenie'}}</strong>
-              <label>Powód decyzji<textarea class="form-control" [(ngModel)]="requestDecisionReason" name="decisionReason" maxlength="1000" rows="3" required></textarea></label>
-              <div><button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancelPasswordResetDecision()">Anuluj</button><button type="submit" class="btn btn-sm" [class.btn-success]="requestDecision?.outcome==='handled'" [class.btn-danger]="requestDecision?.outcome==='rejected'" [disabled]="!requestDecisionReason.trim()">Zapisz decyzję</button></div>
-            </form>
           </article>
           <p *ngIf="!passwordResetRequests.length" class="password-reset-note">Brak oczekujących próśb. Decyzje są rejestrowane w dzienniku zdarzeń.</p>
           <p class="password-reset-note">Najpierw sprawdź tożsamość, a następnie w danych logowania wydaj nowe hasło tymczasowe i kody odzyskiwania. Powód obsłużenia lub odrzucenia zostanie zapisany w dzienniku zdarzeń.</p>
@@ -398,6 +392,16 @@
           <p>{{employees.length?'Spróbuj użyć innej frazy.':'Dodaj użytkownika i przypisz mu dostęp do tabel.'}}</p>
         </div>
         </ng-container>
+        <div *ngIf="requestDecision as decision" class="modal-backdrop-custom" (click)="cancelPasswordResetDecision()">
+          <section class="dialog password-reset-decision-dialog" role="dialog" aria-modal="true" aria-labelledby="password-reset-decision-title" (click)="$event.stopPropagation()">
+            <header class="dialog-head"><div><span class="eyebrow">PROŚBA O RESET HASŁA</span><h2 id="password-reset-decision-title">{{decision.outcome==='handled'?'Obsłuż prośbę':'Odrzuć prośbę'}}</h2></div><button type="button" class="close-dialog" aria-label="Zamknij" (click)="cancelPasswordResetDecision()">×</button></header>
+            <form class="dialog-body password-reset-decision" (ngSubmit)="submitPasswordResetDecision()">
+              <div class="password-reset-requester"><strong>{{decision.request.employeeName}}</strong><span>Login: <code>{{decision.request.login}}</code></span><small>Zgłoszono {{decision.request.createdAt|date:'dd.MM.yyyy, HH:mm'}}</small></div>
+              <label>Powód decyzji<textarea class="form-control" [(ngModel)]="requestDecisionReason" name="decisionReason" maxlength="1000" rows="4" required placeholder="Krótko opisz podjętą decyzję"></textarea></label>
+              <div class="password-reset-decision-actions"><button *ngIf="decision.request.employeeId" type="button" class="btn btn-outline-secondary" (click)="managePasswordResetRequest(decision.request)">Dane logowania</button><button *ngIf="decision.request.employeeId" type="button" class="btn btn-outline-danger" (click)="archiveResetRequestUser(decision.request)">Archiwizuj użytkownika</button><button *ngIf="decision.request.employeeId" type="button" class="btn btn-danger" (click)="permanentlyDeleteResetRequestUser(decision.request)">Usuń na stałe</button><button type="button" class="btn btn-outline-secondary" (click)="cancelPasswordResetDecision()">Anuluj</button><button type="submit" class="btn" [class.btn-success]="decision.outcome==='handled'" [class.btn-danger]="decision.outcome==='rejected'" [disabled]="!requestDecisionReason.trim()">{{decision.outcome==='handled'?'Zapisz jako obsłużone':'Zapisz odrzucenie'}}</button></div>
+            </form>
+          </section>
+        </div>
       </section>
       <section *ngIf="workspaceMode==='audit'&&canAccess('archive.logs')" class="table-management-panel">
         <div class="management-toolbar"><div><strong>Aktywność</strong><span>{{auditRows.length}} zdarzeń · według dnia, użytkownika i okresu aktywności · limit 500 wyników</span></div></div>

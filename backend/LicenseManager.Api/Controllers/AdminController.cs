@@ -510,6 +510,9 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
 
     [HttpPost("employees"), Authorize(Roles = "Admin")] public async Task<IActionResult> CreateEmployee(EmployeeInput input, CancellationToken ct)
     {
+        var accountLimit = await db.ApplicationSettings.AsNoTracking().Where(settings => settings.Id == 1).Select(settings => settings.SupportMaxAccounts).SingleOrDefaultAsync(ct);
+        if (accountLimit is int limit && await db.Accounts.CountAsync(account => account.EmployeeId.HasValue && db.Employees.Any(employee => employee.Id == account.EmployeeId && !employee.IsArchived), ct) >= limit)
+            return Conflict(new { message = $"Osiągnięto limit {limit} kont użytkowników ustawiony przez administratora." });
         input = TrimEmployeeProfile(input);
         if (EmployeeProfileError(input) is { } profileError) return BadRequest(new { message = profileError });
         var tableIds = (input.TableIds ?? []).Distinct().ToList();
@@ -554,6 +557,21 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
     }
     [HttpDelete("employees/{id:guid}"), Authorize(Roles = "Admin")]
     public Task<IActionResult> DeleteEmployee(Guid id, CancellationToken ct) => ArchiveEmployee(id, ct);
+
+    [HttpDelete("employees/{id:guid}/permanent"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> PermanentlyDeleteEmployee(Guid id, CancellationToken ct)
+    {
+        var employee = await db.Employees.SingleOrDefaultAsync(item => item.Id == id, ct);
+        if (employee is null) return NotFound();
+        var account = await db.Accounts.SingleOrDefaultAsync(item => item.EmployeeId == id, ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await audit.WriteAsync("EMPLOYEE_PERMANENT_DELETE", null, new { employee.Id, employee.FirstName, employee.LastName, login = account?.Login }, ct);
+        if (account is not null) db.Accounts.Remove(account);
+        db.Employees.Remove(employee);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return NoContent();
+    }
     [HttpGet("audit")] public async Task<IActionResult> Audit([FromQuery] int page = 1, [FromQuery] int pageSize = 100, CancellationToken ct = default)
     {
         if (!await access.HasAsync(User, "archive.logs", ct)) return Forbid();

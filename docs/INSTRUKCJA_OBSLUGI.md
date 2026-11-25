@@ -23,7 +23,8 @@
 - Reset danych logowania wydaje hasło tymczasowe oraz nowy zestaw kodów odzyskiwania. Skopiuj lub wydrukuj dokument i przekaż go użytkownikowi bezpiecznym kanałem. Dane nie będą dostępne po zamknięciu dokumentu.
 - Archiwizacja blokuje logowanie i unieważnia aktywne sesje, zachowując dane oraz uprawnienia. Konto można przywrócić w panelu **Archiwum**.
 - **Powiadomienia** zawierają również prośby o reset hasła. Administrator może ustawić ich kolor w ustawieniach powiadomień i przejść bezpośrednio do panelu próśb.
-- Administrator włącza moduł zgłoszeń w **Ustawienia → Kontakt i komunikacja**. Użytkownicy mogą tworzyć wątki i odpowiadać, a administrator może sortować zgłoszenia, flagować ważne i przenosić je między statusami.
+- Administrator konfiguruje moduł wiadomości w **Ustawienia → Kontakt i komunikacja**: włącza go, ustala opcjonalny limit kont i zarządza tematami dostępnymi użytkownikom. Rozmowy odświeżają się automatycznie; administrator może filtrować je według tematu, oznaczać jako zrobione, archiwizować i flagować. Licznik w menu pokazuje nowe rozmowy.
+- W oknie decyzji o prośbie resetu administrator może podać powód, otworzyć dane logowania użytkownika, przenieść jego konto do archiwum albo trwale je usunąć. Trwałe usunięcie kasuje konto i powiązane rozmowy; zdarzenie pozostaje w dzienniku.
 - W katalogu **Zarządzanie → Użytkownicy → Historia decyzji** administrator może przeglądać obsłużone i odrzucone prośby o reset hasła, wraz z czasem, osobą podejmującą decyzję i podanym powodem.
 - **Zarządzanie → Archiwum** udostępnia zapisane dokumenty oraz dziennik zdarzeń. W dzienniku można filtrować wyniki, zmieniać kolejność i eksportować dane, w tym decyzje o prośbach, reset danych logowania oraz archiwizację i przywracanie kont.
 - W **Ustawieniach** znajdują się panele przechowywania, wyświetlania, powiadomień i bezpieczeństwa sesji. Dostęp do paneli zależy od roli i przydzielonych uprawnień.

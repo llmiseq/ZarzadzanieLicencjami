@@ -2,6 +2,9 @@
 
 ## Powiadomienia i kontakt z administratorem
 
+- Rozbudowano kontakt do rozmów: dodano konfigurowalne tematy, filtrowanie, archiwum i automatyczne odświeżanie. Administrator widzi licznik nowych rozmów.
+- Dodano automatycznie zapisywany limit aktywnych kont użytkowników. Limit jest opcjonalny i sprawdzany przy tworzeniu konta.
+- Decyzje o prośbach o reset przeniesiono do osobnego okna; administrator może przejść do danych logowania, archiwizować konto albo usunąć je na stałe.
 - Dodano zakładkę historii obsłużonych i odrzuconych próśb o reset hasła oraz osobny kafelek ustawień kontaktu z administratorem.
 - Uaktywniono na ekranie odzyskiwania prośbę o reset hasła; jest wyróżniona czerwienią i prosi o login, jeśli pole jest puste.
 - Dodano osobne panele katalogu użytkowników, próśb o reset i archiwum kont. Administrator musi podać powód obsłużenia albo odrzucenia prośby.

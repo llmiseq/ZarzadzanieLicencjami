@@ -8,10 +8,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LicenseManager.Api.Controllers;
 
-public sealed record SupportTicketInput(string Subject, string Message);
+public sealed record SupportTicketInput(string Subject, string Message, string? Topic = null);
 public sealed record SupportMessageInput(string Message);
-public sealed record SupportTicketStateInput(string Status, bool IsFlagged);
-public sealed record SupportModuleSettingsInput(bool Enabled);
+public sealed record SupportTicketStateInput(string Status, bool IsFlagged, string? Reason = null);
+public sealed record SupportTopicInput(string Name, bool Enabled = true);
+public sealed record SupportModuleSettingsInput(bool Enabled, int? MaxAccounts = null, List<SupportTopicInput>? Topics = null);
 public sealed record PasswordResetNoticeSettingsInput(string Color);
 
 [ApiController, Authorize, Route("api/support")]
@@ -21,29 +22,49 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
     private bool IsAdmin => User.IsInRole("Admin");
 
     [HttpGet("status")]
-    public async Task<IActionResult> Status(CancellationToken ct) =>
-        Ok(new { enabled = await SupportIsEnabled(ct) });
+    public async Task<IActionResult> Status(CancellationToken ct)
+    {
+        var settings = await GetSettings(ct);
+        return Ok(new { enabled = settings.SupportEnabled, topics = ReadTopics(settings.SupportTopicsJson).Where(topic => topic.Enabled) });
+    }
 
     [HttpGet("settings"), Authorize(Roles = "Admin")]
     public async Task<IActionResult> Settings(CancellationToken ct) =>
-        Ok(new { enabled = await SupportIsEnabled(ct) });
+        await SettingsResult(ct);
+
+    [HttpGet("unread-count"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> UnreadCount(CancellationToken ct)
+    {
+        var count = await db.SupportTickets.AsNoTracking().CountAsync(ticket => ticket.Status == "open", ct);
+        return Ok(new { count });
+    }
 
     [HttpPut("settings"), Authorize(Roles = "Admin")]
     public async Task<IActionResult> SaveSettings(SupportModuleSettingsInput input, CancellationToken ct)
     {
         var settings = await GetSettings(ct);
+        if (input.MaxAccounts is < 1 or > 100000) return BadRequest(new { message = "Limit kont musi wynosić od 1 do 100 000 albo pozostać pusty." });
+        if (input.Topics is null || input.Topics.Count > 30 || input.Topics.Any(topic => string.IsNullOrWhiteSpace(topic.Name) || topic.Name.Trim().Length > 80))
+            return BadRequest(new { message = "Dodaj maksymalnie 30 tematów, każdy o długości do 80 znaków." });
         settings.SupportEnabled = input.Enabled;
-        await audit.WriteAsync("SUPPORT_MODULE_SETTING_CHANGE", null, new { enabled = input.Enabled }, ct);
+        settings.SupportMaxAccounts = input.MaxAccounts;
+        settings.SupportTopicsJson = System.Text.Json.JsonSerializer.Serialize(input.Topics
+            .Select(topic => new SupportTopicInput(topic.Name.Trim(), topic.Enabled))
+            .DistinctBy(topic => topic.Name, StringComparer.OrdinalIgnoreCase));
+        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync("SUPPORT_MODULE_SETTING_CHANGE", null, new { enabled = input.Enabled, input.MaxAccounts, topicCount = input.Topics.Count }, ct);
         return NoContent();
     }
 
     [HttpGet("tickets")]
-    public async Task<IActionResult> Tickets([FromQuery] string status = "all", [FromQuery] string sort = "updated", CancellationToken ct = default)
+    public async Task<IActionResult> Tickets([FromQuery] string status = "all", [FromQuery] string sort = "updated", [FromQuery] string topic = "all", CancellationToken ct = default)
     {
         if (!IsAdmin && !await SupportIsEnabled(ct)) return NotFound();
         var query = db.SupportTickets.AsNoTracking();
         if (!IsAdmin) query = query.Where(ticket => ticket.CreatedByAccountId == CurrentAccountId);
         if (status is "open" or "in_progress" or "closed") query = query.Where(ticket => ticket.Status == status);
+        else if (status == "archived") query = query.Where(ticket => ticket.Status == "archived");
+        if (topic != "all") query = query.Where(ticket => ticket.Topic == topic);
         query = sort == "created" ? query.OrderByDescending(ticket => ticket.CreatedAt) : query.OrderByDescending(ticket => ticket.UpdatedAt);
 
         var tickets = await query.Take(500).ToListAsync(ct);
@@ -65,9 +86,9 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
         {
             accounts.TryGetValue(ticket.CreatedByAccountId, out var account);
             employees.TryGetValue(account?.EmployeeId ?? Guid.Empty, out var employee);
-            return new { ticket.Id, ticket.Subject, ticket.Status, ticket.IsFlagged, ticket.CreatedAt, ticket.UpdatedAt,
+            return new { ticket.Id, ticket.Subject, ticket.Status, ticket.IsFlagged, ticket.StateReason, ticket.CreatedAt, ticket.UpdatedAt,
                 ticket.CreatedByAccountId, createdBy = employee is null ? account?.Login ?? "Usunięte konto" : $"{employee.FirstName} {employee.LastName}".Trim(),
-                lastMessageAt = latestMessages.GetValueOrDefault(ticket.Id, ticket.CreatedAt) };
+                lastMessageAt = latestMessages.GetValueOrDefault(ticket.Id, ticket.CreatedAt), ticket.Topic };
         }));
     }
 
@@ -80,11 +101,15 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
         if (subject is null or { Length: < 3 or > 160 } || string.IsNullOrWhiteSpace(body) || body.Length > 10000)
             return BadRequest(new { message = "Podaj temat (3–160 znaków) i treść (do 10 000 znaków)." });
 
+        var settings = await GetSettings(ct);
+        var topics = ReadTopics(settings.SupportTopicsJson);
+        var topic = input.Topic?.Trim();
+        if (topic is null || !topics.Any(item => item.Enabled && item.Name == topic)) return BadRequest(new { message = "Wybierz jeden z aktywnych tematów." });
         var now = DateTimeOffset.UtcNow;
-        var ticket = new SupportTicket { CreatedByAccountId = CurrentAccountId, Subject = subject, CreatedAt = now, UpdatedAt = now };
+        var ticket = new SupportTicket { CreatedByAccountId = CurrentAccountId, Subject = subject, Topic = topic, CreatedAt = now, UpdatedAt = now };
         db.SupportTickets.Add(ticket);
         db.SupportMessages.Add(new SupportMessage { TicketId = ticket.Id, AuthorAccountId = CurrentAccountId, Body = body, CreatedAt = now });
-        await audit.WriteAsync("SUPPORT_TICKET_CREATE", null, new { ticket.Id, subjectLength = subject.Length, messageLength = body.Length }, ct);
+        await audit.WriteAsync("SUPPORT_TICKET_CREATE", null, new { ticket.Id, ticket.Topic, subjectLength = subject.Length, messageLength = body.Length }, ct);
         return CreatedAtAction(nameof(GetTicket), new { id = ticket.Id }, new { ticket.Id });
     }
 
@@ -94,7 +119,7 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
         if (!IsAdmin && !await SupportIsEnabled(ct)) return NotFound();
         var ticket = await db.SupportTickets.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, ct);
         if (ticket is null || !IsAdmin && ticket.CreatedByAccountId != CurrentAccountId) return NotFound();
-        return Ok(new { ticket.Id, ticket.Subject, ticket.Status, ticket.IsFlagged, ticket.CreatedAt, ticket.UpdatedAt,
+        return Ok(new { ticket.Id, ticket.Subject, ticket.Topic, ticket.Status, ticket.IsFlagged, ticket.StateReason, ticket.CreatedAt, ticket.UpdatedAt,
             messages = await MessageDtos(ticket.Id, ct) });
     }
 
@@ -107,11 +132,12 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
         var body = input.Message?.Trim();
         if (string.IsNullOrWhiteSpace(body) || body.Length > 10000)
             return BadRequest(new { message = "Wpisz wiadomość do 10 000 znaków." });
-        if (ticket.Status == "closed") return Conflict(new { message = "To zgłoszenie jest zamknięte. Administrator może je ponownie otworzyć." });
+        if (ticket.Status is "closed" or "archived") return Conflict(new { message = "Ta rozmowa jest zamknięta lub zarchiwizowana. Administrator może ją ponownie otworzyć." });
         var now = DateTimeOffset.UtcNow;
         db.SupportMessages.Add(new SupportMessage { TicketId = id, AuthorAccountId = CurrentAccountId, Body = body, CreatedAt = now });
         ticket.UpdatedAt = now;
         if (IsAdmin) ticket.Status = "in_progress";
+        else ticket.Status = "open";
         await audit.WriteAsync("SUPPORT_MESSAGE_REPLY", null, new { ticket.Id, messageLength = body.Length, fromAdmin = IsAdmin }, ct);
         return NoContent();
     }
@@ -119,13 +145,17 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
     [HttpPatch("tickets/{id:guid}"), Authorize(Roles = "Admin")]
     public async Task<IActionResult> SetTicketState(Guid id, SupportTicketStateInput input, CancellationToken ct)
     {
-        if (input.Status is not ("open" or "in_progress" or "closed")) return BadRequest(new { message = "Wybierz poprawny status zgłoszenia." });
+        if (input.Status is not ("open" or "in_progress" or "closed" or "archived")) return BadRequest(new { message = "Wybierz poprawny status rozmowy." });
         var ticket = await db.SupportTickets.SingleOrDefaultAsync(item => item.Id == id, ct);
         if (ticket is null) return NotFound();
+        var reason = input.Reason?.Trim();
+        if ((input.Status is "closed" or "archived") && input.Status != ticket.Status && (string.IsNullOrWhiteSpace(reason) || reason.Length > 500))
+            return BadRequest(new { message = "Podaj powód zamknięcia lub archiwizacji (do 500 znaków)." });
         ticket.Status = input.Status;
         ticket.IsFlagged = input.IsFlagged;
+        if ((input.Status is "closed" or "archived") && !string.IsNullOrWhiteSpace(reason)) ticket.StateReason = reason;
         ticket.UpdatedAt = DateTimeOffset.UtcNow;
-        await audit.WriteAsync("SUPPORT_TICKET_STATE", null, new { ticket.Id, ticket.Status, ticket.IsFlagged }, ct);
+        await audit.WriteAsync("SUPPORT_TICKET_STATE", null, new { ticket.Id, ticket.Status, ticket.IsFlagged, ticket.StateReason }, ct);
         return NoContent();
     }
 
@@ -149,8 +179,24 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
         }).ToList();
     }
 
+    private async Task<IActionResult> SettingsResult(CancellationToken ct)
+    {
+        var settings = await GetSettings(ct);
+        return Ok(new { enabled = settings.SupportEnabled, maxAccounts = settings.SupportMaxAccounts, topics = ReadTopics(settings.SupportTopicsJson) });
+    }
+
     private async Task<bool> SupportIsEnabled(CancellationToken ct) =>
         (await db.ApplicationSettings.AsNoTracking().SingleOrDefaultAsync(settings => settings.Id == 1, ct))?.SupportEnabled ?? true;
+
+    private static List<SupportTopicInput> ReadTopics(string json)
+    {
+        try
+        {
+            var topics = System.Text.Json.JsonSerializer.Deserialize<List<SupportTopicInput>>(json);
+            return topics is { Count: > 0 } ? topics : [new("Problem"), new("Pytanie"), new("Dostęp do konta")];
+        }
+        catch (System.Text.Json.JsonException) { return [new("Problem"), new("Pytanie"), new("Dostęp do konta")]; }
+    }
 
     private async Task<ApplicationSetting> GetSettings(CancellationToken ct)
     {

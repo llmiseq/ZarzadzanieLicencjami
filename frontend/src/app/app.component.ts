@@ -123,6 +123,8 @@ export class AppComponent implements OnInit, OnDestroy {
   sessionLoading=true;
   loggedIn=false;
   supportEnabled=false;
+  supportUnreadCount=0;
+  updateSupportUnreadCount(count:number){this.supportUnreadCount=count;}
   authBusy=false;
   authError='';
   loginName='';
@@ -193,6 +195,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private idleDeadline=0;
   private sessionDeadline=0;
   private sessionTimer:number|undefined;
+  private supportUnreadTimer:number|undefined;
   private activityPending=false;
   private sessionCheckBusy=false;
   private sessionGeneration=0;
@@ -205,6 +208,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(){
     if(this.sessionTimer!==undefined)window.clearInterval(this.sessionTimer);
+    if(this.supportUnreadTimer!==undefined)window.clearInterval(this.supportUnreadTimer);
     document.removeEventListener('pointermove',this.trackPointer);
   }
 
@@ -524,13 +528,15 @@ export class AppComponent implements OnInit, OnDestroy {
     const previewFile=new URLSearchParams(window.location.search).get('backupPreview');
     if(previewFile){this.backupPreviewFile=previewFile;this.workspaceMode='backups';}
     this.loadDashboardPreferences();
-    if(session.role==='Admin')this.loadPasswordResetRequests();
+    if(session.role==='Admin'){this.loadPasswordResetRequests();this.refreshSupportUnreadCount();if(this.supportUnreadTimer===undefined)this.supportUnreadTimer=window.setInterval(()=>this.refreshSupportUnreadCount(),15_000);}
     this.api.supportStatus().subscribe({next:value=>this.supportEnabled=value.enabled,error:()=>this.supportEnabled=false});
     this.api.generalSettings().subscribe({next:settings=>this.timezoneId=settings.timeZoneId,error:()=>{}});
     this.loadCurrentAccess();
     this.loadTables();
     if(isTutorialPreview)this.openTutorialWorkspace();
   }
+
+  private refreshSupportUnreadCount(){if(this.role!=='Admin')return;this.api.supportUnreadCount().subscribe({next:value=>this.supportUnreadCount=value.count,error:()=>{}});}
 
   readonly isTutorialPreview=isTutorialPreview;
 
@@ -1282,8 +1288,11 @@ export class AppComponent implements OnInit, OnDestroy {
 
   managePasswordResetRequest(request:PasswordResetRequest){
     const employee=this.employees.find(item=>item.id===request.employeeId);
-    if(employee)this.openEmployeeCredentials(employee);
+    if(employee){this.cancelPasswordResetDecision();this.openEmployeeCredentials(employee);}
   }
+
+  archiveResetRequestUser(request:PasswordResetRequest){const employee=this.employees.find(item=>item.id===request.employeeId);if(!employee)return;this.cancelPasswordResetDecision();this.archiveEmployee(employee);}
+  permanentlyDeleteResetRequestUser(request:PasswordResetRequest){const employee=this.employees.find(item=>item.id===request.employeeId);if(!employee||this.employeeAccountBusy||!confirm(`Trwale usunąć konto ${employee.firstName} ${employee.lastName}? Operacji nie można cofnąć. Powiązane zgłoszenia i prośby o reset zostaną usunięte, a zdarzenie pozostanie w dzienniku.`))return;this.employeeAccountBusy=true;this.api.permanentlyDeleteEmployee(employee.id).subscribe({next:()=>{this.employeeAccountBusy=false;this.cancelPasswordResetDecision();this.loadEmployees();this.ok('Trwale usunięto konto użytkownika.');},error:error=>this.failEmployeeAction(error)});}
 
   beginPasswordResetDecision(request:PasswordResetRequest,outcome:'handled'|'rejected'){this.requestDecision={request,outcome};this.requestDecisionReason='';}
   cancelPasswordResetDecision(){this.requestDecision=null;this.requestDecisionReason='';}
