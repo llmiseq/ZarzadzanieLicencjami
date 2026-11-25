@@ -134,6 +134,28 @@ public sealed class ApplicationSetting
     public int BackupRetentionCount { get; set; } = 7;
     public int SessionIdleMinutes { get; set; } = 10;
     public bool RequireOtp { get; set; }
+    [MaxLength(7)] public string PasswordResetNoticeColor { get; set; } = "#d83b4b";
+    public bool SupportEnabled { get; set; } = true;
+}
+
+public sealed class SupportTicket
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid CreatedByAccountId { get; set; }
+    [MaxLength(160)] public required string Subject { get; set; }
+    [MaxLength(20)] public string Status { get; set; } = "open";
+    public bool IsFlagged { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class SupportMessage
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TicketId { get; set; }
+    public Guid AuthorAccountId { get; set; }
+    [MaxLength(10000)] public required string Body { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 public sealed class InteractionNotificationRule

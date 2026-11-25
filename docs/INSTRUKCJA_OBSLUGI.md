@@ -20,6 +20,8 @@
 - **Zarządzanie → Zarządzaj tabelami** pozwala tworzyć i kopiować tabele, edytować strukturę i zarządzać kopiami pojedynczych tabel.
 - **Zarządzanie → Użytkownicy** otwiera katalog użytkowników. Kreator prowadzi przez profil, tabele, uprawnienia i podsumowanie. Dane logowania obsługujesz osobną akcją przy użytkowniku.
 - Prośby o reset hasła pojawiają się w katalogu użytkowników z licznikiem w menu. Po potwierdzeniu tożsamości otwórz dane logowania i wydaj hasło tymczasowe; następnie oznacz prośbę jako obsłużoną.
+- **Powiadomienia** zawierają również prośby o reset hasła. Administrator może ustawić ich kolor w ustawieniach powiadomień, przejść do katalogu użytkowników i obsłużyć reset.
+- Gdy administrator włączy **Ustawienia → Ogólne → Kontakt z administratorem**, w menu pojawi się wewnętrzny system zgłoszeń. Użytkownicy mogą tworzyć wątki i odpowiadać, a administrator może sortować zgłoszenia, flagować ważne i przenosić je między statusami.
 - **Zarządzanie → Archiwum** udostępnia zapisane dokumenty oraz dziennik zdarzeń. W dzienniku można filtrować wyniki, zmieniać kolejność i eksportować dane.
 - W **Ustawieniach** znajdują się panele przechowywania, wyświetlania, powiadomień i bezpieczeństwa sesji. Dostęp do paneli zależy od roli i przydzielonych uprawnień.
 - **Bufor danych** pozwala przywrócić rekord lub cofnąć operację w okresie retencji. Wybierz tabelę i typ operacji, otwórz szczegóły i potwierdź akcję po sprawdzeniu wartości.

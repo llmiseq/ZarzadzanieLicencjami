@@ -64,6 +64,24 @@ public sealed class NotificationsController(AppDbContext db, DynamicTableService
         return NoContent();
     }
 
+    [HttpGet("password-reset-requests/settings"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> PasswordResetNoticeSettings(CancellationToken ct)
+    {
+        var setting = await db.ApplicationSettings.AsNoTracking().SingleOrDefaultAsync(value => value.Id == 1, ct);
+        return Ok(new { color = setting?.PasswordResetNoticeColor ?? "#d83b4b" });
+    }
+
+    [HttpPut("password-reset-requests/settings"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> SavePasswordResetNoticeSettings(PasswordResetNoticeSettingsInput input, CancellationToken ct)
+    {
+        if (!ValidColor(input.Color)) return BadRequest(new { message = "Wybierz prawidłowy kolor powiadomienia." });
+        var setting = await db.ApplicationSettings.SingleOrDefaultAsync(value => value.Id == 1, ct);
+        if (setting is null) { setting = new ApplicationSetting(); db.ApplicationSettings.Add(setting); }
+        setting.PasswordResetNoticeColor = input.Color;
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
     [HttpGet("interaction-rules")]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> InteractionRules(CancellationToken ct) => Ok(await db.InteractionNotificationRules.AsNoTracking().OrderBy(x => x.Category).ThenBy(x => x.Label).ToListAsync(ct));

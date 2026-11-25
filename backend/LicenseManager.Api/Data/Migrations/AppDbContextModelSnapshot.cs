@@ -123,6 +123,12 @@ namespace LicenseManager.Api.Data.Migrations
                     b.Property<int?>("AuditRetentionDays")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PasswordResetNoticeColor")
+                        .IsRequired().HasMaxLength(7).HasColumnType("character varying(7)");
+
+                    b.Property<bool>("SupportEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("TimeZoneId")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -462,6 +468,44 @@ namespace LicenseManager.Api.Data.Migrations
             modelBuilder.Entity("LicenseManager.Api.Models.PasswordResetRequest", b =>
                 {
                     b.HasOne("LicenseManager.Api.Models.Account", null).WithMany().HasForeignKey("AccountId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                });
+
+            modelBuilder.Entity("LicenseManager.Api.Models.SupportTicket", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+                    b.Property<Guid>("CreatedByAccountId").HasColumnType("uuid");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+                    b.Property<bool>("IsFlagged").HasColumnType("boolean");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(20).HasColumnType("character varying(20)");
+                    b.Property<string>("Subject").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
+                    b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
+                    b.HasKey("Id");
+                    b.HasIndex("CreatedByAccountId", "UpdatedAt");
+                    b.ToTable("_zl_support_tickets", (string)null);
+                });
+
+            modelBuilder.Entity("LicenseManager.Api.Models.SupportMessage", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+                    b.Property<Guid>("AuthorAccountId").HasColumnType("uuid");
+                    b.Property<string>("Body").IsRequired().HasMaxLength(10000).HasColumnType("character varying(10000)");
+                    b.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+                    b.Property<Guid>("TicketId").HasColumnType("uuid");
+                    b.HasKey("Id");
+                    b.HasIndex("AuthorAccountId");
+                    b.HasIndex("TicketId", "CreatedAt");
+                    b.ToTable("_zl_support_messages", (string)null);
+                });
+
+            modelBuilder.Entity("LicenseManager.Api.Models.SupportTicket", b =>
+                {
+                    b.HasOne("LicenseManager.Api.Models.Account", null).WithMany().HasForeignKey("CreatedByAccountId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                });
+
+            modelBuilder.Entity("LicenseManager.Api.Models.SupportMessage", b =>
+                {
+                    b.HasOne("LicenseManager.Api.Models.Account", null).WithMany().HasForeignKey("AuthorAccountId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                    b.HasOne("LicenseManager.Api.Models.SupportTicket", null).WithMany().HasForeignKey("TicketId").OnDelete(DeleteBehavior.Cascade).IsRequired();
                 });
 #pragma warning restore 612, 618
         }

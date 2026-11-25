@@ -9,6 +9,7 @@ import { TutorialComponent } from './tutorial.component';
 import { NotificationsComponent } from './notifications.component';
 import { ChangeBufferComponent } from './change-buffer.component';
 import { BackupComponent } from './backup.component';
+import { SupportComponent } from './support.component';
 import { ArchiveAction, ArchiveFieldRule, archiveDraftFor, compatibleSource, inputValue } from './archive-actions';
 import { Component, HostListener, NgZone, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -43,7 +44,7 @@ type HistoryPreview={index:number;loading:boolean;message:string;matches:{value:
 type HistoryPathItem={item:HistoryItemResult;tableId:string;tableName:string};
 type HistoryTimelineEntry=HistoryPathItem&{relationLabel:string;depth:number;index:number};
 type SavedTableView={id:string;name:string;search:string;sort:string;descending:boolean;filters:QueryFilter[];filterLogic:'AND'|'OR';visibleColumns:string[]|null;showOnlyActive:boolean;pageSize:number};
-type WorkspaceMode='dashboard'|'account'|'browse'|'manage'|'employees'|'audit'|'tutorial'|'settings'|'general-settings'|'archive'|'archive-home'|'settings-home'|'reports'|'notifications'|'notification-settings'|'buffer'|'backups'|'backup-settings'|'backup-retention';
+type WorkspaceMode='dashboard'|'account'|'browse'|'manage'|'employees'|'audit'|'tutorial'|'settings'|'general-settings'|'archive'|'archive-home'|'settings-home'|'reports'|'notifications'|'notification-settings'|'support'|'support-settings'|'buffer'|'backups'|'backup-settings'|'backup-retention';
 type AccountPanel='overview'|'profile'|'password'|'two-factor'|'display';
 type EmployeeProfileField='firstName'|'lastName'|'department'|'position'|'description';
 type EmployeeEditBaseline={
@@ -64,7 +65,7 @@ const EMPLOYEE_STEPS=[
   {id:'permissions',label:'Uprawnienia'},
   {id:'review',label:'Podsumowanie'}
 ] as const;
-@Component({ selector:'zl-root', standalone:true, imports:[CommonModule,FormsModule,ReportsComponent,GeneralSettingsComponent,AdminArchiveComponent,TutorialComponent,NotificationsComponent,ChangeBufferComponent,BackupComponent], templateUrl:'./app.component.html' })
+@Component({ selector:'zl-root', standalone:true, imports:[CommonModule,FormsModule,ReportsComponent,GeneralSettingsComponent,AdminArchiveComponent,TutorialComponent,NotificationsComponent,ChangeBufferComponent,BackupComponent,SupportComponent], templateUrl:'./app.component.html' })
 /** Main workspace shell: coordinates the selected table, current view, dialogs and dashboard state. */
 export class AppComponent implements OnInit, OnDestroy {
   private api=inject(ApiService); tables:ManagedTable[]=[]; selected:ManagedTable|null=null; data:PageResult|null=null; page=1; pageSize=25; search=''; sort=''; descending=false; filters:QueryFilter[]=[];
@@ -121,6 +122,7 @@ export class AppComponent implements OnInit, OnDestroy {
   timezoneId='Europe/Warsaw';
   sessionLoading=true;
   loggedIn=false;
+  supportEnabled=false;
   authBusy=false;
   authError='';
   loginName='';
@@ -523,6 +525,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if(previewFile){this.backupPreviewFile=previewFile;this.workspaceMode='backups';}
     this.loadDashboardPreferences();
     if(session.role==='Admin')this.loadPasswordResetRequests();
+    this.api.supportStatus().subscribe({next:value=>this.supportEnabled=value.enabled,error:()=>this.supportEnabled=false});
     this.api.generalSettings().subscribe({next:settings=>this.timezoneId=settings.timeZoneId,error:()=>{}});
     this.loadCurrentAccess();
     this.loadTables();
@@ -569,7 +572,8 @@ export class AppComponent implements OnInit, OnDestroy {
   useRecoveryCode(){this.recoveryHelp=false;this.recoveryMode=true;this.passwordResetMessage='';this.loginSecret='';}
   setOtpCode(value:string){this.otpCode=(value||'').replace(/\D/g,'').slice(0,6);}
   requestPasswordReset(){
-    if(this.passwordResetBusy||!this.loginName.trim())return;
+    if(this.passwordResetBusy)return;
+    if(!this.loginName.trim()){this.authError='Wpisz login, aby wysłać prośbę.';document.querySelector<HTMLInputElement>('input[name="login"]')?.focus();return;}
     this.passwordResetBusy=true;this.passwordResetMessage='';this.authError='';
     this.api.requestPasswordReset(this.loginName.trim()).subscribe({
       next:result=>{this.passwordResetBusy=false;this.passwordResetMessage=result.message;},
@@ -784,7 +788,7 @@ export class AppComponent implements OnInit, OnDestroy {
   showAdminArchive(){this.workspaceMode='archive';}
   showArchiveHome(){this.workspaceMode='archive-home';}
   settingsCategory:'overview'|'general'|'data'|'workflow'|'backups'='overview';
-  showSettingsHome(){this.settingsCategory='overview';this.workspaceMode='settings-home';}
+  showSettingsHome(){this.settingsCategory='overview';this.workspaceMode='settings-home';this.api.supportStatus().subscribe({next:value=>this.supportEnabled=value.enabled,error:()=>{}});}
   openSettingsCategory(category:'general'|'data'|'workflow'|'backups'){this.settingsCategory=category;}
   loadViewSettingsDraft(id:string){this.viewSettingsTableId=id;const table=this.tables.find(item=>item.id===id);this.viewSettingsDraft={activeColumnName:null,activeOnlyByDefault:false,visibleColumns:table?.columns.map(column=>column.name)||[],historyRelations:[]};this.api.viewSettings(id).subscribe({next:settings=>{if(this.viewSettingsTableId!==id)return;this.viewSettingsDraft=structuredClone(settings);this.viewSettingsDirty=false;},error:e=>this.fail(e)});}
   changeViewSettingsTable(id:string){if(id===this.viewSettingsTableId)return;if(this.viewSettingsDirty&&!confirm('Masz niezapisane zmiany ustawień tej tabeli. Zmienić tabelę i odrzucić te zmiany?'))return;this.loadViewSettingsDraft(id);}

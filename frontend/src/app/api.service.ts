@@ -23,6 +23,7 @@ export class ApiService {
   requestPasswordReset(login:string) { return this.http.post<{message:string}>(`${this.base}/auth/password-reset-request`,{login}); }
   passwordResetRequests() { return this.http.get<PasswordResetRequest[]>(`${this.base}/admin/password-reset-requests`); }
   resolvePasswordResetRequest(id:string) { return this.http.post(`${this.base}/admin/password-reset-requests/${id}/resolve`,{}); }
+  supportStatus() { return this.http.get<{enabled:boolean}>(`${this.base}/support/status`); }
   markActive() { return this.http.post<SessionDeadlines>(`${this.base}/auth/activity`,{}); }
   sessionPolicy() { return this.http.get<{idleMinutes:number;requireOtp:boolean}>(`${this.base}/auth/session-policy`); }
   saveSessionPolicy(idleMinutes:number,requireOtp:boolean) { return this.http.put<void>(`${this.base}/auth/session-policy`,{idleMinutes,requireOtp}); }

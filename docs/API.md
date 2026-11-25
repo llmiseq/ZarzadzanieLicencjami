@@ -6,6 +6,13 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 |---|---|---|---|
 | POST | `/auth/login` | Logowanie, aktywacja konta lub odzyskiwanie hasła | Publiczny, limit prób |
 | POST | `/auth/password-reset-request` | Prośba o reset hasła, bez ujawniania czy konto istnieje | Publiczny, limit IP i raz na 24 godziny dla konta |
+| GET | `/support/status` | Informacja, czy wewnętrzny kontakt jest włączony | Zalogowany |
+| GET/PUT | `/support/settings` | Odczyt i zmiana ustawienia modułu kontaktu | Admin |
+| GET/POST | `/support/tickets` | Lista własnych zgłoszeń lub utworzenie zgłoszenia | Zalogowany |
+| GET | `/support/tickets/{id}` | Odczyt własnego wątku albo dowolnego wątku administratora | Właściciel/Admin |
+| POST | `/support/tickets/{id}/messages` | Odpowiedź w wątku | Właściciel/Admin |
+| PATCH | `/support/tickets/{id}` | Zmiana statusu i flagi ważności | Admin |
+| GET/PUT | `/notifications/password-reset-requests/settings` | Odczyt i zapis koloru próśb o reset hasła | Admin |
 | POST | `/auth/activity` | Potwierdzenie aktywności użytkownika | Zalogowany |
 | PUT | `/auth/profile` | Zmiana własnego aliasu | Zalogowany |
 | POST | `/auth/password` | Zmiana własnego hasła | Zalogowany |

@@ -22,6 +22,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<RecordAttachment> RecordAttachments => Set<RecordAttachment>();
     public DbSet<InteractionNotificationRule> InteractionNotificationRules => Set<InteractionNotificationRule>();
     public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
+    public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<RecordChangeSnapshot> RecordChangeSnapshots => Set<RecordChangeSnapshot>();
 
     protected override void OnModelCreating(ModelBuilder model)
@@ -61,6 +63,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         model.Entity<PasswordResetRequest>().ToTable("_zl_password_reset_requests");
         model.Entity<PasswordResetRequest>().HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<PasswordResetRequest>().HasIndex(x => new { x.AccountId, x.CreatedAt });
+        model.Entity<SupportTicket>().ToTable("_zl_support_tickets");
+        model.Entity<SupportTicket>().HasOne<Account>().WithMany().HasForeignKey(x => x.CreatedByAccountId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<SupportTicket>().HasIndex(x => new { x.CreatedByAccountId, x.UpdatedAt });
+        model.Entity<SupportMessage>().ToTable("_zl_support_messages");
+        model.Entity<SupportMessage>().HasOne<SupportTicket>().WithMany().HasForeignKey(x => x.TicketId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<SupportMessage>().HasOne<Account>().WithMany().HasForeignKey(x => x.AuthorAccountId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<SupportMessage>().HasIndex(x => new { x.TicketId, x.CreatedAt });
         model.Entity<RecordChangeSnapshot>().ToTable("_lm_record_change_snapshots").HasIndex(x => new { x.ManagedTableId, x.RecordKey, x.CreatedAt });
         model.Entity<RecordChangeSnapshot>().HasOne<ManagedTable>().WithMany().HasForeignKey(x => x.ManagedTableId).OnDelete(DeleteBehavior.Cascade);
     }

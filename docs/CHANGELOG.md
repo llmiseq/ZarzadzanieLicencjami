@@ -1,5 +1,11 @@
 # Historia zmian
 
+## Powiadomienia i kontakt z administratorem
+
+- Uaktywniono na ekranie odzyskiwania prośbę o reset hasła; jest wyróżniona czerwienią i prosi o login, jeśli pole jest puste.
+- Dodano prośby o reset do powiadomień administratora i ustawienie ich koloru.
+- Dodano opcjonalny moduł wewnętrznych zgłoszeń z wątkami odpowiedzi, sortowaniem, flagowaniem oraz przenoszeniem między statusami. Administrator włącza i wyłącza go w ustawieniach.
+
 ## Odzyskiwanie konta i kod 2FA
 
 - Uporządkowano ekran kodu 2FA i dodano instrukcję użycia Google Authenticator, Microsoft Authenticator lub aplikacji zgodnej z TOTP.

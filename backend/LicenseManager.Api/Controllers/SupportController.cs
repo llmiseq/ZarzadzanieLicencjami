@@ -1,0 +1,162 @@
+using System.Security.Claims;
+using LicenseManager.Api.Data;
+using LicenseManager.Api.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace LicenseManager.Api.Controllers;
+
+public sealed record SupportTicketInput(string Subject, string Message);
+public sealed record SupportMessageInput(string Message);
+public sealed record SupportTicketStateInput(string Status, bool IsFlagged);
+public sealed record SupportModuleSettingsInput(bool Enabled);
+public sealed record PasswordResetNoticeSettingsInput(string Color);
+
+[ApiController, Authorize, Route("api/support")]
+public sealed class SupportController(AppDbContext db) : ControllerBase
+{
+    private Guid CurrentAccountId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private bool IsAdmin => User.IsInRole("Admin");
+
+    [HttpGet("status")]
+    public async Task<IActionResult> Status(CancellationToken ct) =>
+        Ok(new { enabled = await SupportIsEnabled(ct) });
+
+    [HttpGet("settings"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Settings(CancellationToken ct) =>
+        Ok(new { enabled = await SupportIsEnabled(ct) });
+
+    [HttpPut("settings"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> SaveSettings(SupportModuleSettingsInput input, CancellationToken ct)
+    {
+        var settings = await GetSettings(ct);
+        settings.SupportEnabled = input.Enabled;
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    [HttpGet("tickets")]
+    public async Task<IActionResult> Tickets([FromQuery] string status = "all", [FromQuery] string sort = "updated", CancellationToken ct = default)
+    {
+        if (!IsAdmin && !await SupportIsEnabled(ct)) return NotFound();
+        var query = db.SupportTickets.AsNoTracking();
+        if (!IsAdmin) query = query.Where(ticket => ticket.CreatedByAccountId == CurrentAccountId);
+        if (status is "open" or "in_progress" or "closed") query = query.Where(ticket => ticket.Status == status);
+        query = sort == "created" ? query.OrderByDescending(ticket => ticket.CreatedAt) : query.OrderByDescending(ticket => ticket.UpdatedAt);
+
+        var tickets = await query.Take(500).ToListAsync(ct);
+        if (tickets.Count == 0) return Ok(Array.Empty<object>());
+        var accountIds = tickets.Select(ticket => ticket.CreatedByAccountId).Distinct().ToArray();
+        var accounts = await db.Accounts.AsNoTracking().Where(account => accountIds.Contains(account.Id))
+            .Select(account => new { account.Id, account.EmployeeId, account.Login })
+            .ToDictionaryAsync(account => account.Id, ct);
+        var employeeIds = accounts.Values.Where(account => account.EmployeeId.HasValue).Select(account => account.EmployeeId!.Value).Distinct().ToArray();
+        var employees = await db.Employees.AsNoTracking().Where(employee => employeeIds.Contains(employee.Id))
+            .Select(employee => new { employee.Id, employee.FirstName, employee.LastName }).ToDictionaryAsync(employee => employee.Id, ct);
+
+        var ids = tickets.Select(ticket => ticket.Id).ToArray();
+        var latestMessages = await db.SupportMessages.AsNoTracking().Where(message => ids.Contains(message.TicketId))
+            .GroupBy(message => message.TicketId).Select(group => new { TicketId = group.Key, Latest = group.Max(message => message.CreatedAt) })
+            .ToDictionaryAsync(item => item.TicketId, item => item.Latest, ct);
+
+        return Ok(tickets.Select(ticket =>
+        {
+            accounts.TryGetValue(ticket.CreatedByAccountId, out var account);
+            employees.TryGetValue(account?.EmployeeId ?? Guid.Empty, out var employee);
+            return new { ticket.Id, ticket.Subject, ticket.Status, ticket.IsFlagged, ticket.CreatedAt, ticket.UpdatedAt,
+                ticket.CreatedByAccountId, createdBy = employee is null ? account?.Login ?? "Usunięte konto" : $"{employee.FirstName} {employee.LastName}".Trim(),
+                lastMessageAt = latestMessages.GetValueOrDefault(ticket.Id, ticket.CreatedAt) };
+        }));
+    }
+
+    [HttpPost("tickets")]
+    public async Task<IActionResult> CreateTicket(SupportTicketInput input, CancellationToken ct)
+    {
+        if (!await SupportIsEnabled(ct)) return NotFound();
+        var subject = input.Subject?.Trim();
+        var body = input.Message?.Trim();
+        if (subject is null or { Length: < 3 or > 160 } || string.IsNullOrWhiteSpace(body) || body.Length > 10000)
+            return BadRequest(new { message = "Podaj temat (3–160 znaków) i treść (do 10 000 znaków)." });
+
+        var now = DateTimeOffset.UtcNow;
+        var ticket = new SupportTicket { CreatedByAccountId = CurrentAccountId, Subject = subject, CreatedAt = now, UpdatedAt = now };
+        db.SupportTickets.Add(ticket);
+        db.SupportMessages.Add(new SupportMessage { TicketId = ticket.Id, AuthorAccountId = CurrentAccountId, Body = body, CreatedAt = now });
+        await db.SaveChangesAsync(ct);
+        return CreatedAtAction(nameof(GetTicket), new { id = ticket.Id }, new { ticket.Id });
+    }
+
+    [HttpGet("tickets/{id:guid}")]
+    public async Task<IActionResult> GetTicket(Guid id, CancellationToken ct)
+    {
+        if (!IsAdmin && !await SupportIsEnabled(ct)) return NotFound();
+        var ticket = await db.SupportTickets.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, ct);
+        if (ticket is null || !IsAdmin && ticket.CreatedByAccountId != CurrentAccountId) return NotFound();
+        return Ok(new { ticket.Id, ticket.Subject, ticket.Status, ticket.IsFlagged, ticket.CreatedAt, ticket.UpdatedAt,
+            messages = await MessageDtos(ticket.Id, ct) });
+    }
+
+    [HttpPost("tickets/{id:guid}/messages")]
+    public async Task<IActionResult> Reply(Guid id, SupportMessageInput input, CancellationToken ct)
+    {
+        if (!await SupportIsEnabled(ct)) return NotFound();
+        var ticket = await db.SupportTickets.SingleOrDefaultAsync(item => item.Id == id, ct);
+        if (ticket is null || !IsAdmin && ticket.CreatedByAccountId != CurrentAccountId) return NotFound();
+        var body = input.Message?.Trim();
+        if (string.IsNullOrWhiteSpace(body) || body.Length > 10000)
+            return BadRequest(new { message = "Wpisz wiadomość do 10 000 znaków." });
+        if (ticket.Status == "closed") return Conflict(new { message = "To zgłoszenie jest zamknięte. Administrator może je ponownie otworzyć." });
+        var now = DateTimeOffset.UtcNow;
+        db.SupportMessages.Add(new SupportMessage { TicketId = id, AuthorAccountId = CurrentAccountId, Body = body, CreatedAt = now });
+        ticket.UpdatedAt = now;
+        if (IsAdmin) ticket.Status = "in_progress";
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    [HttpPatch("tickets/{id:guid}"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> SetTicketState(Guid id, SupportTicketStateInput input, CancellationToken ct)
+    {
+        if (input.Status is not ("open" or "in_progress" or "closed")) return BadRequest(new { message = "Wybierz poprawny status zgłoszenia." });
+        var ticket = await db.SupportTickets.SingleOrDefaultAsync(item => item.Id == id, ct);
+        if (ticket is null) return NotFound();
+        ticket.Status = input.Status;
+        ticket.IsFlagged = input.IsFlagged;
+        ticket.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    private async Task<List<object>> MessageDtos(Guid ticketId, CancellationToken ct)
+    {
+        var messages = await db.SupportMessages.AsNoTracking().Where(message => message.TicketId == ticketId)
+            .OrderBy(message => message.CreatedAt).ToListAsync(ct);
+        var accountIds = messages.Select(message => message.AuthorAccountId).Distinct().ToArray();
+        var accounts = await db.Accounts.AsNoTracking().Where(account => accountIds.Contains(account.Id))
+            .Select(account => new { account.Id, account.EmployeeId, account.Login }).ToDictionaryAsync(account => account.Id, ct);
+        var employeeIds = accounts.Values.Where(account => account.EmployeeId.HasValue).Select(account => account.EmployeeId!.Value).Distinct().ToArray();
+        var employees = await db.Employees.AsNoTracking().Where(employee => employeeIds.Contains(employee.Id))
+            .Select(employee => new { employee.Id, employee.FirstName, employee.LastName }).ToDictionaryAsync(employee => employee.Id, ct);
+        return messages.Select(message =>
+        {
+            accounts.TryGetValue(message.AuthorAccountId, out var account);
+            employees.TryGetValue(account?.EmployeeId ?? Guid.Empty, out var employee);
+            return (object)new { message.Id, message.Body, message.CreatedAt, message.AuthorAccountId,
+                author = employee is null ? account?.EmployeeId is null ? "Administrator" : account?.Login ?? "Użytkownik" : $"{employee.FirstName} {employee.LastName}".Trim(),
+                isAdmin = account?.EmployeeId is null };
+        }).ToList();
+    }
+
+    private async Task<bool> SupportIsEnabled(CancellationToken ct) =>
+        (await db.ApplicationSettings.AsNoTracking().SingleOrDefaultAsync(settings => settings.Id == 1, ct))?.SupportEnabled ?? true;
+
+    private async Task<ApplicationSetting> GetSettings(CancellationToken ct)
+    {
+        var settings = await db.ApplicationSettings.SingleOrDefaultAsync(item => item.Id == 1, ct);
+        if (settings is not null) return settings;
+        settings = new ApplicationSetting();
+        db.ApplicationSettings.Add(settings);
+        return settings;
+    }
+}
