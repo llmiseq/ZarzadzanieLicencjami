@@ -37,4 +37,4 @@ Na końcu wybierz **Zapisz konfigurację**. Powiązania historii w panelu wyświ
 
 ## Widoki eksportu
 
-W eksporcie danych panel **Widoki** pozwala zapisać i ponownie zastosować nazwany układ dla wybranej tabeli. Widok zachowuje filtry, logikę ich łączenia, wybrane pola, sortowanie i ustawienie bieżących rekordów. Zapis jest lokalny w przeglądarce, oddzielny dla zalogowanego użytkownika i tabeli, tak samo jak widoki w przeglądaniu tabel. Wybierz widok z listy, aby zastosować jego ustawienia; wybrany widok można też usunąć.
+W eksporcie danych wybierz **Zapisane widoki**. Wpisz nazwę i kliknij **Zapisz ten widok**, aby zachować bieżący układ dla wybranej tabeli. Przy zapisanej pozycji możesz wybrać **Otwórz widok**, **Zmień nazwę** lub **Usuń**. Zmiana nazwy zachowuje ustawienia widoku. Lista jest zapisana w tej przeglądarce osobno dla każdego konta i tabeli.

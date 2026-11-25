@@ -45,6 +45,8 @@ export class ReportsComponent implements OnInit,OnDestroy {
   selectedSavedViewId='';
   savedViewsOpen=false;
   exportViewName='';
+  renamingExportViewId='';
+  renamedExportViewName='';
   logic:'AND'|'OR'='AND';
   showHeaders=true;
   includeResources=false;
@@ -104,6 +106,7 @@ export class ReportsComponent implements OnInit,OnDestroy {
     if(this.source){const sourceId=this.source.id;this.http.get<{activeColumnName:string|null}>(`${environment.apiUrl}/tables/${sourceId}/view-settings`).subscribe({next:settings=>{if(this.source?.id===sourceId)this.activeColumnName=settings.activeColumnName||this.source.columns.find(column=>column.dataType==='BOOLEAN'&&['czy_aktualne','is_current','active','is_active','aktywne'].includes(column.name.toLocaleLowerCase()))?.name||'';},error:()=>{if(this.source?.id===sourceId)this.activeColumnName=this.source.columns.find(column=>column.dataType==='BOOLEAN'&&['czy_aktualne','is_current','active','is_active','aktywne'].includes(column.name.toLocaleLowerCase()))?.name||'';}});}
     this.rememberTable(this.source);
     this.loadSavedViews();
+    this.selectedSavedViewId='';
     this.fields=this.source?.columns.slice(0,4).map(c=>c.name) ?? [];
     this.title='Raport bieżący z tabeli '+(this.source?.name ?? '');
     this.target=undefined; this.left=''; this.right=''; this.extra=[]; this.expert=false; this.filters=[]; this.logic='AND'; this.onlyCurrent=true;
@@ -111,14 +114,45 @@ export class ReportsComponent implements OnInit,OnDestroy {
   }
   // Widoki eksportu współdzielą lokalny magazyn z przeglądaniem tabel.
   private savedViewKey(){return this.source?`zl-saved-views:${this.isAdmin?'Admin':'User'}:${this.employeeId||this.identity}:${this.source.id}`:'';}
-  loadSavedViews(){try{this.savedViews=JSON.parse(appPreferences.getItem(this.savedViewKey())||'[]');}catch{this.savedViews=[];}this.selectedSavedViewId='';}
+  loadSavedViews(){try{this.savedViews=JSON.parse(appPreferences.getItem(this.savedViewKey())||'[]');}catch{this.savedViews=[];}}
   openExportViews(){this.loadSavedViews();this.savedViewsOpen=true;}
-  closeExportViews(){this.savedViewsOpen=false;}
+  closeExportViews(){
+    this.savedViewsOpen=false;
+    this.exportViewName='';
+    this.cancelExportViewRename();
+  }
   chooseExportView(id:string){this.applySavedView(id);this.closeExportViews();}
   get selectedExportViewName(){return this.savedViews.find(view=>view.id===this.selectedSavedViewId)?.name||'Bieżący układ';}
   applySavedView(id:string){const view=this.savedViews.find(item=>item.id===id);if(!view)return;this.selectedSavedViewId=id;this.filters=structuredClone(view.filters||[]);this.logic=view.filterLogic||'AND';this.onlyCurrent=view.showOnlyActive;this.fields=(view.visibleColumns||[]).filter(name=>this.source?.columns.some(column=>column.name===name));this.auditSearch=view.search||'';this.auditSortBy=(['createdAt','actor','operation','tableName'].includes(view.sort)?view.sort:'createdAt') as typeof this.auditSortBy;this.auditDescending=view.descending;}
   saveExportView(){if(!this.source||!this.exportViewName.trim())return;const view:SavedView={id:crypto.randomUUID(),name:this.exportViewName.trim().slice(0,80),search:this.auditSearch,sort:this.auditSortBy,descending:this.auditDescending,filters:structuredClone(this.filters),filterLogic:this.logic,visibleColumns:[...this.fields],showOnlyActive:this.onlyCurrent,pageSize:100};this.savedViews=[...this.savedViews,view];this.selectedSavedViewId=view.id;appPreferences.setItem(this.savedViewKey(),JSON.stringify(this.savedViews));this.exportViewName='';}
-  deleteExportView(){const id=this.selectedSavedViewId;if(!id)return;const view=this.savedViews.find(item=>item.id===id);if(!view||!confirm(`Usunąć widok „${view.name}”?`))return;this.savedViews=this.savedViews.filter(item=>item.id!==id);appPreferences.setItem(this.savedViewKey(),JSON.stringify(this.savedViews));this.selectedSavedViewId='';}
+  startExportViewRename(view:SavedView){
+    this.renamingExportViewId=view.id;
+    this.renamedExportViewName=view.name;
+  }
+
+  cancelExportViewRename(){
+    this.renamingExportViewId='';
+    this.renamedExportViewName='';
+  }
+
+  renameExportView(){
+    const name=this.renamedExportViewName.trim().slice(0,80);
+    if(!this.source||!name||!this.renamingExportViewId)return;
+    // Zmieniamy tylko nazwę, aby zachować ustawienia i identyfikator widoku.
+    this.savedViews=this.savedViews.map(view=>
+      view.id===this.renamingExportViewId?{...view,name}:view
+    );
+    appPreferences.setItem(this.savedViewKey(),JSON.stringify(this.savedViews));
+    this.cancelExportViewRename();
+  }
+
+  deleteExportView(view:SavedView){
+    if(!confirm(`Usunąć widok „${view.name}”?`))return;
+    this.savedViews=this.savedViews.filter(item=>item.id!==view.id);
+    appPreferences.setItem(this.savedViewKey(),JSON.stringify(this.savedViews));
+    if(this.selectedSavedViewId===view.id)this.selectedSavedViewId='';
+    if(this.renamingExportViewId===view.id)this.cancelExportViewRename();
+  }
   chooseTarget(id:string){
     this.target=this.tables.find(t=>t.id===id);
     this.rememberTable(this.target);
