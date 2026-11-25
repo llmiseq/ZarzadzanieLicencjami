@@ -77,6 +77,11 @@ const lessons: Lesson[] = [
     ['Znajdź raport','Otwórz Archiwum → Dokumenty. Raporty są pogrupowane według tabel źródłowych. Kliknij „Podgląd” przy wybranym raporcie.','Archiwum → Dokumenty → Podgląd'],
     ['Pobierz raport','Kliknij „Pobierz PDF” przy dokumencie, aby zapisać go na komputerze.','Archiwum → Dokumenty → Pobierz PDF',{features:['archive.documents.download']}]
   ]},
+  { title:'Archiwum tabel', module:'archive', admin:true, steps:[
+    ['Otwórz archiwum tabel','Wybierz „Zarządzanie → Archiwum”. Kafelek „Tabele” jest pod pozostałymi. Otwórz go, aby zobaczyć aktywne i zarchiwizowane tabele.','Zarządzanie → Archiwum → Tabele'],
+    ['Odłóż tabelę','W sekcji „Aktywne tabele” wybierz „Archiwizuj” i potwierdź. Tabela zniknie z przeglądania i eksportu. Jej rekordy, struktura i przydziały zostaną zachowane.','Aktywne tabele → Archiwizuj'],
+    ['Przywróć tabelę','W sekcji „Zarchiwizowane tabele” wybierz „Przywróć”. Tabela wróci do obszaru pracy z istniejącymi przydziałami.','Zarchiwizowane tabele → Przywróć']
+  ]},
   { title:'Eksport dziennika zdarzeń', module:'reports', features:['archive.logs'], steps:[
     ['Wybierz sposób pracy','Otwórz Eksport danych → Dziennik zdarzeń. Wybierz pełny CSV, zakres dat albo „Sprawdź aktywność”, aby zobaczyć kto, kiedy i co zrobił.','Eksport danych → Dziennik zdarzeń'],
     ['Sprawdź wykonawcę','W podglądzie zobaczysz imię i nazwisko, dział, UUID, czynność i szczegóły operacji. Użyj filtrów, aby zawęzić listę.','Sprawdź aktywność → Filtry']
@@ -258,6 +263,7 @@ export class TutorialComponent {
     if (topic==='Użytkownicy i dostępy') return 'employees';
     if (topic==='Powiadomienia') return 'notifications';
     if (topic==='Archiwum dokumentów') return 'archive';
+    if (topic==='Archiwum tabel') return 'table-archive';
     if (topic==='Czytanie dziennika zdarzeń') return 'audit';
     if (this.topicGroup(lesson)==='Raporty i dokumenty') return 'reports';
     if (topic==='Ustawienia ogólne'||topic==='Widok, aktywne rekordy i historia') return 'settings';

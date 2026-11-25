@@ -33,6 +33,15 @@ const columns: Column[] = [
     .map(([name,dataType])=>({name,dataType,isPrimaryKey:false,isAutoIncrement:false,isNullable:true,isUnique:false}))
 ];
 const tables: ManagedTable[] = [{id:tableId,name:'Rejestr licencji',description:'Przykładowy rejestr licencji.',columns}];
+// Zapasowa tabela pozwala przećwiczyć przywrócenie od razu po otwarciu lekcji.
+const archivedTables = new Map<string, {table:ManagedTable; date:string}>();
+if (isDemoAdmin && tutorialPreviewView==='table-archive') {
+  archivedTables.set('tutorial-old-licenses', {
+    table:{id:'tutorial-old-licenses',name:'Rejestr poprzednich licencji',description:'Przykładowa tabela w archiwum.',columns},
+    date:'2026-11-25T09:00:00Z'
+  });
+}
+const hideTableDemo = !previewHasTables && tutorialPreviewView!=='table-archive';
 const rows: Record<string,unknown>[] = [
   {id:1,nazwa:'Licencja biurowa',numer:'LIC-014',wazna_do:'2027-03-15',czy_aktualne:true},
   {id:2,nazwa:'Licencja serwisowa',numer:'LIC-028',wazna_do:'2027-04-20',czy_aktualne:true},
@@ -146,6 +155,21 @@ export const tutorialPreviewApi: HttpInterceptorFn = request => {
       }
       return respond(null);
     }
+    const tableChange=path.match(/\/tables\/([^/]+)\/(archive|restore)$/);
+    if (isDemoAdmin&&request.method==='POST'&&tableChange&&!hiddenAtStart.includes('archive')) {
+      const [,id,action]=tableChange;
+      if(action==='archive'){
+        const index=tables.findIndex(table=>table.id===id);
+        if(index!==-1){
+          const [table]=tables.splice(index,1);
+          archivedTables.set(id,{table,date:now});
+        }
+      }else{
+        const archived=archivedTables.get(id);
+        if(archived){tables.push(archived.table);archivedTables.delete(id);}
+      }
+      return respond(null);
+    }
     if (path.endsWith('/personal-columns')&&request.method==='PUT') {
       viewSettings.personalVisibleColumns=request.body as string[];
       return respond(null);
@@ -199,7 +223,13 @@ export const tutorialPreviewApi: HttpInterceptorFn = request => {
   if (path.endsWith('/admin/employees')) return respond(employees);
   if (path.endsWith('/admin/audit')) return respond({items:[],total:0});
   if (path.endsWith('/admin/documents/retention')) return respond({defaultDays:null,tables:[]});
-  if (path.endsWith('/tables')) return respond(previewHasTables?tables:[]);
+  if (path.endsWith('/tables/archive')) {
+    if(!isDemoAdmin||hiddenAtStart.includes('archive'))return forbidden();
+    return respond([...archivedTables.values()].map(({table,date})=>({
+      id:table.id,name:table.name,description:table.description,archivedAt:date,columnCount:table.columns.length
+    })));
+  }
+  if (path.endsWith('/tables')) return respond(hideTableDemo?[]:tables);
   if (path.endsWith('/view-settings')) return respond(viewSettings);
   if (path.includes(`/tables/${tableId}/record/`)) {
     const key=Number(path.split('/').at(-1));

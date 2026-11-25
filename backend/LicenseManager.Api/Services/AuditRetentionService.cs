@@ -33,7 +33,7 @@ public sealed class AuditRetentionService(IServiceScopeFactory scopes, ILogger<A
                             item.ManagedTableId == snapshot.ManagedTableId && item.RecordKey == snapshot.RecordKey
                             && item.Operation == "DELETE" && item.ExpiresAt > now, stoppingToken);
                         if (stillRecoverable) continue;
-                        var record = await dynamicTables.ReadByKeyAsync(snapshot.ManagedTableId, snapshot.RecordKey, null, true, stoppingToken);
+                        var record = await dynamicTables.ReadRecordForRetentionAsync(snapshot.ManagedTableId, snapshot.RecordKey, stoppingToken);
                         if (record.Total == 0)
                             await db.RecordAttachments.Where(item => item.ManagedTableId == snapshot.ManagedTableId && item.RecordKey == snapshot.RecordKey).ExecuteDeleteAsync(stoppingToken);
                     }

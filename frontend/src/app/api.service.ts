@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../environments/environment';
-import { Column, Employee, ManagedTable, PageResult, QueryFilter, TableViewSettings, HistoryGroupResult } from './models';
+import { ArchivedTable, Column, Employee, ManagedTable, PageResult, QueryFilter, TableViewSettings, HistoryGroupResult } from './models';
 import { queryParams } from './helpers';
 import { ArchiveFieldRule } from './archive-actions';
 export interface AccountHandoff { login:string; temporaryPassword:string; expiresAt:string; recoveryCodes:string[]; }
@@ -97,6 +97,10 @@ export class ApiService {
   backupRestoreChallenge(purpose:'upload'|'saved') { return this.http.post<{token:string;code:string;expiresAt:string}>(`${this.base}/admin/backups/restore/challenge`,{purpose}); }
   restoreBackup(file:File,challengeToken:string,confirmationCode:string) { const form=new FormData();form.append('file',file,file.name);form.append('challengeToken',challengeToken);form.append('confirmationCode',confirmationCode);return this.http.post(`${this.base}/admin/backups/restore`,form); }
   restoreStoredBackup(fileName:string,challengeToken:string,confirmationCode:string) { return this.http.post(`${this.base}/admin/backups/${encodeURIComponent(fileName)}/restore`,{challengeToken,confirmationCode}); }
+  archivedTables() { return this.http.get<ArchivedTable[]>(`${this.base}/tables/archive`); }
+  setTableArchived(id:string, archive:boolean) {
+    return this.http.post(`${this.base}/tables/${id}/${archive?'archive':'restore'}`, {});
+  }
   archiveBatch(id:string, items:{key:string;archivedValues:Record<string,unknown>;newValues:Record<string,unknown>}[]) { return this.http.post<{createdIds:unknown[]}>(`${this.base}/tables/${id}/rows/archive-batch`, items); }
   archiveConfig(id:string) { return this.http.get<ArchiveFieldRule[]>(`${this.base}/tables/${id}/archive-config`); }
   saveArchiveConfig(id:string, rules:ArchiveFieldRule[]) { return this.http.put(`${this.base}/tables/${id}/archive-config`, rules); }

@@ -40,7 +40,7 @@ public sealed class DynamicTableService(AppDbContext db, IConfiguration config)
     public async Task<List<ManagedTable>> ListAsync(Guid? employeeId, bool isAdmin, CancellationToken ct)
     {
         // Filter table and column metadata using the current account’s grants.
-        var query = db.ManagedTables.Include(x => x.Columns.OrderBy(c => c.Position)).AsNoTracking();
+        var query = db.ManagedTables.Where(table => table.ArchivedAt == null).Include(x => x.Columns.OrderBy(c => c.Position)).AsNoTracking();
         if (!isAdmin && employeeId is null) return [];
         if (!isAdmin)
             query = query.Where(t => db.TableGrants.Any(g => g.ManagedTableId == t.Id && g.EmployeeId == employeeId));
@@ -315,9 +315,16 @@ public sealed class DynamicTableService(AppDbContext db, IConfiguration config)
     }
 
     public async Task<PageResult> ReadByKeyAsync(Guid id, string keyValue, Guid? employeeId, bool isAdmin, CancellationToken ct, bool lockRow = false)
+        => await ReadRecordByKeyAsync(id, keyValue, employeeId, isAdmin, ct, lockRow, includeArchived: false);
+
+    // Retencja musi odróżnić skasowany rekord od rekordu w odłożonej tabeli.
+    internal Task<PageResult> ReadRecordForRetentionAsync(Guid id, string keyValue, CancellationToken ct)
+        => ReadRecordByKeyAsync(id, keyValue, null, true, ct, lockRow: false, includeArchived: true);
+
+    private async Task<PageResult> ReadRecordByKeyAsync(Guid id, string keyValue, Guid? employeeId, bool isAdmin, CancellationToken ct, bool lockRow, bool includeArchived)
     {
-        var table = await GetTable(id, ct);
-        await EnsureAccess(id, employeeId, isAdmin, ct);
+        var table = await FindTableAsync(id, ct, includeArchived);
+        if (!includeArchived) await EnsureAccess(id, employeeId, isAdmin, ct);
         var key = table.Columns.SingleOrDefault(column => column.IsPrimaryKey) ?? throw new InvalidOperationException("Tabela nie ma klucza głównego.");
         var allowed = await GetAllowedColumnsAsync(id, employeeId, isAdmin, ct);
         var readable = table.Columns.Where(column => allowed is null || allowed.Contains(column.Name)).OrderBy(column => column.Position).ToList();
@@ -620,9 +627,20 @@ public sealed class DynamicTableService(AppDbContext db, IConfiguration config)
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<ManagedTable> GetTable(Guid id, CancellationToken ct) => await db.ManagedTables.Include(t => t.Columns.OrderBy(c => c.Position)).SingleOrDefaultAsync(t => t.Id == id, ct) ?? throw new KeyNotFoundException("Nie znaleziono tabeli.");
+    public Task<ManagedTable> GetTable(Guid id, CancellationToken ct) => FindTableAsync(id, ct, includeArchived: false);
+
+    private async Task<ManagedTable> FindTableAsync(Guid id, CancellationToken ct, bool includeArchived) =>
+        await db.ManagedTables.Include(table => table.Columns.OrderBy(column => column.Position))
+            .SingleOrDefaultAsync(table => table.Id == id && (includeArchived || table.ArchivedAt == null), ct)
+        ?? throw new KeyNotFoundException("Nie znaleziono aktywnej tabeli.");
+
     public async Task EnsureAccess(Guid tableId, Guid? employeeId, bool isAdmin, CancellationToken ct)
-    { if (!isAdmin && (employeeId is null || !await db.TableGrants.AnyAsync(g => g.ManagedTableId == tableId && g.EmployeeId == employeeId, ct))) throw new UnauthorizedAccessException("Brak dostępu do tabeli."); }
+    {
+        if (!await db.ManagedTables.AnyAsync(table => table.Id == tableId && table.ArchivedAt == null, ct))
+            throw new KeyNotFoundException("Nie znaleziono aktywnej tabeli.");
+        if (!isAdmin && (employeeId is null || !await db.TableGrants.AnyAsync(grant => grant.ManagedTableId == tableId && grant.EmployeeId == employeeId, ct)))
+            throw new UnauthorizedAccessException("Brak dostępu do tabeli.");
+    }
 
     private static void ValidateName(string name) { if (string.IsNullOrWhiteSpace(name) || !Identifier.IsMatch(name) || name.StartsWith("_lm_", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Dozwolone są identyfikatory zaczynające się literą, zawierające litery, cyfry i podkreślenia (maks. 63 znaki). Prefiks _lm_ jest zarezerwowany."); }
     private static string Type(string type) => Types.TryGetValue(type, out var sql) ? sql : throw new ArgumentException("Niedozwolony typ danych.");

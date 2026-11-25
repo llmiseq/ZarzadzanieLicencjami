@@ -15,6 +15,7 @@ Nginx serwuje aplikację Angular i przekazuje żądania `/api/` do ASP.NET Core.
 
 - EF Core zapisuje dane systemowe. `DynamicTableService` używa Npgsql do obsługi fizycznych tabel według metadanych `_lm_tables` i `_lm_columns`. Nazwy są walidowane i cytowane, a wartości przekazywane jako parametry.
 - Sesja wiąże konto z rolą i opcjonalnym wpisem pracownika. Uprawnienia do konkretnych tabel i kolumn są sprawdzane przez API. Przejście do kolejnego rekordu w historii ponownie sprawdza dostęp do tabeli docelowej.
+- Archiwizacja tabeli zapisuje datę w katalogu `_lm_tables`. Aktywne listy i usługi rekordów pomijają odłożoną tabelę. Fizyczna relacja i przydziały zostają na miejscu, więc przywrócenie polega na wyczyszczeniu daty.
 - Bufor zapisuje migawki rekordów i terminy ich wygaśnięcia. Dziennik rejestruje wykonane operacje. Załączniki są powiązane z tabelą i kluczem rekordu.
 - PDF generuje Python z ReportLab, a archiwum dokumentów jest przechowywane w PostgreSQL. Kopie bazy i tabel tworzą narzędzia PostgreSQL 17. Pliki kopii i klucze uwierzytelniania są w osobnych wolumenach.
 - Przełączniki widoczności obszaru roboczego są odczytywane przez `GET /api/support/status`. Uprawnienia sprawdzane przez kontrolery API są osobnym mechanizmem. Preferencje przycisków i zapisane widoki są przechowywane w przeglądarce dla danego konta.

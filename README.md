@@ -27,7 +27,7 @@ Dotychczasowy wariant uruchamiaj przez `docker compose up -d --build`. Korzysta 
 
 ## Najnowsze funkcje
 
-Dostępność modułów zmienisz w **Zarządzanie → Ustawienia → Moduły i komunikacja**. Przy nazwach na liście są krótkie opisy. **Ustawienia konta → Wyświetlanie** pozwalają wybrać tekst lub ikony przycisków. Samouczek pokazuje te ekrany na przykładowych danych razem z obsługą zgłoszeń, próśb o reset i archiwum.
+Dostępność modułów zmienisz w **Zarządzanie → Ustawienia → Moduły i komunikacja**. Przy nazwach na liście są krótkie opisy. **Ustawienia konta → Wyświetlanie** pozwalają wybrać tekst lub ikony przycisków. Administrator może odłożyć całą tabelę i przywrócić ją z poziomu **Zarządzanie → Archiwum → Tabele**. Samouczek pokazuje dostępne dla konta funkcje na przykładowych danych.
 
 ## Dokumentacja
 

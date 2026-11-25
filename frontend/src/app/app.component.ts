@@ -17,7 +17,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AccountHandoff, ApiService, AuthSession, OtpEnrollment, PasswordResetRequest, SessionDeadlines, TableBackupFile, TableBackupSettings } from './api.service';
-import { Column, Employee, ManagedTable, PageResult, QueryFilter, TableViewSettings, HistoryRelation, HistoryGroupResult, HistoryItemResult } from './models';
+import { ArchivedTable, Column, Employee, ManagedTable, PageResult, QueryFilter, TableViewSettings, HistoryRelation, HistoryGroupResult, HistoryItemResult } from './models';
 import { columnIdentifier, inputTypeFor, makeConfirmationCode, pageCount } from './helpers';
 
 const NEW_COLUMN = ():Column => ({name:'',dataType:'VARCHAR',isPrimaryKey:false,isAutoIncrement:false,isNullable:true,isUnique:false,defaultValue:null});
@@ -45,7 +45,7 @@ type HistoryPreview={index:number;loading:boolean;message:string;matches:{value:
 type HistoryPathItem={item:HistoryItemResult;tableId:string;tableName:string};
 type HistoryTimelineEntry=HistoryPathItem&{relationLabel:string;depth:number;index:number};
 type SavedTableView={id:string;name:string;search:string;sort:string;descending:boolean;filters:QueryFilter[];filterLogic:'AND'|'OR';visibleColumns:string[]|null;showOnlyActive:boolean;pageSize:number};
-type WorkspaceMode='unavailable'|'dashboard'|'account'|'browse'|'manage'|'employees'|'audit'|'tutorial'|'settings'|'general-settings'|'archive'|'archive-home'|'settings-home'|'reports'|'notifications'|'notification-settings'|'support'|'support-archive'|'support-settings'|'buffer'|'backups'|'backup-settings'|'backup-retention';
+type WorkspaceMode='unavailable'|'dashboard'|'account'|'browse'|'manage'|'employees'|'audit'|'tutorial'|'settings'|'general-settings'|'archive'|'archive-home'|'table-archive'|'settings-home'|'reports'|'notifications'|'notification-settings'|'support'|'support-archive'|'support-settings'|'buffer'|'backups'|'backup-settings'|'backup-retention';
 type AccountPanel='overview'|'profile'|'password'|'two-factor'|'display';
 type EmployeeProfileField='firstName'|'lastName'|'department'|'position'|'description';
 type EmployeeEditBaseline={
@@ -80,7 +80,7 @@ export class AppComponent implements OnInit, OnDestroy {
   moduleEnabled(key:string){return !this.hiddenModules.includes(key);}
   // Kilka ekranów korzysta z jednego przełącznika Archiwum w menu.
   private moduleForWorkspace(mode:WorkspaceMode){
-    return mode==='audit'||mode==='archive-home'||mode==='support-archive'||(mode==='employees'&&this.employeeSection==='archive')
+    return mode==='audit'||mode==='archive-home'||mode==='support-archive'||mode==='table-archive'||(mode==='employees'&&this.employeeSection==='archive')
       ? 'archive' : mode;
   }
   private availableWorkspace():WorkspaceMode{
@@ -608,6 +608,7 @@ export class AppComponent implements OnInit, OnDestroy {
       case 'notification-settings': this.showNotificationSettings(); break;
       case 'reports': this.workspaceMode='reports'; break;
       case 'archive': this.showAdminArchive(); break;
+      case 'table-archive': this.showTableArchive(); break;
       case 'audit': this.showAudit(); break;
       case 'unavailable': this.workspaceMode='unavailable'; break;
       case 'dashboard': this.showDashboard(); break;
@@ -864,6 +865,47 @@ export class AppComponent implements OnInit, OnDestroy {
   showBackupRetention(){this.workspaceMode='backup-retention';}
   showAdminArchive(){this.workspaceMode='archive';}
   showArchiveHome(){this.workspaceMode='archive-home';}
+  archivedTables:ArchivedTable[]=[];
+  tableArchiveLoading=false;
+  tableArchiveBusy=false;
+  showTableArchive(){
+    if(!this.isAdmin||!this.moduleEnabled('archive'))return;
+    this.workspaceMode='table-archive';
+    this.loadTables();
+    this.loadArchivedTables();
+  }
+
+  private loadArchivedTables(){
+    this.tableArchiveLoading=true;
+    this.api.archivedTables().subscribe({
+      next:tables=>{this.archivedTables=tables;this.tableArchiveLoading=false;},
+      error:error=>{this.tableArchiveLoading=false;this.fail(error);}
+    });
+  }
+
+  setTableArchived(table:ManagedTable|ArchivedTable, archive:boolean){
+    if(this.tableArchiveBusy)return;
+    if(archive&&this.archiveTableId===table.id&&this.archiveQueue.length){
+      this.fail(new Error('Najpierw zatwierdź albo anuluj paczkę rekordów tej tabeli.'));
+      return;
+    }
+    const prompt=archive
+      ? `Przenieść tabelę „${table.name}” do archiwum? Zniknie z przeglądania i eksportu. Dane i uprawnienia zostaną zachowane.`
+      : `Przywrócić tabelę „${table.name}” do pracy z dotychczasowymi uprawnieniami?`;
+    if(!confirm(prompt))return;
+
+    this.tableArchiveBusy=true;
+    this.api.setTableArchived(table.id,archive).subscribe({
+      next:()=>{
+        this.tableArchiveBusy=false;
+        this.loadTables();
+        this.loadArchivedTables();
+        this.ok(archive?'Przeniesiono tabelę do archiwum.':'Przywrócono tabelę do pracy.');
+      },
+      error:error=>{this.tableArchiveBusy=false;this.fail(error);}
+    });
+  }
+
   settingsCategory:'overview'|'general'|'data'|'workflow'|'backups'|'contact'='overview';
   showSettingsHome(){this.settingsCategory='overview';this.workspaceMode='settings-home';this.refreshModuleSettings();}
   refreshModuleSettings(){
@@ -1096,7 +1138,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.loadAudit();
   }
 
-  operationLabel(operation:string){return ({READ:'odczytał dane',SEARCH:'wyszukał dane',EXPORT:'wyeksportował dane',AUDIT_EXPORT:'wyeksportował dziennik do CSV',ROW_CREATE:'dodał rekord',ROW_UPDATE:'edytował rekord',ROW_DELETE:'usunął rekord',ROW_BUFFER_RESTORE:'przywrócił wpis z bufora',AUTH_LOGIN:'zalogował się',AUTH_PASSWORD_CHANGE:'zmienił hasło',AUTH_2FA_ENABLED:'włączył 2FA',AUTH_2FA_DISABLED:'wyłączył 2FA',REPORT_CREATED:'utworzył dokument',REPORT_DELETED:'usunął dokument',AUDIT_PDF_EXPORT:'wyeksportował dziennik do PDF',ROW_ARCHIVE_BATCH:'zarchiwizował rekordy',ARCHIVE_CONFIG_CHANGE:'zmienił reguły archiwizacji',TABLE_CREATE:'utworzył tabelę',TABLE_UPDATE:'zmienił tabelę',TABLE_DELETE:'usunął tabelę',SCHEMA_ADD_COLUMN:'dodał kolumnę',SCHEMA_DROP_COLUMN:'usunął kolumnę',SCHEMA_RENAME_COLUMN:'zmienił nazwę kolumny',SCHEMA_CHANGE_TYPE:'zmienił typ kolumny',SCHEMA_COLUMN_PROPERTIES:'zmienił właściwości kolumny',SCHEMA_REORDER_COLUMNS:'zmienił kolejność kolumn',EMPLOYEE_CREATE:'dodał użytkownika',EMPLOYEE_ACCESS_CHANGE:'zmienił dostęp użytkownika',EMPLOYEE_ARCHIVE:'przeniósł użytkownika do archiwum',EMPLOYEE_RESTORE:'przywrócił użytkownika z archiwum',EMPLOYEE_DELETE:'trwale usunął użytkownika',EMPLOYEE_CREDENTIAL_RESET:'zresetował dane logowania',EMPLOYEE_RECOVERY_RENEW:'wygenerował kody odzyskiwania',PASSWORD_RESET_REQUEST_CREATED:'wysłał prośbę o reset hasła',PASSWORD_RESET_REQUEST_HANDLED:'obsłużył prośbę o reset hasła',PASSWORD_RESET_REQUEST_REJECTED:'odrzucił prośbę o reset hasła',SUPPORT_MODULE_SETTING_CHANGE:'zmienił dostępność kontaktu z administratorem',SUPPORT_TICKET_CREATE:'utworzył zgłoszenie',SUPPORT_MESSAGE_REPLY:'wysłał odpowiedź w zgłoszeniu',SUPPORT_TICKET_STATE:'zmienił status lub flagę zgłoszenia'} as Record<string,string>)[operation]||operation;}
+  operationLabel(operation:string){return ({READ:'odczytał dane',SEARCH:'wyszukał dane',EXPORT:'wyeksportował dane',AUDIT_EXPORT:'wyeksportował dziennik do CSV',ROW_CREATE:'dodał rekord',ROW_UPDATE:'edytował rekord',ROW_DELETE:'usunął rekord',ROW_BUFFER_RESTORE:'przywrócił wpis z bufora',AUTH_LOGIN:'zalogował się',AUTH_PASSWORD_CHANGE:'zmienił hasło',AUTH_2FA_ENABLED:'włączył 2FA',AUTH_2FA_DISABLED:'wyłączył 2FA',REPORT_CREATED:'utworzył dokument',REPORT_DELETED:'usunął dokument',AUDIT_PDF_EXPORT:'wyeksportował dziennik do PDF',ROW_ARCHIVE_BATCH:'zarchiwizował rekordy',ARCHIVE_CONFIG_CHANGE:'zmienił reguły archiwizacji',TABLE_CREATE:'utworzył tabelę',TABLE_UPDATE:'zmienił tabelę',TABLE_ARCHIVE:'zarchiwizował tabelę',TABLE_RESTORE:'przywrócił tabelę',TABLE_DELETE:'usunął tabelę',SCHEMA_ADD_COLUMN:'dodał kolumnę',SCHEMA_DROP_COLUMN:'usunął kolumnę',SCHEMA_RENAME_COLUMN:'zmienił nazwę kolumny',SCHEMA_CHANGE_TYPE:'zmienił typ kolumny',SCHEMA_COLUMN_PROPERTIES:'zmienił właściwości kolumny',SCHEMA_REORDER_COLUMNS:'zmienił kolejność kolumn',EMPLOYEE_CREATE:'dodał użytkownika',EMPLOYEE_ACCESS_CHANGE:'zmienił dostęp użytkownika',EMPLOYEE_ARCHIVE:'przeniósł użytkownika do archiwum',EMPLOYEE_RESTORE:'przywrócił użytkownika z archiwum',EMPLOYEE_DELETE:'trwale usunął użytkownika',EMPLOYEE_CREDENTIAL_RESET:'zresetował dane logowania',EMPLOYEE_RECOVERY_RENEW:'wygenerował kody odzyskiwania',PASSWORD_RESET_REQUEST_CREATED:'wysłał prośbę o reset hasła',PASSWORD_RESET_REQUEST_HANDLED:'obsłużył prośbę o reset hasła',PASSWORD_RESET_REQUEST_REJECTED:'odrzucił prośbę o reset hasła',SUPPORT_MODULE_SETTING_CHANGE:'zmienił dostępność kontaktu z administratorem',SUPPORT_TICKET_CREATE:'utworzył zgłoszenie',SUPPORT_MESSAGE_REPLY:'wysłał odpowiedź w zgłoszeniu',SUPPORT_TICKET_STATE:'zmienił status lub flagę zgłoszenia'} as Record<string,string>)[operation]||operation;}
   auditSummary(event:AuditItem){const details=this.auditDetails(event);const prefix=this.operationLabel(event.operation);if(event.operation==='ROW_CREATE')return 'Dodano rekord';if(event.operation==='ROW_UPDATE')return 'Zmieniono rekord';if(event.operation==='ROW_DELETE')return 'Usunięto rekord';if(event.operation.startsWith('SCHEMA_')){const column=details&&typeof details==='object'?(details.column||details.oldName||details.name):null;return `${prefix}${column?` · kolumna: ${column}`:''}`;}if(event.operation==='TABLE_CREATE')return `Utworzono tabelę${event.tableName?` „${event.tableName}”`:''}`;if(event.operation==='TABLE_DELETE')return `Usunięto tabelę${event.tableName?` „${event.tableName}”`:''}`;if(event.operation==='TABLE_UPDATE')return `Zmieniono ustawienia tabeli${event.tableName?` „${event.tableName}”`:''}`;return `${prefix}${event.tableName?` · ${event.tableName}`:''}`;}
   auditFields(event:AuditItem):string[]{const details=this.auditDetails(event);return details&&typeof details==='object'&&Array.isArray(details.fields)?details.fields.map(String):[];}
   auditIcon(operation:string){if(operation.includes('DELETE')||operation==='TABLE_DELETE')return '−';if(operation.includes('CREATE'))return '+';if(operation==='SEARCH'||operation==='READ')return '⌕';if(operation==='EXPORT')return '⇩';if(operation.includes('UPDATE')||operation.includes('CHANGE'))return '✎';return '•';}

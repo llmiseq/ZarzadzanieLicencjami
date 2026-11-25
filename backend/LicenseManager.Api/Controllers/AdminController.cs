@@ -34,7 +34,7 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
     {
         var isAdmin = User.IsInRole("Admin");
         if (!isAdmin && !await access.HasAsync(User, "records.restore", ct)) return Forbid();
-        var query = db.RecordChangeSnapshots.AsNoTracking().Where(item => item.ExpiresAt > DateTimeOffset.UtcNow);
+        var query = db.RecordChangeSnapshots.AsNoTracking().Where(item => item.ExpiresAt > DateTimeOffset.UtcNow).Where(item => db.ManagedTables.Any(table => table.Id == item.ManagedTableId && table.ArchivedAt == null));
         if (!isAdmin)
         {
             if (EmployeeId is not { } employeeId) return Forbid();
@@ -604,7 +604,7 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         var person = await db.Employees.Include(employee => employee.Grants).AsNoTracking().SingleOrDefaultAsync(employee => employee.Id == employeeId, ct);
         if (person is null) return NotFound(new { message = "Nie znaleziono pracownika z tego zdarzenia." });
         var grantedIds = person.Grants.Select(grant => grant.ManagedTableId).ToHashSet();
-        var grantedTables = await db.ManagedTables.Include(table => table.Columns).Where(table => grantedIds.Contains(table.Id)).OrderBy(table => table.Name).ToListAsync(ct);
+        var grantedTables = await db.ManagedTables.Include(table => table.Columns).Where(table => table.ArchivedAt == null && grantedIds.Contains(table.Id)).OrderBy(table => table.Name).ToListAsync(ct);
         var visible = new List<object>();
         foreach (var table in grantedTables)
         {

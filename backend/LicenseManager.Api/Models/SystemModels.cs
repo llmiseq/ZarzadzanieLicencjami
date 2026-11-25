@@ -12,6 +12,7 @@ public sealed class ManagedTable
     [MaxLength(63)] public required string Name { get; set; }
     [MaxLength(300)] public string Description { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? ArchivedAt { get; set; }
     public List<ManagedColumn> Columns { get; set; } = [];
     public List<TableGrant> Grants { get; set; } = [];
 }

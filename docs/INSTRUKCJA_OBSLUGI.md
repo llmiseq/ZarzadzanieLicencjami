@@ -32,6 +32,7 @@ W **Ustawienia konta → Wyświetlanie** wybierz tekst lub ikony przycisków akc
 - W panelu **Zarządzanie → Użytkownicy → Zarządzaj prośbami** administrator przełącza widoki „Aktywne prośby” i „Historia decyzji”. Historia zawiera czas, osobę podejmującą decyzję i podany powód.
 - **Zarządzanie → Archiwum** udostępnia dokumenty, dziennik zdarzeń oraz archiwum użytkowników i rozmów (gdy moduł kontaktu jest włączony). W dzienniku można filtrować wyniki, zmieniać kolejność i eksportować dane, w tym decyzje o prośbach, reset danych logowania oraz archiwizację i przywracanie kont.
 - W **Ustawieniach** znajdują się panele przechowywania, wyświetlania, powiadomień i bezpieczeństwa sesji. Dostęp do paneli zależy od roli i przydzielonych uprawnień.
+- **Zarządzanie → Archiwum → Tabele** to panel administratora. Archiwizacja odkłada całą tabelę z jej danymi i uprawnieniami. Przywrócenie ponownie udostępnia tabelę w przeglądaniu i eksporcie.
 - **Bufor danych** pozwala przywrócić rekord lub cofnąć operację w okresie retencji. Wybierz tabelę i typ operacji, otwórz szczegóły i potwierdź akcję po sprawdzeniu wartości.
 - **Kopie zapasowe** udostępniają listę kopii, podgląd tabel, porównanie i odtwarzanie. Na wybranych akcjach aplikacja wymaga ręcznego wpisania kodu potwierdzenia.
 

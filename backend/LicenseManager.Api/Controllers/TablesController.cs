@@ -745,6 +745,36 @@ public sealed class TablesController(DynamicTableService tables, AuditService au
     public async Task<IActionResult> ChangeType(Guid id, string name, [FromBody] TypeRequest body, CancellationToken ct) { if (!await CanManageStructure(id, "tables.columns.type", ct)) return Forbid(); var result = await tables.ChangeTypeAsync(id, name, body.DataType, ct); await audit.WriteAsync("SCHEMA_CHANGE_TYPE", null, new { name, body.DataType, result.ClearedValues, result.NullabilityRelaxed, result.DefaultRemoved }, ct); return Ok(result); }
     [HttpPatch("{id:guid}/columns/{name}/properties")]
     public async Task<IActionResult> UpdateColumnProperties(Guid id, string name, [FromBody] ColumnPropertiesInput body, CancellationToken ct) { if (!await CanManageStructure(id, "tables.columns.properties", ct)) return Forbid(); await tables.UpdateColumnPropertiesAsync(id, name, body, ct); await audit.WriteAsync("SCHEMA_COLUMN_PROPERTIES", null, new { name }, ct); return NoContent(); }
+    [HttpGet("archive"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> ArchivedTables(CancellationToken ct) =>
+        Ok(await db.ManagedTables.AsNoTracking().Where(table => table.ArchivedAt != null)
+            .OrderByDescending(table => table.ArchivedAt).Select(table => new {
+                table.Id, table.Name, table.Description, table.ArchivedAt, ColumnCount = table.Columns.Count
+            }).ToListAsync(ct));
+
+    [HttpPost("{id:guid}/archive"), Authorize(Roles = "Admin")]
+    public Task<IActionResult> ArchiveTable(Guid id, CancellationToken ct) => SetTableArchiveAsync(id, true, ct);
+
+    [HttpPost("{id:guid}/restore"), Authorize(Roles = "Admin")]
+    public Task<IActionResult> RestoreTable(Guid id, CancellationToken ct) => SetTableArchiveAsync(id, false, ct);
+
+    private async Task<IActionResult> SetTableArchiveAsync(Guid id, bool archive, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var table = await db.ManagedTables.Where(item => item.Id == id)
+            .Select(item => new { item.Name }).SingleOrDefaultAsync(ct);
+        if (table is null) return NotFound();
+
+        // Zmieniamy katalog, więc identyfikator tabeli, relacja PostgreSQL i przydziały pozostają te same.
+        DateTimeOffset? archivedAt = archive ? DateTimeOffset.UtcNow : null;
+        var changed = await db.ManagedTables.Where(item => item.Id == id && (item.ArchivedAt == null) == archive)
+            .ExecuteUpdateAsync(update => update.SetProperty(item => item.ArchivedAt, archivedAt), ct);
+        if (changed > 0)
+            await audit.WriteAsync(archive ? "TABLE_ARCHIVE" : "TABLE_RESTORE", table.Name, new { Id = id }, ct);
+        await transaction.CommitAsync(ct);
+        return NoContent();
+    }
+
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteTable(Guid id, [FromQuery] bool confirmDataLoss, CancellationToken ct) { RequireAdmin(); if (!confirmDataLoss) return BadRequest(new { message = "Operacja usuwa tabelę i wszystkie rekordy. Wymagane confirmDataLoss=true." }); var t = await tables.GetTable(id, ct); await tables.DeleteTableAsync(id, ct); await audit.WriteAsync("TABLE_DELETE", t.Name, new { t.Id }, ct); return NoContent(); }
 

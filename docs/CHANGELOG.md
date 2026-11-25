@@ -2,6 +2,8 @@
 
 ## 1.5.1
 
+- Dodano osobny kafelek do archiwizacji i przywracania całych tabel oraz ćwiczenie w samouczku.
+
 - Uzupełniono samouczek i przykładowe dane o moduły, kontakt, obsługę próśb oraz ustawienia przycisków.
 
 - Dodano przełączniki widoczności modułów i rozwijaną konfigurację.

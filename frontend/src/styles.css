@@ -1099,3 +1099,8 @@ body { font-size: 14px; line-height: 1.5; }
 .module-details > .support-config-card { margin-top: 8px; background: var(--surface-muted); }
 .module-details > .support-config-card h3 { font-size: 1rem; }
 .module-limit { display: grid; gap: 6px; max-width: 24rem; }
+
+.archive-hub .archive-table-choice-row { grid-template-columns: minmax(0, 380px); margin-top: 24px; }
+.table-archive-panel { display: grid; gap: 18px; }
+.table-archive-panel .table-management-item { flex-wrap: wrap; }
+.table-archive-panel .empty-small { margin: 0; padding: 16px; }
