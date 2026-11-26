@@ -37,7 +37,7 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
             enabled = settings.SupportEnabled && (group?.SupportEnabled ?? true),
             hiddenModules = hiddenModules.Union(groupHidden, StringComparer.Ordinal),
             settings.PasswordResetRequestsEnabled, settings.EmployeeArchiveEnabled, workgroup = group?.Name,
-            topics = TopicsFor(settings, group).Where(topic => topic.Enabled)
+            topics = ReadTopics(settings.SupportTopicsJson).Where(topic => topic.Enabled)
         });
     }
 
@@ -132,7 +132,7 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
 
         var settings = await GetSettings(ct);
         var group = await CurrentWorkgroup(ct);
-        var topics = TopicsFor(settings, group);
+        var topics = ReadTopics(settings.SupportTopicsJson);
         var topic = input.Topic?.Trim();
         if (topic is null || !topics.Any(item => item.Enabled && item.Name == topic)) return BadRequest(new { message = "Wybierz jeden z aktywnych tematów." });
         var now = DateTimeOffset.UtcNow;
@@ -235,12 +235,6 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
         return db.Workgroups.AsNoTracking().SingleOrDefaultAsync(group => db.Employees.Any(employee =>
             employee.Id == employeeId && employee.WorkgroupId == group.Id), ct);
     }
-
-    // Null inherits global topics. An empty group list intentionally prevents new conversations.
-    private static List<SupportTopicInput> TopicsFor(ApplicationSetting settings, Workgroup? group) =>
-        group?.SupportTopicsJson is { } json
-            ? JsonSerializer.Deserialize<List<SupportTopicInput>>(json) ?? []
-            : ReadTopics(settings.SupportTopicsJson);
 
     private static List<SupportTopicInput> ReadTopics(string json)
     {

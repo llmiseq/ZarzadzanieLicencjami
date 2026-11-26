@@ -136,9 +136,8 @@ const lessons: Lesson[] = [
   ]},
   { title:'Grupy pracownicze', admin:true, steps:[
     ['Utwórz grupę','W „Zarządzanie → Ustawienia → Grupy pracownicze” wybierz „Dodaj grupę”. Podaj nazwę, na przykład L1 albo Serwis.','Ustawienia → Grupy pracownicze'],
-    ['Wybierz tabele i akcje','Zaznacz tabele widoczne dla członków oraz dozwolone akcje, na przykład edycję, archiwizację rekordów albo eksport. Tę samą tabelę możesz udostępnić kilku grupom.','Przypisane tabele → Uprawnienia członków'],
-    ['Dostosuj moduły i kontakt','Rozwiń widoczność modułów, aby na przykład wyłączyć bufor. W ustawieniach kontaktu możesz wyłączyć zgłoszenia albo zmienić dostępne tematy.','Widoczność modułów → Kontakt z administratorem'],
-    ['Przypisz członków','Zaznacz pracowników i zapisz grupę. Konto korzysta z jednej grupy. Po przeniesieniu użytkownik loguje się ponownie i otrzymuje ustawienia nowej grupy.','Członkowie grupy → Zapisz grupę']
+    ['Ustaw widoczne moduły','Użyj przełączników obok nazw modułów. Kontakt z administratorem ma własny przełącznik na tej samej liście.','Widoczność modułów → Zapisz grupę'],
+    ['Przypisz grupę użytkownikowi','W katalogu otwórz użytkownika i wybierz grupę w kroku „Dane użytkownika”. W kolejnych krokach przydziel mu tabele i uprawnienia indywidualnie.','Użytkownicy → Otwórz użytkownika → Grupa pracownicza',{view:'employee-directory'}]
   ]},
   { title:'Moduły i komunikacja', admin:true, steps:[
     ['Ustaw widoczność modułu','W panelu „Moduły i komunikacja” użyj przełącznika po prawej stronie danego wiersza. Wyłączony moduł znika z obszaru pracy. Zmiana widoczności nie modyfikuje uprawnień kont.','Ustawienia → Moduły i komunikacja'],

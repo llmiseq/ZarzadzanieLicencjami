@@ -16,7 +16,7 @@
 ## Kopie i uprawnienia
 
 - Ustawienie widoczności modułów określa układ obszaru roboczego. Dostęp do danych i operacji nadal wynika z roli oraz uprawnień.
-- Dla członka grupy dostęp do tabel wynika z przydziału grupy. Profile grupowe nie nadają uprawnień do kopii całej bazy, dziennika ani gotowych dokumentów w archiwum instalacji. Można generować własne raporty z tabel grupy, jeśli profil zezwala na eksport.
+- Przypisanie grupy steruje widocznością modułów. Przydziały do operacji, tabel i kolumn pozostają indywidualne. Wyłączenie kontaktu w grupie blokuje korzystanie ze zgłoszeń jej członkom.
 - Uprawnienia do tabel i funkcji są egzekwowane w API. Kopiowanie tabeli i obsługa kopii pojedynczej tabeli wymagają roli administratora.
 - Pliki kopii należy przechowywać w chronionym wolumenie. Nowe pełne kopie nie zawierają danych uwierzytelniających. Utrzymuj osobną, szyfrowaną kopię infrastruktury uwierzytelniania oraz oddzielnie chronione klucze Data Protection.
 - Przesłana pełna kopia musi odpowiadać plikowi przechowywanemu przez tę instalację. Serwis porównuje skrót całego pliku. Zewnętrzne archiwa wymagają osobnej, zatwierdzonej procedury operatorskiej. Odtworzenie pełnej kopii przywraca także historyczne dane katalogu i uprawnienia tabel. Zweryfikuj je po odtworzeniu.

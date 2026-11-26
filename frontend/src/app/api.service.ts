@@ -112,6 +112,7 @@ export class ApiService {
   recordActivity(id:string,key:unknown) { return this.http.get<{events:{id:number;actor:string|null;operation:string;details:string;createdAt:string}[];attachments:{id:string;fileName:string;createdAt:string;resourceUrl:string|null}[]}>(`${this.base}/tables/${id}/rows/${encodeURIComponent(String(key))}/activity`); }
   deleteRow(id:string,key:unknown) { return this.http.delete(`${this.base}/tables/${id}/rows/${encodeURIComponent(String(key))}`); }
   export(id:string, search:string, sort:string, descending:boolean, filters:QueryFilter[], filterLogic:'AND'|'OR', includeInactive=false) { let params=new HttpParams().set('includeInactive',includeInactive); if(search)params=params.set('search',search); if(sort)params=params.set('sort',sort); params=params.set('descending',descending); if(filters.length){params=params.set('filters',JSON.stringify(filters));params=params.set('filterLogic',filterLogic);} return this.http.get(`${this.base}/tables/${id}/export`, {params, responseType:'blob'}); }
+  workgroups() { return this.http.get<{id:string;name:string}[]>(`${this.base}/admin/workgroups`); }
   employees() { return this.http.get<Employee[]>(`${this.base}/admin/employees`); }
   archivedEmployees() { return this.http.get<(Employee & {archivedAt:string;archivedBy:string|null})[]>(`${this.base}/admin/employees/archive`); }
   archiveEmployee(id:string) { return this.http.post(`${this.base}/admin/employees/${id}/archive`,{}); }

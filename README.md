@@ -29,7 +29,7 @@ Dotychczasowy wariant uruchamiaj przez `docker compose up -d --build`. Korzysta 
 
 Dostępność modułów zmienisz w **Zarządzanie → Ustawienia → Moduły i komunikacja**. Przy nazwach na liście są krótkie opisy. **Ustawienia konta → Wyświetlanie** pozwalają wybrać tekst lub ikony przycisków. Administrator może odłożyć całą tabelę i przywrócić ją z poziomu **Zarządzanie → Archiwum → Tabele**. Samouczek pokazuje dostępne dla konta funkcje na przykładowych danych.
 
-Grupy pracownicze pozwalają zarządzać wspólnym dostępem do tabel i ustawieniami oddziałów. Panel jest w **Zarządzanie → Ustawienia → Grupy pracownicze**.
+Widoczność modułów dla zespołów ustawisz w **Zarządzanie → Ustawienia → Grupy pracownicze**. Grupę przypisujesz w profilu użytkownika, gdzie niezależnie wybierasz jego tabele i uprawnienia.
 
 ## Dokumentacja
 

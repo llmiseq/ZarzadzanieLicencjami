@@ -12,7 +12,7 @@ using System.Text.Json;
 
 namespace LicenseManager.Api.Controllers;
 
-public sealed record EmployeeInput(string FirstName, string LastName, string Department, string Position, string Description, string ExtraFields, List<Guid>? TableIds, List<string>? Permissions = null, Dictionary<Guid, List<string>>? TableColumns = null);
+public sealed record EmployeeInput(string FirstName, string LastName, string Department, string Position, string Description, string ExtraFields, List<Guid>? TableIds, List<string>? Permissions = null, Dictionary<Guid, List<string>>? TableColumns = null, Guid? WorkgroupId = null);
 public sealed record AuditEventDto(long Id, string? Actor, Guid? EmployeeId, string? Department, string Operation, string? TableName, string Details, DateTimeOffset CreatedAt);
 public sealed record DocumentRetentionInput(Guid TableId, bool HasOverride, int? RetentionDays);
 public sealed record BackupSettingsInput(bool Enabled, int IntervalHours, int RetentionCount);
@@ -527,18 +527,20 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
             return Conflict(new { message = $"Osiągnięto limit {limit} kont użytkowników ustawiony przez administratora." });
         input = TrimEmployeeProfile(input);
         if (EmployeeProfileError(input) is { } profileError) return BadRequest(new { message = profileError });
+        if (input.WorkgroupId is { } groupId && !await db.Workgroups.AnyAsync(group => group.Id == groupId, ct))
+            return BadRequest(new { message = "Wybrana grupa już nie istnieje." });
         var tableIds = (input.TableIds ?? []).Distinct().ToList();
         var validTableIds = await db.ManagedTables.Where(t => tableIds.Contains(t.Id)).Select(t => t.Id).ToListAsync(ct);
         if (validTableIds.Count != tableIds.Count) return BadRequest(new { message = "Jeden z wybranych dostępów wskazuje nieistniejącą tabelę." });
         var permissions = CleanPermissions(input.Permissions);
-        var employee = new Employee { Id = Guid.NewGuid(), FirstName = input.FirstName, LastName = input.LastName, Department = input.Department, Position = input.Position, Description = input.Description, ExtraFields = input.ExtraFields, PermissionsJson = System.Text.Json.JsonSerializer.Serialize(permissions) };
+        var employee = new Employee { Id = Guid.NewGuid(), FirstName = input.FirstName, LastName = input.LastName, Department = input.Department, Position = input.Position, Description = input.Description, ExtraFields = input.ExtraFields, WorkgroupId = input.WorkgroupId, PermissionsJson = System.Text.Json.JsonSerializer.Serialize(permissions) };
         var columnAccess = await ValidateTableColumnAccess(tableIds, input.TableColumns, permissions.Any(permission => permission is "records.edit" or "records.archive"), ct);
         foreach (var tableId in tableIds) employee.Grants.Add(new TableGrant { EmployeeId = employee.Id, ManagedTableId = tableId, ColumnsJson = columnAccess.GetValueOrDefault(tableId) });
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         db.Employees.Add(employee);
         var handoff = await accounts.PrepareEmployeeAsync(employee, ct);
         await db.SaveChangesAsync(ct);
-        await audit.WriteAsync("EMPLOYEE_CREATE", null, new { employee.Id, tableIds }, ct);
+        await audit.WriteAsync("EMPLOYEE_CREATE", null, new { employee.Id, tableIds, employee.WorkgroupId }, ct);
         await transaction.CommitAsync(ct);
         return Ok(new { employee.Id, handoff });
     }
@@ -548,9 +550,13 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         if (EmployeeProfileError(input) is { } profileError) return BadRequest(new { message = profileError });
         var employee = await db.Employees.Include(e => e.Grants).SingleOrDefaultAsync(e => e.Id == id, ct);
         if (employee is null) return NotFound();
+        if (input.WorkgroupId is { } groupId && !await db.Workgroups.AnyAsync(group => group.Id == groupId, ct))
+            return BadRequest(new { message = "Wybrana grupa już nie istnieje." });
         var tableIds = (input.TableIds ?? []).Distinct().ToList();
         var validTableIds = await db.ManagedTables.Where(t => tableIds.Contains(t.Id)).Select(t => t.Id).ToListAsync(ct);
         if (validTableIds.Count != tableIds.Count) return BadRequest(new { message = "Jeden z wybranych dostępów wskazuje nieistniejącą tabelę." });
+        var previousWorkgroupId = employee.WorkgroupId;
+        employee.WorkgroupId = input.WorkgroupId;
         employee.FirstName = input.FirstName; employee.LastName = input.LastName; employee.Department = input.Department; employee.Position = input.Position; employee.Description = input.Description; employee.ExtraFields = input.ExtraFields;
         var permissions = CleanPermissions(input.Permissions);
         employee.PermissionsJson = System.Text.Json.JsonSerializer.Serialize(permissions);
@@ -565,7 +571,18 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
             if (grant is null) employee.Grants.Add(new TableGrant { EmployeeId = employee.Id, ManagedTableId = tableId, ColumnsJson = columnAccess.GetValueOrDefault(tableId) });
             else grant.ColumnsJson = columnAccess.GetValueOrDefault(tableId);
         }
-        await db.SaveChangesAsync(ct); await audit.WriteAsync("EMPLOYEE_ACCESS_CHANGE", null, new { employee.Id, tableIds }, ct); return NoContent();
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (previousWorkgroupId != employee.WorkgroupId)
+        {
+            // Sesja po ponownym logowaniu pobierze widoczność modułów nowej grupy.
+            await db.Accounts.Where(account => account.EmployeeId == id)
+                .ExecuteUpdateAsync(update => update.SetProperty(account => account.SessionVersion, Guid.NewGuid()), ct);
+        }
+        await db.SaveChangesAsync(ct);
+        await audit.WriteAsync("EMPLOYEE_ACCESS_CHANGE", null,
+            new { employee.Id, tableIds, previousWorkgroupId, employee.WorkgroupId }, ct);
+        await transaction.CommitAsync(ct);
+        return NoContent();
     }
     [HttpDelete("employees/{id:guid}"), Authorize(Roles = "Admin")]
     public Task<IActionResult> DeleteEmployee(Guid id, CancellationToken ct) => ArchiveEmployee(id, ct);

@@ -53,12 +53,10 @@ const employees: Employee[] = [{
   permissionsJson:'["records.edit","export.csv"]', grants:[{managedTableId:tableId}]
 }];
 type DemoWorkgroup = {
-  id:string; name:string; description:string; tableIds:string[]; hiddenModules:string[];
-  permissions:string[]; supportEnabled:boolean; topics:{name:string; enabled:boolean}[]|null;
+  id:string; name:string; description:string; hiddenModules:string[]; supportEnabled:boolean; memberCount:number;
 };
 const demoWorkgroups:DemoWorkgroup[] = [{
-  id:'tutorial-group',name:'Serwis',description:'Przykładowa grupa',tableIds:[tableId],hiddenModules:[],
-  permissions:['records.edit','records.archive'],supportEnabled:true,topics:null
+  id:'tutorial-group',name:'Serwis',description:'Przykładowa grupa',hiddenModules:[],supportEnabled:true,memberCount:0
 }];
 const viewSettings: TableViewSettings = {
   activeColumnName:null, activeOnlyByDefault:false, visibleColumns:columns.map(column=>column.name), historyRelations:[]
@@ -106,16 +104,26 @@ export const tutorialPreviewApi: HttpInterceptorFn = request => {
   if (request.method==='POST'&&path.endsWith('/auth/activity')) return respond(sessionDeadlines());
   if (request.method!=='GET') {
     if (isDemoAdmin&&(request.method==='POST'||request.method==='PUT')&&path.includes('/admin/workgroups')) {
-      const {memberIds,...draft}=request.body as DemoWorkgroup & {memberIds:string[]};
-      const group={...draft,id:draft.id||'tutorial-group-'+(demoWorkgroups.length+1)};
+      const draft=request.body as Omit<DemoWorkgroup,'id'|'memberCount'>;
+      const id=request.method==='PUT'?path.split('/').at(-1)!:'tutorial-group-'+(demoWorkgroups.length+1);
+      const group={...draft,id,memberCount:employees.filter(employee=>employee.workgroupId===id).length};
       const index=demoWorkgroups.findIndex(item=>item.id===group.id);
       if(index===-1)demoWorkgroups.push(group);
       else demoWorkgroups[index]=group;
-      for(const employee of employees){
-        if(memberIds.includes(employee.id))employee.workgroupId=group.id;
-        else if(employee.workgroupId===group.id)employee.workgroupId=null;
-      }
       return respond(group);
+    }
+    const employeeEdit=path.match(/\/admin\/employees\/([^/]+)$/);
+    if(isDemoAdmin&&request.method==='PUT'&&employeeEdit){
+      const employee=employees.find(item=>item.id===employeeEdit[1]);
+      if(!employee)return respond(null);
+      const input=request.body as Partial<Employee> & {permissions:string[];tableColumns:Record<string,string[]>};
+      Object.assign(employee,input,{
+        workgroupName:demoWorkgroups.find(group=>group.id===input.workgroupId)?.name??null,
+        permissionsJson:JSON.stringify(input.permissions),
+        grants:input.tableIds?.map(id=>({managedTableId:id,columnsJson:JSON.stringify(input.tableColumns[id]??null)}))??[]
+      });
+      for(const group of demoWorkgroups)group.memberCount=employees.filter(item=>item.workgroupId===group.id).length;
+      return respond(null);
     }
     if (path.endsWith('/support/settings')&&request.method==='PUT'&&isDemoAdmin) {
       Object.assign(moduleSettings,request.body);

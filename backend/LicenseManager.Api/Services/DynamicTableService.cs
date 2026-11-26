@@ -37,13 +37,11 @@ public sealed class DynamicTableService(AppDbContext db, IConfiguration config)
     private NpgsqlConnection Connection => new(config.GetConnectionString("Default"));
     private static string Q(string identifier) => "\"" + identifier.Replace("\"", "\"\"") + "\"";
 
-    // Membership replaces the personal table list. Personal column limits still narrow a shared table.
+    // Przydział tabeli należy do konta. Zmiana grupy nie przyznaje ani nie odbiera dostępu.
     internal IQueryable<ManagedTable> ActiveTablesFor(Guid? employeeId) =>
         db.ManagedTables.Where(table => table.ArchivedAt == null && db.Employees.Any(employee =>
             employee.Id == employeeId && !employee.IsArchived &&
-            (employee.WorkgroupId.HasValue
-                ? db.WorkgroupTables.Any(link => link.WorkgroupId == employee.WorkgroupId && link.ManagedTableId == table.Id)
-                : db.TableGrants.Any(grant => grant.EmployeeId == employee.Id && grant.ManagedTableId == table.Id))));
+            db.TableGrants.Any(grant => grant.EmployeeId == employee.Id && grant.ManagedTableId == table.Id)));
 
     public async Task<List<ManagedTable>> ListAsync(Guid? employeeId, bool isAdmin, CancellationToken ct)
     {

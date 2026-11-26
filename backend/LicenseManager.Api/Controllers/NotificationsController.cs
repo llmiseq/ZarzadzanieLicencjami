@@ -235,8 +235,9 @@ public sealed class NotificationsController(AppDbContext db, DynamicTableService
         var allowedTables = await tables.ListAsync(EmployeeId, IsAdmin, ct);
         if (IsAdmin && groupId.HasValue)
         {
-            var groupTables = await db.WorkgroupTables.AsNoTracking().Where(link => link.WorkgroupId == groupId)
-                .Select(link => link.ManagedTableId).ToListAsync(ct);
+            var groupTables = await db.TableGrants.AsNoTracking().Where(grant => db.Employees.Any(employee =>
+                    employee.Id == grant.EmployeeId && !employee.IsArchived && employee.WorkgroupId == groupId))
+                .Select(grant => grant.ManagedTableId).Distinct().ToListAsync(ct);
             allowedTables = allowedTables.Where(table => groupTables.Contains(table.Id)).ToList();
         }
         if (!IsAdmin && EmployeeId is null) return Ok(Array.Empty<object>());

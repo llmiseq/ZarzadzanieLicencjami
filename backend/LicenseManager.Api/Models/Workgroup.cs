@@ -8,6 +8,7 @@ public sealed class Workgroup
     public Guid Id { get; set; } = Guid.NewGuid();
     [MaxLength(100)] public required string Name { get; set; }
     [MaxLength(300)] public string Description { get; set; } = "";
+    // Kolumny i powiązania starszej wersji zachowujemy, ale odczyt dostępu ich nie używa.
     public string PermissionsJson { get; set; } = "[]";
     public string HiddenModulesJson { get; set; } = "[]";
     public string? SupportTopicsJson { get; set; }

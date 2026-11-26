@@ -1,162 +1,91 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, Input, OnInit, inject } from '@angular/core';
+import { Component, EventEmitter, OnInit, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
 import { environment } from '../environments/environment';
-import type { Employee, ManagedTable } from './models';
 import { WORKSPACE_MODULES } from './workspace-modules';
 
 interface Workgroup {
   id?: string;
   name: string;
   description: string;
-  tableIds: string[];
   hiddenModules: string[];
-  permissions: string[];
   supportEnabled: boolean;
-  topics: {name:string; enabled:boolean}[] | null;
+  memberCount: number;
 }
 
 @Component({
   selector:'zl-workgroups', standalone:true, imports:[CommonModule,FormsModule],
   template:`
-  <section class="workgroups">
-    <aside class="workgroups-list" aria-label="Grupy pracownicze">
-      <button type="button" class="btn btn-primary" (click)="open()" [disabled]="busy">＋ Dodaj grupę</button>
-      <button *ngFor="let group of groups" type="button" class="workgroups-item"
-        [class.selected]="draft?.id===group.id" (click)="open(group)" [disabled]="busy">
-        <strong>{{group.name}}</strong><small>{{group.tableIds.length}} przypisanych tabel</small>
-      </button>
-      <p *ngIf="!groups.length&&!loading" class="empty-small">Nie ma jeszcze grup.</p>
-    </aside>
+    <section class="group-layout">
+      <aside class="group-list" aria-label="Grupy pracownicze">
+        <div class="group-list-tools">
+          <h2>Grupy</h2>
+          <button type="button" class="btn btn-sm btn-primary" (click)="open()" [disabled]="busy">＋ Dodaj grupę</button>
+        </div>
+        <button *ngFor="let group of groups" type="button" class="group-item"
+          [class.selected]="draft?.id===group.id" [attr.aria-current]="draft?.id===group.id?'true':null"
+          (click)="open(group)" [disabled]="busy">
+          <strong>{{group.name}}</strong><span>Członkowie: {{group.memberCount}}</span>
+        </button>
+        <p *ngIf="!groups.length&&!loading" class="group-empty">Nie ma jeszcze grup.</p>
+      </aside>
 
-    <form *ngIf="draft as group; else empty" class="workgroups-form" (ngSubmit)="save(group)">
-      <h2>{{group.id?'Ustawienia grupy':'Nowa grupa'}}</h2>
-      <fieldset [disabled]="busy||loading">
-        <label>Nazwa<input class="form-control" [(ngModel)]="group.name" name="name" maxlength="100" required></label>
-        <label>Opis<textarea class="form-control" [(ngModel)]="group.description" name="description" maxlength="300" rows="2"></textarea></label>
-
-        <details open>
-          <summary>Przypisane tabele</summary>
-          <p>Tę samą tabelę możesz przypisać więcej niż jednej grupie.</p>
-          <label *ngFor="let table of tables" class="workgroups-option">
-            <input type="checkbox" [checked]="group.tableIds.includes(table.id)" (change)="toggle(group.tableIds,table.id)">
-            {{table.name}}
-          </label>
-          <p *ngIf="!tables.length">Brak aktywnych tabel.</p>
-        </details>
-        <details open>
-          <summary>Uprawnienia członków</summary>
-          <p>Te uprawnienia obowiązują w tabelach grupy. Własne ograniczenia kolumn użytkownika nadal obowiązują.</p>
-          <label *ngFor="let permission of permissions" class="workgroups-option">
-            <input type="checkbox" [checked]="group.permissions.includes(permission.key)" (change)="toggle(group.permissions,permission.key)">
-            {{permission.label}}
-          </label>
-        </details>
-        <details>
-          <summary>Widoczność modułów</summary>
-          <p>Grupa może dodatkowo ukryć moduł włączony dla całej aplikacji.</p>
-          <label *ngFor="let module of modules" class="workgroups-option">
-            <input type="checkbox" [checked]="!group.hiddenModules.includes(module.key)" (change)="toggle(group.hiddenModules,module.key)">
-            {{module.label}}
-          </label>
-        </details>
-        <details>
-          <summary>Kontakt z administratorem</summary>
-          <label class="workgroups-option">
-            <input type="checkbox" [(ngModel)]="group.supportEnabled" name="supportEnabled"> Udostępnij kontakt tej grupie
-          </label>
-          <ng-container *ngIf="group.supportEnabled">
-            <label class="workgroups-option">
-              <input type="checkbox" [checked]="group.topics!==null" (change)="group.topics=group.topics===null?[{name:'Pytanie',enabled:true}]:null">
-              Używaj własnych tematów rozmów
-            </label>
-            <ng-container *ngIf="group.topics as topics">
-              <div *ngFor="let topic of topics; let i=index" class="workgroups-topic">
-                <input class="form-control" [(ngModel)]="topic.name" [name]="'topic'+i" maxlength="80" [attr.aria-label]="'Temat '+(i+1)" required>
-                <label class="workgroups-option"><input type="checkbox" [(ngModel)]="topic.enabled" [name]="'topicEnabled'+i"> Aktywny</label>
-                <button type="button" class="btn btn-sm btn-outline-danger" (click)="topics.splice(i,1)">Usuń</button>
-              </div>
-              <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="topics.length>=30"
-                (click)="topics.push({name:'',enabled:true})">Dodaj temat</button>
-            </ng-container>
-          </ng-container>
-        </details>
-
-        <details>
-          <summary>Członkowie grupy</summary>
-          <p>Jedno konto należy do jednej grupy. Wybór użytkownika z innej grupy przeniesie go po zapisaniu. Odpięcie użytkownika przywraca jego indywidualne przydziały.</p>
-          <label *ngFor="let employee of employees" class="workgroups-option">
-            <input type="checkbox" [checked]="memberIds.includes(employee.id)" (change)="toggle(memberIds,employee.id)">
-            {{employee.firstName}} {{employee.lastName}}
-            <small *ngIf="employee.workgroupId&&employee.workgroupId!==group.id">({{groupName(employee.workgroupId)}})</small>
-          </label>
-          <p *ngIf="!employees.length">Brak aktywnych użytkowników.</p>
-        </details>
-      </fieldset>
-      <footer><button type="submit" class="btn btn-primary" [disabled]="busy||loading||!group.name.trim()">Zapisz grupę</button></footer>
-    </form>
-    <ng-template #empty><p class="hint-box">{{loading?'Wczytuję grupy…':'Wybierz grupę lub dodaj nową.'}}</p></ng-template>
-  </section>
-  <p *ngIf="error" role="alert" class="alert alert-danger">{{error}}</p>
-  <p *ngIf="saved" role="status" class="alert alert-success">Zapisano grupę.</p>
+      <form *ngIf="draft as group; else empty" class="group-form" (ngSubmit)="save(group)">
+        <header class="group-form-header">
+          <div><p class="eyebrow">GRUPY PRACOWNICZE</p><h2>{{group.id?group.name||'Edytuj grupę':'Nowa grupa'}}</h2></div>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openEmployees.emit()">Użytkownicy</button>
+        </header>
+        <fieldset [disabled]="busy||loading">
+          <div class="group-profile">
+            <label>Nazwa<input class="form-control" [(ngModel)]="group.name" name="name" maxlength="100" required placeholder="np. Serwis"></label>
+            <label>Opis <span class="group-muted">(opcjonalnie)</span><textarea class="form-control" [(ngModel)]="group.description" name="description" maxlength="300" rows="2"></textarea></label>
+          </div>
+          <section aria-labelledby="group-modules-title">
+            <div class="group-module-intro"><h3 id="group-modules-title">Widoczność modułów</h3>
+              <p>Grupa może ukryć moduł włączony dla całej aplikacji. Tabele i uprawnienia ustawisz w profilu użytkownika.</p>
+            </div>
+            <div class="group-modules">
+              <label *ngFor="let module of modules" class="group-module">
+                <span><strong>{{module.label}}</strong><small>{{module.description}}</small></span>
+                <span class="switch-option"><input type="checkbox" [checked]="!group.hiddenModules.includes(module.key)"
+                  (change)="toggle(group.hiddenModules,module.key)" [attr.aria-label]="module.label"></span>
+              </label>
+              <label class="group-module">
+                <span><strong>Kontakt z administratorem</strong><small>Wyświetla kontakt i pozwala wysyłać zgłoszenia.</small></span>
+                <span class="switch-option"><input type="checkbox" [(ngModel)]="group.supportEnabled" name="supportEnabled"
+                  aria-label="Kontakt z administratorem"></span>
+              </label>
+            </div>
+          </section>
+        </fieldset>
+        <footer>
+          <span *ngIf="saved" role="status" class="group-saved">Zapisano grupę.</span>
+          <button type="submit" class="btn btn-primary" [disabled]="busy||loading||!group.name.trim()">{{busy?'Zapisywanie…':'Zapisz grupę'}}</button>
+        </footer>
+      </form>
+      <ng-template #empty><p class="hint-box group-placeholder">{{loading?'Wczytuję grupy…':'Wybierz grupę z listy lub dodaj nową.'}}</p></ng-template>
+    </section>
+    <p *ngIf="error" role="alert" class="alert alert-danger">{{error}}</p>
   `,
-  styles:[`
-    .workgroups{display:grid;grid-template-columns:minmax(180px,255px) minmax(0,1fr);gap:16px;margin-bottom:16px}
-    .workgroups-list,.workgroups-form,.workgroups-form fieldset{display:grid;gap:12px;align-content:start;min-width:0}
-    .workgroups-form{padding:20px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
-    .workgroups-form h2{font-size:1.15rem;margin:0}
-    .workgroups-item,.workgroups-form details{padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
-    .workgroups-item{display:grid;text-align:left;gap:4px}.workgroups-item.selected{border-color:var(--accent)}
-    .workgroups small,.workgroups-form details p{color:var(--muted)}
-    .workgroups-form summary{cursor:pointer;font-weight:600}.workgroups-form details[open] summary{margin-bottom:8px}
-    .workgroups-option{display:flex;align-items:center;gap:8px;margin:5px 0}.workgroups-topic{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
-    .workgroups-topic .form-control{flex:1 1 160px}.workgroups-form footer{display:flex;justify-content:flex-end}
-    @media(max-width:680px){.workgroups{grid-template-columns:1fr}}
-  `]
+  styleUrl:'./workgroups.component.css'
 })
 export class WorkgroupsComponent implements OnInit {
-  @Input() tables:ManagedTable[]=[];
+  @Output() openEmployees=new EventEmitter<void>();
   readonly modules=WORKSPACE_MODULES;
-  readonly permissions=[
-    {key:'records.create',label:'Dodawanie rekordów'},
-    {key:'records.edit',label:'Edycja rekordów'},
-    {key:'records.archive',label:'Archiwizacja rekordów'},
-    {key:'records.delete',label:'Usuwanie rekordów'},
-    {key:'records.restore',label:'Przywracanie z bufora'},
-    {key:'records.history',label:'Historia rekordów'},
-    {key:'export.csv',label:'Eksport CSV'},
-    {key:'export.pdf',label:'Raport PDF'},
-    {key:'export.expert',label:'Raport łączący tabele'},
-    {key:'notifications.view',label:'Podgląd powiadomień'}
-  ];
   private readonly http=inject(HttpClient);
-  private readonly url=environment.apiUrl+'/admin';
+  private readonly url=environment.apiUrl+'/admin/workgroups';
   groups:Workgroup[]=[];
-  employees:Employee[]=[];
   draft:Workgroup|null=null;
-  memberIds:string[]=[];
   loading=false;
   busy=false;
   saved=false;
   error='';
 
-  ngOnInit(){this.load();}
-
-  private load(selectId?:string){
+  ngOnInit(){
     this.loading=true;
-    forkJoin({
-      groups:this.http.get<Workgroup[]>(this.url+'/workgroups'),
-      employees:this.http.get<Employee[]>(this.url+'/employees')
-    }).subscribe({
-      next:({groups,employees})=>{
-        this.groups=groups;
-        this.employees=employees;
-        this.loading=false;
-        const selected=groups.find(group=>group.id===selectId);
-        if(selected){this.open(selected);this.saved=true;}
-      },
+    this.http.get<Workgroup[]>(this.url).subscribe({
+      next:groups=>{this.groups=groups;this.loading=false;},
       error:error=>{this.loading=false;this.fail(error);}
     });
   }
@@ -164,11 +93,8 @@ export class WorkgroupsComponent implements OnInit {
   open(group?:Workgroup){
     this.error='';
     this.saved=false;
-    this.draft=group?structuredClone(group):{name:'',description:'',tableIds:[],hiddenModules:[],permissions:[],supportEnabled:true,topics:null};
-    this.memberIds=group?this.employees.filter(employee=>employee.workgroupId===group.id).map(employee=>employee.id):[];
+    this.draft=group?structuredClone(group):{name:'',description:'',hiddenModules:[],supportEnabled:true,memberCount:0};
   }
-
-  groupName(id:string){return this.groups.find(group=>group.id===id)?.name||'Inna grupa';}
 
   toggle(values:string[],id:string){
     const index=values.indexOf(id);
@@ -177,15 +103,21 @@ export class WorkgroupsComponent implements OnInit {
   }
 
   save(group:Workgroup){
-    if(this.busy||!group.name.trim())return;
+    if(this.busy||this.loading||!group.name.trim())return;
     this.busy=true;
     this.saved=false;
     this.error='';
-    const body={...group,memberIds:this.memberIds};
-    const request=group.id?this.http.put<Workgroup>(this.url+'/workgroups/'+group.id,body)
-      :this.http.post<Workgroup>(this.url+'/workgroups',body);
+    const {name,description,hiddenModules,supportEnabled}=group;
+    const body={name,description,hiddenModules,supportEnabled};
+    const request=group.id?this.http.put<Workgroup>(this.url+'/'+group.id,body)
+      :this.http.post<Workgroup>(this.url,body);
     request.subscribe({
-      next:value=>{this.busy=false;this.load(value.id);},
+      next:value=>{
+        this.groups=[...this.groups.filter(item=>item.id!==value.id),value].sort((a,b)=>a.name.localeCompare(b.name,'pl'));
+        this.busy=false;
+        this.open(value);
+        this.saved=true;
+      },
       error:error=>{this.busy=false;this.fail(error);}
     });
   }

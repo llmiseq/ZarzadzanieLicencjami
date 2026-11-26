@@ -50,7 +50,7 @@ type WorkspaceMode='unavailable'|'dashboard'|'account'|'browse'|'manage'|'employ
 type AccountPanel='overview'|'profile'|'password'|'two-factor'|'display';
 type EmployeeProfileField='firstName'|'lastName'|'department'|'position'|'description';
 type EmployeeEditBaseline={
-  profile:Pick<Employee,EmployeeProfileField>;
+  profile:Pick<Employee,EmployeeProfileField|'workgroupId'>;
   tableIds:string[];
   columns:Record<string,string[]>;
   permissions:string[];
@@ -603,6 +603,7 @@ export class AppComponent implements OnInit, OnDestroy {
       case 'modules': this.showSettingsHome(); this.openSettingsCategory('contact'); break;
       case 'support': this.workspaceMode='support'; break;
       case 'employees': this.showEmployees(); break;
+      case 'employee-directory': this.showEmployees('users'); break;
       case 'settings': this.showSettingsHome(); break;
       case 'manage': this.showTableManagement(); break;
       case 'manage-archive': this.showArchiveManagement(); break;
@@ -1283,7 +1284,14 @@ export class AppComponent implements OnInit, OnDestroy {
   removeRow(row:Record<string,unknown>){const key=this.keyColumn();if(!this.selected||!key||!confirm('Przenieść rekord do bufora odzyskiwania? Administrator może go przywrócić przez okres ustawiony w Ustawieniach → Bufor danych.'))return;if(!confirm('Potwierdź usunięcie. Po upływie okresu buforowania kopia zostanie automatycznie usunięta.'))return;this.api.deleteRow(this.selected.id,row[key.name]).subscribe({next:()=>{this.modal='';this.reviewRecord=null;this.ok('Rekord przeniesiono do bufora odzyskiwania.');this.loadRows();},error:e=>this.fail(e)});}
   openResourceValue(value:unknown){if(typeof value==='string'&&/^https:\/\//i.test(value))window.open(value,'_blank','noopener,noreferrer');}
   exportCsv(){if(!this.selected)return;this.api.export(this.selected.id,this.search,this.sort,this.descending,this.effectiveFilters(),this.filterLogic,this.viewSettings.activeOnlyByDefault&&!this.showOnlyActive).subscribe({next:blob=>{const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download=this.selected!.name+'.csv';anchor.click();URL.revokeObjectURL(url);this.ok('Eksport CSV został pobrany.');},error:e=>this.fail(e)});}
-  loadEmployees(){this.api.employees().subscribe({next:v=>this.employees=v,error:e=>this.fail(e)});this.api.archivedEmployees().subscribe({next:v=>this.archivedEmployees=v,error:e=>this.fail(e)});this.loadPasswordResetRequests();this.api.passwordResetRequestHistory().subscribe({next:v=>this.passwordResetRequestHistory=v,error:e=>this.fail(e)});}
+  employeeWorkgroups:{id:string;name:string}[]=[];
+  employeeWorkgroupName(id?:string|null){
+    if(!id)return 'Bez grupy';
+    return this.employeeWorkgroups.find(group=>group.id===id)?.name
+      ||this.employees.find(employee=>employee.workgroupId===id)?.workgroupName||'Nieznana grupa';
+  }
+
+  loadEmployees(){this.api.workgroups().subscribe({next:groups=>this.employeeWorkgroups=groups,error:error=>this.fail(error)});this.api.employees().subscribe({next:v=>this.employees=v,error:e=>this.fail(e)});this.api.archivedEmployees().subscribe({next:v=>this.archivedEmployees=v,error:e=>this.fail(e)});this.loadPasswordResetRequests();this.api.passwordResetRequestHistory().subscribe({next:v=>this.passwordResetRequestHistory=v,error:e=>this.fail(e)});}
   private loadPasswordResetRequests(){this.api.passwordResetRequests().subscribe({next:v=>this.passwordResetRequests=v,error:e=>this.fail(e)});}
   get employeePanel(){return this.employeeSteps[this.employeeStepIndex].id;}
   get employeeStepLabel(){return this.employeeSteps[this.employeeStepIndex].label;}
@@ -1352,7 +1360,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.editingEmployeeId=null;
     this.employeeEditBaseline=null;
     this.employeeColumnDraft={};
-    this.employeeDraft={firstName:'',lastName:'',department:'',position:'',description:'',extraFields:'{}',
+    this.employeeDraft={firstName:'',lastName:'',department:'',position:'',description:'',extraFields:'{}',workgroupId:null,
       permissionsJson:'["records.edit","records.archive"]',tableIds:[]};
     this.openEmployeeEditor();
   }
@@ -1387,6 +1395,9 @@ export class AppComponent implements OnInit, OnDestroy {
     for(const {key,label} of this.employeeProfileFields){
       describe(key,label,baseline.profile[key],this.employeeDraft[key]?.trim()||'');
     }
+
+    describe('workgroup','Grupa pracownicza',this.employeeWorkgroupName(baseline.profile.workgroupId),
+      this.employeeWorkgroupName(this.employeeDraft.workgroupId));
 
     const previousTables=new Set(baseline.tableIds);
     const nextTables=new Set(this.employeeDraft.tableIds);
@@ -1466,7 +1477,8 @@ export class AppComponent implements OnInit, OnDestroy {
       firstName:this.employeeDraft.firstName?.trim()||'',lastName:this.employeeDraft.lastName?.trim()||'',
       department:this.employeeDraft.department?.trim()||'',position:this.employeeDraft.position?.trim()||'',
       description:this.employeeDraft.description?.trim()||'',extraFields:this.employeeDraft.extraFields||'{}',
-      tableIds:this.employeeDraft.tableIds||[],tableColumns:this.employeeColumnDraft,permissions
+      tableIds:this.employeeDraft.tableIds||[],tableColumns:this.employeeColumnDraft,permissions,
+      workgroupId:this.employeeDraft.workgroupId??null
     };
     this.employeeAccountBusy=true;
     if(this.editingEmployeeId){
