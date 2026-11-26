@@ -60,7 +60,7 @@ public sealed class TablesController(DynamicTableService tables, AuditService au
         return IsAdmin || await access.HasAsync(User, "tables.structure", ct) || await access.HasAsync(User, permission, ct);
     }
 
-    [HttpGet]
+    [HttpGet, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> List(CancellationToken ct) => Ok(await tables.ListAsync(EmployeeId, IsAdmin, ct));
 
     [HttpPost]

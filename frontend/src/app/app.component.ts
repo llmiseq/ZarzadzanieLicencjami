@@ -280,6 +280,7 @@ export class AppComponent implements OnInit, OnDestroy {
         if(generation!==this.sessionGeneration)return;
         this.sessionCheckBusy=false;
         this.setSessionDeadlines(session);
+        if(!this.isAdmin&&(this.workspaceMode==='dashboard'||this.workspaceMode==='browse'))this.loadTables(true);
       },
       error:error=>{
         if(generation!==this.sessionGeneration)return;
@@ -805,7 +806,46 @@ export class AppComponent implements OnInit, OnDestroy {
   private sidebarPreferenceKey(){return `zl-sidebar-collapsed:${this.employeeId||`${this.role}:${this.identity}`}`;}
   toggleSidebar(){this.sidebarCollapsed=!this.sidebarCollapsed;appPreferences.setItem(this.sidebarPreferenceKey(),String(this.sidebarCollapsed));}
   toggleTableList(){this.tableListCollapsed=!this.tableListCollapsed;appPreferences.setItem('zl-table-list-collapsed',String(this.tableListCollapsed));}
-  loadTables(){this.error='';this.api.tables().subscribe({next:t=>{this.tables=t;this.tutorialTablesReady=true;if(this.selected){this.selected=t.find(x=>x.id===this.selected!.id)||null;}if(!t.length){this.selected=null;this.data=null;this.filters=[];this.filterDrafts=[];}if(!this.selected&&t.length)this.selectTable(t[0]);},error:e=>this.fail(e)});}
+  private tableListRequest=0;
+  private tableListPending=false;
+  private tableRowsRequest=0;
+
+  loadTables(background=false){
+    if(background&&this.tableListPending)return;
+    if(!background)this.error='';
+    this.tableListPending=true;
+    const request=++this.tableListRequest;
+    this.api.tables().subscribe({
+      next:tables=>{
+        if(request!==this.tableListRequest)return;
+        this.tableListPending=false;
+        const previous=this.selected;
+        const selected=tables.find(table=>table.id===previous?.id)??null;
+        this.tables=tables;
+        this.tutorialTablesReady=true;
+        this.selected=selected;
+        if(!selected){
+          this.tableRowsRequest++;
+          this.loading=false;
+          this.data=null;
+          this.filters=[];
+          this.filterDrafts=[];
+          if(tables.length)this.selectTable(tables[0]);
+        }else if(!this.isAdmin&&previous&&
+          (previous.columns.length!==selected.columns.length||previous.columns.some((column,index)=>column.name!==selected.columns[index]?.name))){
+          // Zmiana dostępnych kolumn wymaga również odświeżenia widoku i danych.
+          this.tableRowsRequest++;
+          this.data=null;
+          this.selectTable(selected);
+        }
+      },
+      error:error=>{
+        if(request!==this.tableListRequest)return;
+        this.tableListPending=false;
+        if(!background)this.fail(error);
+      }
+    });
+  }
   selectTable(table:ManagedTable,preserveNotificationRecord=false){if(!preserveNotificationRecord)this.notificationRecordKey=null;this.selected=table;this.page=1;this.filters=[];this.filterDrafts=[];this.sort='';this.descending=false;this.search='';this.selectedSavedViewId='';this.loadSavedViews(table.id);this.visibleColumnSelection=null;this.viewSettings={activeColumnName:null,activeOnlyByDefault:false,visibleColumns:table.columns.map(column=>column.name),historyRelations:[]};this.showOnlyActive=false;this.api.viewSettings(table.id).subscribe({next:settings=>{if(this.selected?.id!==table.id)return;this.viewSettings=settings;this.visibleColumnSelection=this.isAdmin?null:settings.personalVisibleColumns??null;this.showOnlyActive=settings.activeOnlyByDefault;this.loadRows();},error:()=>this.loadRows()});}
   private restoredTableId:string|null=null;
   refreshRestoredTable(tableId:string){if(this.selected?.id===tableId)this.restoredTableId=tableId;}
@@ -818,7 +858,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.loadRows();
     }
   }
-  showDashboard(){this.workspaceMode='dashboard';this.modal='';this.loadDashboardActivity();}
+  showDashboard(){this.workspaceMode='dashboard';this.modal='';if(!this.isAdmin)this.loadTables();this.loadDashboardActivity();}
   showTutorial(){
     // Konto mogło dostać inne uprawnienia od czasu zalogowania. Ramka poczeka na aktualny stan.
     this.tutorialModulesReady=false;
@@ -1146,7 +1186,18 @@ export class AppComponent implements OnInit, OnDestroy {
   resetFiltersAndColumns(){this.search='';this.sort='';this.descending=false;this.filters=[];this.filterDrafts=[];this.filterLogic='AND';this.clearPersonalVisibleColumns();this.visibleColumnSelection=null;this.showOnlyActive=this.viewSettings.activeOnlyByDefault;this.page=1;this.loadRows();}
   // Notification deep links use the same table screen, but fetch a single row
   // by primary key so users can inspect a match without scanning the full table.
-  loadRows(){if(!this.selected)return;this.loading=true;const request=this.notificationRecordKey?this.api.record(this.selected.id,this.notificationRecordKey):this.api.rows(this.selected.id,this.page,this.pageSize,this.search,this.sort,this.descending,this.effectiveFilters(),this.filterLogic,this.viewSettings.activeOnlyByDefault&&!this.showOnlyActive);request.subscribe({next:r=>{this.data=r;this.loading=false;},error:e=>{this.loading=false;this.fail(e);}});}
+  loadRows(){
+    const tableId=this.selected?.id;
+    if(!tableId)return;
+    const load=++this.tableRowsRequest;
+    this.loading=true;
+    const request=this.notificationRecordKey?this.api.record(tableId,this.notificationRecordKey):
+      this.api.rows(tableId,this.page,this.pageSize,this.search,this.sort,this.descending,this.effectiveFilters(),this.filterLogic,this.viewSettings.activeOnlyByDefault&&!this.showOnlyActive);
+    request.subscribe({
+      next:rows=>{if(load===this.tableRowsRequest&&this.selected?.id===tableId){this.data=rows;this.loading=false;}},
+      error:error=>{if(load===this.tableRowsRequest&&this.selected?.id===tableId){this.loading=false;this.fail(error);}}
+    });
+  }
   private scheduleAlertClose(){if(this.alertTimer)clearTimeout(this.alertTimer);this.alertTimer=setTimeout(()=>{this.notice='';this.error='';this.alertTimer=null;},3000);}
   dismissAlert(){this.notice='';this.error='';if(this.alertTimer)clearTimeout(this.alertTimer);this.alertTimer=null;}
   private requestMessage(error:unknown,fallback='Nie udało się wykonać operacji. Sprawdź dane i spróbuj ponownie.'){if(error instanceof HttpErrorResponse){const message=error.error?.message;const requestId=error.error?.requestId;const suffix=typeof requestId==='string'?` (ID zgłoszenia: ${requestId})`:'';if(typeof message==='string'&&message.trim())return `${message}${suffix}`;return error.status===0?'Nie udało się połączyć z serwerem. Sprawdź połączenie i spróbuj ponownie.':`Serwer odrzucił żądanie (${error.status})${suffix}.`;}return error instanceof Error&&error.message?error.message:fallback;}
@@ -1297,6 +1348,10 @@ export class AppComponent implements OnInit, OnDestroy {
       .filter(id=>!selected.includes(id)&&this.employeeTableOverrides.get(id)!==false);
   }
 
+  get employeeMissingGroupTableNames(){
+    return this.employeeMissingGroupTables.map(id=>this.tables.find(table=>table.id===id)?.name??id).join(', ');
+  }
+
   selectEmployeeWorkgroup(id:string|null){
     this.employeeDraft.workgroupId=id;
     if(this.editingEmployeeId)return;
@@ -1320,6 +1375,12 @@ export class AppComponent implements OnInit, OnDestroy {
 
   addEmployeeGroupTables(){
     this.employeeDraft.tableIds=[...(this.employeeDraft.tableIds??[]),...this.employeeMissingGroupTables];
+  }
+
+  reviewMissingGroupTables(){
+    if(!this.editingEmployeeId||this.employeeAccountBusy||!this.validateEmployeeProfile())return;
+    this.addEmployeeGroupTables();
+    this.openEmployeeStep(this.employeeSteps.length-1);
   }
 
   loadEmployeeGroupTemplate(){

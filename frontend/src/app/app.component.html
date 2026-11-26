@@ -612,9 +612,14 @@
             <small>Grupa ustala widoczność modułów. Dostęp do tabel, kolumn i funkcji możesz zmienić w kolejnych krokach.</small>
             <div *ngIf="employeeGroupTemplate" class="employee-group-template">
               <ng-container *ngIf="editingEmployeeId; else newAccountTemplate">
-                <small>Tabele z szablonu zobaczysz w następnym kroku. Możesz uzupełnić dostęp albo wybrać je pojedynczo.</small>
-                <button type="button" class="btn btn-sm btn-outline-primary"
-                  [disabled]="employeeAccountBusy" (click)="loadEmployeeGroupTemplate()">Zastąp dostęp szablonem</button>
+                <small *ngIf="employeeMissingGroupTables.length">Brak w przydziale konta: {{employeeMissingGroupTableNames}}.</small>
+                <small *ngIf="!employeeMissingGroupTables.length">Indywidualny dostęp do tabel możesz sprawdzić w kolejnym kroku.</small>
+                <div class="d-flex flex-wrap gap-2">
+                  <button *ngIf="employeeMissingGroupTables.length" type="button" class="btn btn-sm btn-outline-primary"
+                    [disabled]="employeeAccountBusy" (click)="reviewMissingGroupTables()">Dodaj brakujące i przejdź do podsumowania</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary"
+                    [disabled]="employeeAccountBusy" (click)="loadEmployeeGroupTemplate()">Zastąp dostęp szablonem</button>
+                </div>
               </ng-container>
               <ng-template #newAccountTemplate>
                 <small>Dodano wybór tabel z grupy do formularza. W kroku „Tabele” możesz odznaczyć dowolną pozycję.</small>
@@ -645,7 +650,8 @@
           <label class="access-selection-choice">
             <input type="checkbox" [checked]="employeeDraft.tableIds?.includes(table.id)" (change)="setEmployeeTableAccess(table.id,$any($event.target).checked)">
             <span class="access-selection-name"><strong>{{table.name}}</strong><small *ngIf="table.description">{{table.description}}</small></span>
-            <small *ngIf="employeeGroupTemplate?.tableIds?.includes(table.id)" class="employee-status employee-status-secure">W szablonie grupy</small>
+            <small *ngIf="employeeGroupTemplate?.tableIds?.includes(table.id)" class="employee-status"
+              [class.employee-status-secure]="employeeDraft.tableIds?.includes(table.id)">{{employeeDraft.tableIds?.includes(table.id) ? 'W szablonie grupy' : 'W szablonie grupy · bez dostępu w tym formularzu'}}</small>
           </label>
           <details *ngIf="employeeDraft.tableIds?.includes(table.id)" class="employee-column-access">
             <summary>{{employeeColumnSummary(table.id)}} <span>Wybierz kolumny ⌄</span></summary>
