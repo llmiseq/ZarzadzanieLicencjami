@@ -9,6 +9,7 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 | POST | `/auth/password-reset-request` | Prośba o reset hasła, bez ujawniania czy konto istnieje | Publiczny, limit IP i raz na 24 godziny dla konta |
 | GET/POST | `/admin/workgroups` | Lista grup z liczbą aktywnych członków lub utworzenie grupy z ustawieniami widoczności | Admin |
 | PUT | `/admin/workgroups/{id}` | Zapis nazwy, opisu i widoczności modułów. Przypisanie grupy odbywa się przez zapis użytkownika | Admin |
+| GET | `/admin/workgroups/{id}/members` | Podgląd aktywnych członków grupy do 25 wierszy lub plik CSV po podaniu `download=true`. Parametr `columns` wybiera pola spośród `firstName,lastName,department,position,group` | Admin |
 | GET | `/support/status` | Stan kontaktu, próśb i archiwum kont oraz lista ukrytych modułów | Zalogowany |
 | GET/PUT | `/support/settings` | Odczyt i zmiana przełączników modułów, limitu kont, tematów i retencji rozmów | Admin |
 | GET | `/support/unread-count` | Liczba nowych rozmów administratora | Admin |

@@ -1,4 +1,5 @@
-import { appPreferences } from './tutorial-preview';
+import { WorkgroupExportComponent } from './workgroup-export.component';
+import { appPreferences, tutorialPreviewView } from './tutorial-preview';
 import { Component, Input, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -13,7 +14,7 @@ interface SavedView {id:string;name:string;search:string;sort:string;descending:
 interface GeneralSettings { locationName:string; timeZoneId:string; choices:{locationName:string;timeZoneId:string}[]; }
 
 @Component({
-  selector:'zl-reports', standalone:true, imports:[CommonModule,FormsModule],
+  selector:'zl-reports', standalone:true, imports:[CommonModule,FormsModule,WorkgroupExportComponent],
   templateUrl:'./reports.component.html', styleUrls:['./reports.component.css']
 })
 // Kreator utrzymuje ustawienia pliku oraz zapisane widoki osobno dla tabeli i konta.
@@ -30,7 +31,7 @@ export class ReportsComponent implements OnInit,OnDestroy {
   source?:ManagedTable;
   recentTableIds:string[]=[];
   mode:'csv'|'pdf'|'expert'|'audit'='pdf';
-  section:'choose'|'data-modes'|'audit-modes'|'data-config'|'audit-config'='choose';
+  section:'choose'|'data-modes'|'audit-modes'|'data-config'|'audit-config'|'group-members'='choose';
   auditMode:'all'|'range'|'review'='all';
   auditSearch='';
   auditEmployeeId='';
@@ -38,7 +39,7 @@ export class ReportsComponent implements OnInit,OnDestroy {
   auditTableFilter='';
   auditSortBy:'createdAt'|'actor'|'operation'|'tableName'='createdAt';
   auditDescending=true;
-  readonly auditOperations=['READ','SEARCH','ROW_CREATE','ROW_UPDATE','ROW_DELETE','ROW_ARCHIVE_BATCH','TABLE_ARCHIVE','TABLE_RESTORE','ROW_BUFFER_RESTORE','EXPORT','AUDIT_EXPORT','AUDIT_PDF_EXPORT','ACCESS_DENIED','EMPLOYEE_CREATE','EMPLOYEE_ACCESS_CHANGE','EMPLOYEE_CREDENTIAL_RESET','EMPLOYEE_RECOVERY_RENEW','EMPLOYEE_ARCHIVE','EMPLOYEE_RESTORE','EMPLOYEE_DELETE','PASSWORD_RESET_REQUEST_CREATED','PASSWORD_RESET_REQUEST_HANDLED','PASSWORD_RESET_REQUEST_REJECTED','SUPPORT_MODULE_SETTING_CHANGE','SUPPORT_TICKET_CREATE','SUPPORT_MESSAGE_REPLY','SUPPORT_TICKET_STATE','TABLE_CREATE','TABLE_DELETE','SCHEMA_ADD_COLUMN','SCHEMA_DROP_COLUMN','SCHEMA_CHANGE_TYPE','SCHEMA_RENAME_COLUMN','SCHEMA_REORDER_COLUMNS','SCHEMA_COLUMN_PROPERTIES'];
+  readonly auditOperations=['READ','SEARCH','ROW_CREATE','ROW_UPDATE','ROW_DELETE','ROW_ARCHIVE_BATCH','TABLE_ARCHIVE','TABLE_RESTORE','ROW_BUFFER_RESTORE','EXPORT','AUDIT_EXPORT','AUDIT_PDF_EXPORT','WORKGROUP_MEMBERS_EXPORT','ACCESS_DENIED','EMPLOYEE_CREATE','EMPLOYEE_ACCESS_CHANGE','EMPLOYEE_CREDENTIAL_RESET','EMPLOYEE_RECOVERY_RENEW','EMPLOYEE_ARCHIVE','EMPLOYEE_RESTORE','EMPLOYEE_DELETE','PASSWORD_RESET_REQUEST_CREATED','PASSWORD_RESET_REQUEST_HANDLED','PASSWORD_RESET_REQUEST_REJECTED','SUPPORT_MODULE_SETTING_CHANGE','SUPPORT_TICKET_CREATE','SUPPORT_MESSAGE_REPLY','SUPPORT_TICKET_STATE','TABLE_CREATE','TABLE_DELETE','SCHEMA_ADD_COLUMN','SCHEMA_DROP_COLUMN','SCHEMA_CHANGE_TYPE','SCHEMA_RENAME_COLUMN','SCHEMA_REORDER_COLUMNS','SCHEMA_COLUMN_PROPERTIES'];
   auditPreview:{id:number;createdAt:string;employeeId:string|null;actor:string;department:string|null;operation:string;tableName:string|null;details:string}[]=[];
   auditPreviewLoaded=false;
   filters:{column:string;operator:string;value:string}[]=[];
@@ -81,6 +82,7 @@ export class ReportsComponent implements OnInit,OnDestroy {
   auditFrom='';
   auditTo='';
   ngOnInit(){
+    if(this.isAdmin&&tutorialPreviewView==='group-export')this.section='group-members';
     try { this.recentTableIds=JSON.parse(appPreferences.getItem('zl-recent-report-tables')||'[]').filter((id:unknown)=>typeof id==='string'); } catch { this.recentTableIds=[]; }
     this.choose(this.initialId);
     this.http.get<GeneralSettings>(environment.apiUrl+'/settings/general').subscribe({next:settings=>{

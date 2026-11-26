@@ -21,6 +21,7 @@ W **Ustawienia konta → Wyświetlanie** wybierz tekst lub ikony przycisków akc
 
 - **Zarządzanie → Zarządzaj tabelami** pozwala tworzyć i kopiować tabele, edytować strukturę i zarządzać kopiami pojedynczych tabel.
 - **Zarządzanie → Ustawienia → Grupy pracownicze** pozwala ustawić widoczność modułów, w tym kontaktu z administratorem. Przypisz grupę podczas dodawania lub edycji użytkownika w sekcji „Dane użytkownika”. Dostęp do tabel, kolumn i czynności ustawiasz indywidualnie w kolejnych krokach.
+- **Eksport danych → Członkowie grupy** pozwala administratorowi pobrać listę aktywnych członków do CSV. W „Ustawieniach zaawansowanych” wybierz kolumny lub ukryj podgląd.
 - Administrator może filtrować rozmowy i powiadomienia po grupie. Rozmowa zachowuje grupę z chwili zgłoszenia. Zdarzenia dotyczące całej instalacji są widoczne w powiadomieniach po wybraniu wszystkich grup.
 - **Zarządzanie → Użytkownicy** otwiera kafelki „Zarządzaj użytkownikami” i „Zarządzaj prośbami”. Katalog umożliwia dodawanie, edycję i otwarcie profilu przyciskiem „Otwórz użytkownika”; archiwizację wykonuje pomarańczowa ikona w wierszu konta. Wybierz „Dodaj użytkownika”, uzupełnij profil, wybierz tabele, kolumny i uprawnienia, a potem sprawdź podsumowanie. Zapis tworzy konto i jednorazowy dokument startowy. Opcja „Logowanie i bezpieczeństwo” jest dostępna po otwarciu istniejącego użytkownika.
 - Po potwierdzeniu tożsamości otwórz panel próśb. Możesz oznaczyć prośbę jako obsłużoną albo ją odrzucić; każda decyzja wymaga podania powodu i trafia do dziennika zdarzeń.

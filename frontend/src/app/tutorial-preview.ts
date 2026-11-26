@@ -58,6 +58,11 @@ type DemoWorkgroup = {
 const demoWorkgroups:DemoWorkgroup[] = [{
   id:'tutorial-group',name:'Serwis',description:'Przykładowa grupa',hiddenModules:[],supportEnabled:true,memberCount:0
 }];
+if (isDemoAdmin&&tutorialPreviewView==='group-export') {
+  employees[0].workgroupId=demoWorkgroups[0].id;
+  demoWorkgroups[0].memberCount=1;
+}
+
 const viewSettings: TableViewSettings = {
   activeColumnName:null, activeOnlyByDefault:false, visibleColumns:columns.map(column=>column.name), historyRelations:[]
 };
@@ -249,6 +254,29 @@ export const tutorialPreviewApi: HttpInterceptorFn = request => {
     dataBufferDays:3, modificationBufferDays:3, choices:[{locationName:'Warszawa',timeZoneId:'Europe/Warsaw'}]
   });
   if (path.endsWith('/auth/session-policy')) return respond({idleMinutes:10,requireOtp:false});
+  const memberExport=path.match(/\/admin\/workgroups\/([^/]+)\/members$/);
+  if(memberExport){
+    if(!isDemoAdmin||hiddenAtStart.includes('reports'))return forbidden();
+    const group=demoWorkgroups.find(item=>item.id===memberExport[1]);
+    if(!group)return respond({headers:[],rows:[],total:0});
+    const labels:Record<string,string>={
+      firstName:'Imię',lastName:'Nazwisko',department:'Dział',position:'Stanowisko',group:'Grupa pracownicza'
+    };
+    const keys=(request.params.get('columns')?.split(',')??Object.keys(labels))
+      .filter(key=>Object.hasOwn(labels,key));
+    const headers=keys.map(key=>labels[key]);
+    const rows=employees.filter(employee=>employee.workgroupId===group.id).map(employee=>{
+      const fields:Record<string,string>={firstName:employee.firstName,lastName:employee.lastName,
+        department:employee.department,position:employee.position,group:group.name};
+      return keys.map(key=>fields[key]);
+    });
+    if(request.params.get('download')==='true'){
+      const csv=[headers,...rows].map(row=>row.map(cell=>'"'+cell.replaceAll('"','""')+'"').join(',')).join('\r\n');
+      return respond(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
+    }
+    return respond({headers,rows,total:rows.length});
+  }
+
   if (path.endsWith('/admin/workgroups')) return respond(demoWorkgroups);
   if (path.endsWith('/admin/employees')) return respond(employees);
   if (path.endsWith('/admin/audit')) return respond({items:[],total:0});

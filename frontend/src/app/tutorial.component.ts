@@ -139,6 +139,10 @@ const lessons: Lesson[] = [
     ['Ustaw widoczne moduły','Użyj przełączników obok nazw modułów. Kontakt z administratorem ma własny przełącznik na tej samej liście.','Widoczność modułów → Zapisz grupę'],
     ['Przypisz grupę użytkownikowi','W katalogu otwórz użytkownika i wybierz grupę w kroku „Dane użytkownika”. W kolejnych krokach przydziel mu tabele i uprawnienia indywidualnie.','Użytkownicy → Otwórz użytkownika → Grupa pracownicza',{view:'employee-directory'}]
   ]},
+  { title:'Eksport członków grupy', module:'reports', admin:true, steps:[
+    ['Wybierz grupę','W „Eksport danych” wybierz „Członkowie grupy”, a następnie wskaż grupę na liście. Podgląd pokazuje aktywne konta.','Eksport danych → Członkowie grupy'],
+    ['Skonfiguruj i pobierz listę','Rozwiń „Ustawienia zaawansowane”, aby wybrać kolumny lub ukryć podgląd. Przycisk „Pobierz CSV” zapisuje listę w wybranym układzie.','Ustawienia zaawansowane → Pobierz CSV']
+  ]},
   { title:'Moduły i komunikacja', admin:true, steps:[
     ['Ustaw widoczność modułu','W panelu „Moduły i komunikacja” użyj przełącznika po prawej stronie danego wiersza. Wyłączony moduł znika z obszaru pracy. Zmiana widoczności nie modyfikuje uprawnień kont.','Ustawienia → Moduły i komunikacja'],
     ['Sprawdź opis i konfigurację','Najedź na ikonę „i” przy nazwie albo przejdź do niej klawiszem Tab. Jeśli włączony moduł ma dodatkowe opcje, rozwiń jego konfigurację.','Informacje → Konfiguracja'],
@@ -231,7 +235,7 @@ export class TutorialComponent {
   private topicGroup(lesson: Lesson) {
     if (['Przeglądanie i kopiowanie','Edycja rekordów','Archiwizacja rekordów','Powiadomienia','Widok, aktywne rekordy i historia','Konto i wygląd','Kontakt z administratorem'].includes(lesson.title))
       return 'Codzienna praca';
-    if (['Wyszukiwanie i eksport CSV','Raport PDF krok po kroku','Łączenie tabel w raporcie','Archiwum dokumentów','Eksport dziennika zdarzeń'].includes(lesson.title))
+    if (['Wyszukiwanie i eksport CSV','Raport PDF krok po kroku','Eksport członków grupy','Łączenie tabel w raporcie','Archiwum dokumentów','Eksport dziennika zdarzeń'].includes(lesson.title))
       return 'Raporty i dokumenty';
     return 'Administracja i konfiguracja';
   }
@@ -264,6 +268,7 @@ export class TutorialComponent {
     if (topic==='Przeglądanie i kopiowanie'&&this.currentIndex===0&&!this.hiddenModules.includes('dashboard')) return 'dashboard';
     if (topic==='Konto i wygląd') return this.currentIndex===1?'account-display':'account';
     if (topic==='Grupy pracownicze') return 'workgroups';
+    if (topic==='Eksport członków grupy') return 'group-export';
     if (topic==='Moduły i komunikacja') return 'modules';
     if (topic==='Kontakt z administratorem'||topic==='Obsługa rozmów') return 'support';
     if (topic==='Użytkownicy i dostępy') return 'employees';

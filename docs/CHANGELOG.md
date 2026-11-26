@@ -2,6 +2,8 @@
 
 ## 1.5.1
 
+- Dodano eksport aktywnych członków grupy z wyborem kolumn i opcjonalnym podglądem. Zmniejszono szerokość i odstępy panelu grup.
+
 - Dodano grupy pracownicze z widocznością modułów oraz filtrami zgłoszeń i powiadomień. Grupę przypisuje się w profilu użytkownika, z indywidualnym dostępem do tabel i czynności.
 
 - Dodano osobny kafelek do archiwizacji i przywracania całych tabel oraz ćwiczenie w samouczku.
