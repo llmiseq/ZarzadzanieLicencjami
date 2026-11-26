@@ -249,7 +249,7 @@
       <section *ngIf="workspaceMode==='settings-home'&&isAdmin" class="settings-hub">
         <div class="settings-hub-toolbar" *ngIf="settingsCategory!=='overview'"><button type="button" class="btn btn-outline-secondary" (click)="showSettingsHome()">← Wszystkie ustawienia</button><span>Ustawienia / {{settingsCategory==='general'?'Ogólne':settingsCategory==='data'?'Dane i przechowywanie':settingsCategory==='workflow'?'Praca i automatyzacja':settingsCategory==='workgroups'?'Grupy pracownicze':settingsCategory==='contact'?'Moduły i komunikacja':'Kopie zapasowe'}}</span></div>
         <div *ngIf="settingsCategory==='overview'" class="workspace-choice settings-choice"><button type="button" class="settings-category settings-general" (click)="openSettingsCategory('general')"><span>⚙</span><strong>Ogólne</strong><small>Strefa czasowa i dane prezentowane w raportach</small><i>Przejdź do panelu ›</i></button><button type="button" class="settings-category settings-data" (click)="openSettingsCategory('data')"><span>▤</span><strong>Dane i przechowywanie</strong><small>Retencja danych oraz odzyskiwanie usunięć i zmian</small><i>2 panele ›</i></button><button type="button" class="settings-category settings-workflow" (click)="openSettingsCategory('workflow')"><span>☷</span><strong>Praca i automatyzacja</strong><small>Pola archiwizacji, widoki tabel oraz powiadomienia</small><i>3 panele ›</i></button><button type="button" class="settings-category settings-backups" (click)="openSettingsCategory('backups')"><span>▧</span><strong>Kopie zapasowe</strong><small>Przeglądanie, harmonogram i przechowywanie kopii</small><i>3 panele ›</i></button><button type="button" class="settings-category settings-workflow" (click)="openSettingsCategory('contact')"><span>✉</span><strong>Moduły i komunikacja</strong><small>Dostępność funkcji w przestrzeni roboczej</small><i>Otwórz panel ›</i></button><button type="button" class="settings-category settings-data" (click)="openSettingsCategory('workgroups')"><span>♙</span><strong>Grupy pracownicze</strong><small>Widoczność modułów dla zespołów</small><i>Otwórz panel ›</i></button></div>
-        <zl-workgroups *ngIf="settingsCategory==='workgroups'" (openEmployees)="showEmployees('users')"></zl-workgroups>
+        <zl-workgroups *ngIf="settingsCategory==='workgroups'" [tables]="tables" (openEmployees)="showEmployees('users')"></zl-workgroups>
         <div *ngIf="settingsCategory==='general'" class="settings-subpanels"><button type="button" (click)="openSessionPolicy()"><span>◷</span><strong>Bezpieczeństwo sesji</strong><small>Automatyczne wylogowanie po bezczynności</small></button><button type="button" (click)="showGeneralSettings()"><span>⚙</span><strong>Ustawienia ogólne</strong><small>Miejscowość oraz strefa czasowa raportów</small><b>Otwórz panel ›</b></button></div>
         <div *ngIf="settingsCategory==='data'" class="settings-subpanels"><button *ngIf="moduleEnabled('archive')" type="button" (click)="showRetentionSettings()"><span>⌛</span><strong>Retencja danych</strong><small>Okres przechowywania danych tabel, dokumentów i logów</small><b>Otwórz panel ›</b></button><button *ngIf="moduleEnabled('buffer')" type="button" (click)="showBufferConfiguration()"><span>↶</span><strong>Bufor danych</strong><small>Okres odzyskiwania usuniętych rekordów i cofania zmian</small><b>Otwórz panel ›</b></button></div>
         <div *ngIf="settingsCategory==='workflow'" class="settings-subpanels"><button type="button" (click)="showArchiveManagement()"><span>▤</span><strong>Pola archiwizacji</strong><small>Wybór pól starego i nowego rekordu oraz wartości automatyczne</small><b>Otwórz panel ›</b></button><button type="button" (click)="showViewSettings()"><span>☷</span><strong>Wyświetlanie i historia</strong><small>Widoczne kolumny, aktywne rekordy i powiązania historii</small><b>Otwórz panel ›</b></button><button *ngIf="moduleEnabled('notifications')" type="button" (click)="showNotificationSettings()"><span>◷</span><strong>Powiadomienia</strong><small>Własne reguły dla dowolnych tabel i wartości</small><b>Otwórz panel ›</b></button></div>
@@ -602,11 +602,23 @@
           </div>
           <div class="employee-profile-description">
             <label for="employee-workgroup">Grupa pracownicza</label>
-            <select id="employee-workgroup" class="form-select" name="workgroupId" [(ngModel)]="employeeDraft.workgroupId">
+            <select id="employee-workgroup" class="form-select" name="workgroupId" [ngModel]="employeeDraft.workgroupId??null" (ngModelChange)="selectEmployeeWorkgroup($event)">
               <option [ngValue]="null">Bez grupy</option>
               <option *ngFor="let group of employeeWorkgroups" [ngValue]="group.id">{{group.name}}</option>
             </select>
-            <small>Grupa ustala widoczność modułów. Dostęp do tabel i czynności wybierzesz w kolejnych krokach.</small>
+            <small>Grupa ustala widoczność modułów. Dostęp do tabel, kolumn i funkcji możesz zmienić w kolejnych krokach.</small>
+            <div *ngIf="employeeGroupTemplate" class="employee-group-template">
+              <ng-container *ngIf="employeeTemplateApplied; else loadGroupTemplate">
+                <small role="status">Wczytano ustawienia grupy. Sprawdź dostęp w podsumowaniu lub dostosuj go w kolejnych krokach.</small>
+                <button *ngIf="!editingEmployeeId" type="button" class="btn btn-sm btn-outline-primary"
+                  [disabled]="employeeAccountBusy" (click)="reviewNewEmployee()">Przejdź do podsumowania</button>
+              </ng-container>
+              <ng-template #loadGroupTemplate>
+                <small>Wczytanie szablonu zastąpi tabele, kolumny i uprawnienia w tym formularzu.</small>
+                <button type="button" class="btn btn-sm btn-outline-primary"
+                  [disabled]="employeeAccountBusy" (click)="loadEmployeeGroupTemplate()">Wczytaj uprawnienia z grupy</button>
+              </ng-template>
+            </div>
           </div>
         </div>
       </form>

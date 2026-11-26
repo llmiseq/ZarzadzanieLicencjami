@@ -7,8 +7,8 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 | POST | `/auth/login` | Logowanie, aktywacja konta lub odzyskiwanie hasła | Publiczny, limit prób |
 | GET | `/auth/password-reset-request/status` | Dostępność próśb o reset hasła | Publiczny |
 | POST | `/auth/password-reset-request` | Prośba o reset hasła, bez ujawniania czy konto istnieje | Publiczny, limit IP i raz na 24 godziny dla konta |
-| GET/POST | `/admin/workgroups` | Lista grup z liczbą aktywnych członków lub utworzenie grupy z ustawieniami widoczności | Admin |
-| PUT | `/admin/workgroups/{id}` | Zapis nazwy, opisu i widoczności modułów. Przypisanie grupy odbywa się przez zapis użytkownika | Admin |
+| GET/POST | `/admin/workgroups` | Lista grup z liczbą aktywnych członków lub utworzenie grupy z ustawieniami widoczności i szablonem dostępów | Admin |
+| PUT | `/admin/workgroups/{id}` | Zapis nazwy, opisu, widoczności modułów i szablonu dostępów. Przypisanie grupy odbywa się przez zapis użytkownika | Admin |
 | GET | `/admin/workgroups/{id}/members` | Podgląd aktywnych członków grupy do 25 wierszy lub plik CSV po podaniu `download=true`. Parametr `columns` wybiera pola spośród `firstName,lastName,department,position,group` | Admin |
 | GET | `/support/status` | Stan kontaktu, próśb i archiwum kont oraz lista ukrytych modułów | Zalogowany |
 | GET/PUT | `/support/settings` | Odczyt i zmiana przełączników modułów, limitu kont, tematów i retencji rozmów | Admin |
@@ -172,4 +172,4 @@ Przy przesyłaniu kopii obowiązuje także limit rozmiaru żądania proxy. Do od
 
 Widoki przeglądania i eksportu są preferencjami przeglądarki, a nie danymi serwera. Klucz zawiera rolę, identyfikator użytkownika i tabelę, dlatego zapisane widoki pozostają indywidualne i nie wymagają zmian API ani migracji bazy.
 
-Pole `workgroupId` w żądaniu tworzenia lub edycji użytkownika ustawia jego grupę. Wartość `null` oznacza brak grupy. Tabele, kolumny i uprawnienia użytkownika są przekazywane osobno.
+Pole `workgroupId` w żądaniu tworzenia lub edycji użytkownika ustawia jego grupę. Wartość `null` oznacza brak grupy. Tabele, kolumny i uprawnienia użytkownika są przekazywane osobno. Administrator może zapisać w grupie opcjonalne `accessTemplate` z listami `tableIds` i `permissions`. Dwie puste listy oznaczają szablon bez dostępów, a `null` wyłącza szablon. Odczyt listy grup zwraca wyłącznie aktywne tabele w szablonie. Kreator przekazuje końcowe wybory wraz z danymi konta.

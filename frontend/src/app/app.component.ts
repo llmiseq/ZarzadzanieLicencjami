@@ -1,3 +1,4 @@
+import { DEFAULT_EMPLOYEE_PERMISSIONS, PERMISSION_GROUPS } from './employee-permissions';
 import { WorkgroupsComponent } from './workgroups.component';
 import { WORKSPACE_MODULES } from './workspace-modules';
 import { ActivityDay, AuditItem, buildActivityDays } from './audit-activity';
@@ -18,7 +19,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AccountHandoff, ApiService, AuthSession, OtpEnrollment, PasswordResetRequest, SessionDeadlines, TableBackupFile, TableBackupSettings } from './api.service';
-import { ArchivedTable, Column, Employee, ManagedTable, PageResult, QueryFilter, TableViewSettings, HistoryRelation, HistoryGroupResult, HistoryItemResult } from './models';
+import { ArchivedTable, Column, Employee, ManagedTable, PageResult, QueryFilter, TableViewSettings, HistoryRelation, HistoryGroupResult, HistoryItemResult, Workgroup, WorkgroupAccessTemplate } from './models';
 import { columnIdentifier, inputTypeFor, makeConfirmationCode, pageCount } from './helpers';
 
 const NEW_COLUMN = ():Column => ({name:'',dataType:'VARCHAR',isPrimaryKey:false,isAutoIncrement:false,isNullable:true,isUnique:false,defaultValue:null});
@@ -30,15 +31,6 @@ const DATA_TYPES = [
   { value:'DECIMAL', label:'Liczba stałoprzecinkowa' }, { value:'DOUBLE PRECISION', label:'Liczba zmiennoprzecinkowa' },
   { value:'BOOLEAN', label:'Tak / Nie' }, { value:'DATE', label:'Data' },
   { value:'TIMESTAMP', label:'Data i godzina' }, { value:'TIME', label:'Godzina' }, { value:'UUID', label:'Identyfikator UUID' }
-];
-type PermissionGroup={label:string;description:string;keys:[string,string][]};
-const PERMISSION_GROUPS:PermissionGroup[]=[
-  {label:'Rekordy',description:'Wybierz dozwolone czynności na rekordach przypisanych tabel.',keys:[['records.create','Dodawanie rekordów'],['records.edit','Edycja rekordów'],['records.archive','Archiwizacja rekordów'],['records.delete','Usuwanie rekordów'],['records.restore','Przywracanie z bufora'],['records.history','Historia zmian rekordu']]},
-  {label:'Struktura tabel',description:'Wybierz, które zmiany kolumn może wykonać użytkownik w przypisanych tabelach.',keys:[['tables.columns.add','Dodawanie kolumn'],['tables.columns.delete','Usuwanie kolumn'],['tables.columns.reorder','Zmiana kolejności kolumn'],['tables.columns.rename','Zmiana nazw kolumn'],['tables.columns.type','Zmiana typów danych'],['tables.columns.properties','Zmiana właściwości kolumn']]},
-  {label:'Eksport danych',description:'Wybierz dozwolone sposoby pobierania danych.',keys:[['export.csv','Szybki CSV'],['export.pdf','Raport PDF'],['export.expert','Raport łączący tabele']]},
-  {label:'Archiwum',description:'Podgląd dokumentu nie daje prawa do pobrania pliku.',keys:[['archive.documents.preview','Podgląd dokumentów'],['archive.documents.download','Podgląd i pobieranie dokumentów'],['archive.logs','Dziennik zdarzeń']]},
-  {label:'Kopie zapasowe',description:'Uprawnienia są rozdzielone: podgląd danych, pobieranie i odtwarzanie plików.',keys:[['backups.preview','Podgląd zawartości kopii'],['backups.download','Pobieranie pliku kopii'],['backups.restore.upload','Odtwarzanie z pliku komputera'],['backups.restore.saved','Odtwarzanie zapisanej kopii']]},
-  {label:'Powiadomienia',description:'Pokaż rekordy spełniające skonfigurowane reguły dla tabel.',keys:[['notifications.view','Podgląd powiadomień']]}
 ];
 type RecordAttachment={id:string;fileName:string;contentType:string;length:number;createdAt:string;resourceUrl:string|null};
 type ResourceListItem={id:string|null;fileName:string;resourceUrl:string|null;length:number};
@@ -1285,7 +1277,56 @@ export class AppComponent implements OnInit, OnDestroy {
   removeRow(row:Record<string,unknown>){const key=this.keyColumn();if(!this.selected||!key||!confirm('Przenieść rekord do bufora odzyskiwania? Administrator może go przywrócić przez okres ustawiony w Ustawieniach → Bufor danych.'))return;if(!confirm('Potwierdź usunięcie. Po upływie okresu buforowania kopia zostanie automatycznie usunięta.'))return;this.api.deleteRow(this.selected.id,row[key.name]).subscribe({next:()=>{this.modal='';this.reviewRecord=null;this.ok('Rekord przeniesiono do bufora odzyskiwania.');this.loadRows();},error:e=>this.fail(e)});}
   openResourceValue(value:unknown){if(typeof value==='string'&&/^https:\/\//i.test(value))window.open(value,'_blank','noopener,noreferrer');}
   exportCsv(){if(!this.selected)return;this.api.export(this.selected.id,this.search,this.sort,this.descending,this.effectiveFilters(),this.filterLogic,this.viewSettings.activeOnlyByDefault&&!this.showOnlyActive).subscribe({next:blob=>{const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download=this.selected!.name+'.csv';anchor.click();URL.revokeObjectURL(url);this.ok('Eksport CSV został pobrany.');},error:e=>this.fail(e)});}
-  employeeWorkgroups:{id:string;name:string}[]=[];
+  employeeWorkgroups:Workgroup[]=[];
+  private employeeAccessSeed:WorkgroupAccessTemplate|null=null;
+  private employeeAccessSeedGroupId:string|null=null;
+
+  get employeeGroupTemplate(){
+    return this.employeeWorkgroups.find(group=>group.id===this.employeeDraft.workgroupId)?.accessTemplate ?? null;
+  }
+
+  get employeeTemplateApplied(){
+    return !!this.employeeGroupTemplate&&this.employeeAccessSeedGroupId===this.employeeDraft.workgroupId;
+  }
+
+  private get employeeMatchesAccessSeed(){
+    const seed=this.employeeAccessSeed;
+    const selected=this.employeeDraft.tableIds??[];
+    const permissions=this.employeePermissionIds;
+    return !!seed&&selected.length===seed.tableIds.length&&seed.tableIds.every(id=>selected.includes(id))
+      &&permissions.length===seed.permissions.length&&seed.permissions.every(id=>permissions.includes(id))
+      &&Object.keys(this.employeeColumnDraft).length===0;
+  }
+
+  selectEmployeeWorkgroup(id:string|null){
+    this.employeeDraft.workgroupId=id;
+    // Zmiana wyboru w nowym koncie podmienia tylko nienaruszony punkt wyjścia.
+    // Pierwszą ręczną zmianę administrator może zachować lub jawnie wczytać nowy szablon.
+    if(!this.editingEmployeeId&&this.employeeMatchesAccessSeed)
+      this.setEmployeeAccessSeed(this.employeeGroupTemplate);
+  }
+
+  loadEmployeeGroupTemplate(){
+    const template=this.employeeGroupTemplate;
+    if(template)this.setEmployeeAccessSeed(template);
+  }
+
+  private setEmployeeAccessSeed(template:WorkgroupAccessTemplate|null){
+    const tableIds=template?.tableIds.filter(id=>this.tables.some(table=>table.id===id))??[];
+    const permissions=template?.permissions??DEFAULT_EMPLOYEE_PERMISSIONS;
+    this.employeeAccessSeedGroupId=template ? this.employeeDraft.workgroupId??null : null;
+    this.employeeAccessSeed={tableIds:[...tableIds],permissions:[...permissions]};
+    this.employeeDraft.tableIds=tableIds;
+    this.employeeDraft.permissionsJson=JSON.stringify(permissions);
+    // Szablon zaczyna od pełnego zestawu kolumn. W dalszych krokach można go zawęzić.
+    this.employeeColumnDraft={};
+  }
+
+  reviewNewEmployee(){
+    if(this.editingEmployeeId||this.employeeAccountBusy||!this.validateEmployeeProfile())return;
+    this.openEmployeeStep(this.employeeSteps.length-1);
+  }
+
   employeeWorkgroupName(id?:string|null){
     if(!id)return 'Bez grupy';
     return this.employeeWorkgroups.find(group=>group.id===id)?.name
@@ -1348,6 +1389,10 @@ export class AppComponent implements OnInit, OnDestroy {
     const index=this.employeeStepIndex+direction;
     if(index<0||index>=this.employeeSteps.length)return;
     if(direction===1&&this.employeePanel==='profile'&&!this.validateEmployeeProfile())return;
+    this.openEmployeeStep(index);
+  }
+
+  private openEmployeeStep(index:number){
     this.employeeStepIndex=index;
     this.employeeConfirmationInput='';
     this.employeeChanges=this.employeePanel==='review'?this.collectEmployeeChanges():[];
@@ -1360,14 +1405,15 @@ export class AppComponent implements OnInit, OnDestroy {
     this.closeAttachmentPreview();
     this.editingEmployeeId=null;
     this.employeeEditBaseline=null;
-    this.employeeColumnDraft={};
-    this.employeeDraft={firstName:'',lastName:'',department:'',position:'',description:'',extraFields:'{}',workgroupId:null,
-      permissionsJson:'["records.edit","records.archive"]',tableIds:[]};
+    this.employeeDraft={firstName:'',lastName:'',department:'',position:'',description:'',extraFields:'{}',workgroupId:null};
+    this.setEmployeeAccessSeed(null);
     this.openEmployeeEditor();
   }
 
   editEmployee(employee:Employee){
     this.editingEmployeeId=employee.id;
+    this.employeeAccessSeed=null;
+    this.employeeAccessSeedGroupId=null;
     this.employeeColumnDraft={};
     for(const grant of employee.grants||[]){
       if(!grant.columnsJson)continue;

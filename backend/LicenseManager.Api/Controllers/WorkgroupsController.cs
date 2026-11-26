@@ -9,7 +9,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LicenseManager.Api.Controllers;
 
-public sealed record WorkgroupInput(string Name, string? Description, string[] HiddenModules, bool SupportEnabled);
+public sealed record WorkgroupAccessTemplate(Guid[] TableIds, string[] Permissions);
+public sealed record WorkgroupInput(string Name, string? Description, string[] HiddenModules, bool SupportEnabled,
+    WorkgroupAccessTemplate? AccessTemplate = null);
 
 [ApiController, Authorize(Roles = "Admin"), Route("api/admin/workgroups")]
 public sealed class WorkgroupsController(AppDbContext db, AuditService audit) : ControllerBase
@@ -26,7 +28,19 @@ public sealed class WorkgroupsController(AppDbContext db, AuditService audit) : 
             .GroupBy(employee => employee.WorkgroupId!.Value)
             .Select(group => new { Id = group.Key, Count = group.Count() })
             .ToDictionaryAsync(group => group.Id, group => group.Count, ct);
-        return Ok(groups.Select(group => Dto(group, memberCounts.GetValueOrDefault(group.Id))));
+        var templates = groups.Where(group => group.AccessTemplateJson is not null).ToDictionary(group => group.Id,
+            group => JsonSerializer.Deserialize<WorkgroupAccessTemplate>(group.AccessTemplateJson!)!);
+        var tableIds = templates.Values.SelectMany(template => template.TableIds).Distinct().ToArray();
+        var activeIds = (await ActiveTemplateTableIds(tableIds, ct)).ToHashSet();
+
+        // Archiwizacja nie kasuje ustawień grupy. Kreator dostaje tylko tabele dostępne w danej chwili.
+        return Ok(groups.Select(group =>
+        {
+            var template = templates.GetValueOrDefault(group.Id);
+            if (template is not null)
+                template = template with { TableIds = template.TableIds.Where(activeIds.Contains).ToArray() };
+            return Dto(group, memberCounts.GetValueOrDefault(group.Id), template);
+        }));
     }
 
     // The preview and CSV use the same field allowlist. Account data and secrets never enter the export.
@@ -102,6 +116,23 @@ public sealed class WorkgroupsController(AppDbContext db, AuditService audit) : 
         if (await db.Workgroups.AnyAsync(group => group.Name == name && group.Id != id, ct))
             return Conflict(new { message = "Istnieje już grupa o tej nazwie." });
 
+        var template = input.AccessTemplate;
+        if (template is not null)
+        {
+            if (template.TableIds is null || template.Permissions is null)
+                return BadRequest(new { message = "Szablon wymaga listy tabel i uprawnień." });
+
+            var tableIds = template.TableIds.Distinct().ToArray();
+            if ((await ActiveTemplateTableIds(tableIds, ct)).Count != tableIds.Length)
+                return BadRequest(new { message = "Jedna z tabel szablonu jest niedostępna. Otwórz grupę ponownie i sprawdź listę tabel." });
+
+            var permissions = AdminController.CleanPermissions(template.Permissions);
+            if (permissions.Count != template.Permissions.Distinct(StringComparer.Ordinal).Count())
+                return BadRequest(new { message = "Szablon zawiera nieznane uprawnienie." });
+
+            template = new WorkgroupAccessTemplate(tableIds, permissions.ToArray());
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var group = id is { } groupId
             ? await db.Workgroups.SingleOrDefaultAsync(item => item.Id == groupId, ct)
@@ -115,6 +146,7 @@ public sealed class WorkgroupsController(AppDbContext db, AuditService audit) : 
         group.Description = description;
         group.HiddenModulesJson = hiddenModules;
         group.SupportEnabled = input.SupportEnabled;
+        group.AccessTemplateJson = template is null ? null : JsonSerializer.Serialize(template);
         if (id is null) db.Workgroups.Add(group);
 
         var members = db.Employees.Where(employee => !employee.IsArchived && employee.WorkgroupId == group.Id);
@@ -124,14 +156,19 @@ public sealed class WorkgroupsController(AppDbContext db, AuditService audit) : 
                 .ExecuteUpdateAsync(update => update.SetProperty(account => account.SessionVersion, Guid.NewGuid()), ct);
 
         await audit.WriteAsync(id is null ? "WORKGROUP_CREATE" : "WORKGROUP_UPDATE", null,
-            new { group.Id, group.Name, input.HiddenModules, input.SupportEnabled }, ct);
+            new { group.Id, group.Name, input.HiddenModules, input.SupportEnabled, accessTemplate = template }, ct);
         var memberCount = await members.CountAsync(ct);
         await transaction.CommitAsync(ct);
-        return Ok(Dto(group, memberCount));
+        return Ok(Dto(group, memberCount, template));
     }
 
-    private static object Dto(Workgroup group, int memberCount) => new {
+    private Task<List<Guid>> ActiveTemplateTableIds(Guid[] tableIds, CancellationToken ct) =>
+        tableIds.Length == 0 ? Task.FromResult(new List<Guid>()) :
+            db.ManagedTables.Where(table => table.ArchivedAt == null && tableIds.Contains(table.Id))
+                .Select(table => table.Id).ToListAsync(ct);
+
+    private static object Dto(Workgroup group, int memberCount, WorkgroupAccessTemplate? accessTemplate) => new {
         group.Id, group.Name, group.Description, group.SupportEnabled, memberCount,
-        hiddenModules = JsonSerializer.Deserialize<string[]>(group.HiddenModulesJson)
+        hiddenModules = JsonSerializer.Deserialize<string[]>(group.HiddenModulesJson), accessTemplate
     };
 }

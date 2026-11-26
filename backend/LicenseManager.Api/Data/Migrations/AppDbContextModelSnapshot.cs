@@ -29,6 +29,7 @@ namespace LicenseManager.Api.Data.Migrations
                     b.Property<string>("Description").IsRequired().HasMaxLength(300).HasColumnType("character varying(300)");
                     b.Property<string>("PermissionsJson").IsRequired().HasColumnType("text");
                     b.Property<string>("HiddenModulesJson").IsRequired().HasColumnType("text");
+                    b.Property<string>("AccessTemplateJson").HasColumnType("text");
                     b.Property<bool>("SupportEnabled").HasColumnType("boolean");
                     b.Property<string>("SupportTopicsJson").HasColumnType("text");
                     b.HasKey("Id");

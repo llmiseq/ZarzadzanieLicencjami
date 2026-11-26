@@ -10,6 +10,8 @@ public sealed class Workgroup
     [MaxLength(300)] public string Description { get; set; } = "";
     // Kolumny i powiązania starszej wersji zachowujemy, ale odczyt dostępu ich nie używa.
     public string PermissionsJson { get; set; } = "[]";
+    // Szablon podpowiada dostęp w kreatorze. Autoryzacja korzysta z przydziałów użytkownika.
+    public string? AccessTemplateJson { get; set; }
     public string HiddenModulesJson { get; set; } = "[]";
     public string? SupportTopicsJson { get; set; }
     public bool SupportEnabled { get; set; } = true;

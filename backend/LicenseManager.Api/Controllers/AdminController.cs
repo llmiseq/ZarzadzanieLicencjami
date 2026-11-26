@@ -887,7 +887,7 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
 
     private static Guid? EmployeeIdFromActor(string? actor) => actor is { } value && value.StartsWith("employee:", StringComparison.Ordinal) && Guid.TryParse(value[9..], out var id) ? id : null;
 
-    private static List<string> CleanPermissions(IEnumerable<string>? permissions)
+    internal static List<string> CleanPermissions(IEnumerable<string>? permissions)
     {
         var allowed = new HashSet<string>(StringComparer.Ordinal) { "records.create", "records.edit", "records.archive", "records.delete", "records.restore", "records.history", "tables.structure", "tables.columns.add", "tables.columns.delete", "tables.columns.reorder", "tables.columns.rename", "tables.columns.type", "tables.columns.properties", "export.csv", "export.pdf", "export.expert", "archive.documents", "archive.documents.preview", "archive.documents.download", "archive.logs", "backups.preview", "backups.download", "backups.restore.upload", "backups.restore.saved", "notifications.view" };
         return (permissions ?? []).Where(allowed.Contains).Distinct(StringComparer.Ordinal).ToList();

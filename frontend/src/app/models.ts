@@ -9,3 +9,18 @@ export interface HistoryGroupResult { label: string; tableId: string; tableName:
 export interface HistoryItemResult { key: string; values: Record<string, unknown>; children: HistoryGroupResult[]; }
 export interface TableViewSettings { activeColumnName: string|null; activeOnlyByDefault: boolean; visibleColumns: string[]; historyRelations: HistoryRelation[]; personalVisibleColumns?: string[]|null; warning?: string|null; }
 export interface Employee { workgroupId?:string|null; workgroupName?:string|null; login?:string|null; otpEnabled?:boolean; isArchived?:boolean; archivedAt?:string|null; archivedBy?:string|null; id: string; firstName: string; lastName: string; department: string; position: string; description: string; extraFields: string; permissionsJson?: string; tableIds?: string[]; grants?: { managedTableId: string; columnsJson?: string | null }[]; }
+
+export interface WorkgroupAccessTemplate {
+  tableIds: string[];
+  permissions: string[];
+}
+
+export interface Workgroup {
+  id: string;
+  name: string;
+  description: string;
+  hiddenModules: string[];
+  supportEnabled: boolean;
+  memberCount: number;
+  accessTemplate: WorkgroupAccessTemplate | null;
+}

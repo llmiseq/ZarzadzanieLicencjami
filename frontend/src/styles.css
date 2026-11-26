@@ -1106,3 +1106,14 @@ body { font-size: 14px; line-height: 1.5; }
 .table-archive-panel .empty-small { margin: 0; padding: 16px; }
 
 .notice-group-filter { display: grid; gap: 5px; max-width: 20rem; margin-bottom: 12px; }
+
+.employee-group-template {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}

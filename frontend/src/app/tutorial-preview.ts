@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
-import type { Column, Employee, ManagedTable, TableViewSettings } from './models';
+import type { Column, Employee, ManagedTable, TableViewSettings, Workgroup } from './models';
 
 export const tutorialPreviewPath = '/tutorial-preview';
 const previewParams = new URLSearchParams(window.location.search);
@@ -52,11 +52,9 @@ const employees: Employee[] = [{
   department:'Serwis', position:'Specjalistka', description:'Konto w przykładowym katalogu.', extraFields:'{}',
   permissionsJson:'["records.edit","export.csv"]', grants:[{managedTableId:tableId}]
 }];
-type DemoWorkgroup = {
-  id:string; name:string; description:string; hiddenModules:string[]; supportEnabled:boolean; memberCount:number;
-};
-const demoWorkgroups:DemoWorkgroup[] = [{
-  id:'tutorial-group',name:'Serwis',description:'Przykładowa grupa',hiddenModules:[],supportEnabled:true,memberCount:0
+const demoWorkgroups:Workgroup[] = [{
+  id:'tutorial-group',name:'Serwis',description:'Przykładowa grupa',hiddenModules:[],supportEnabled:true,memberCount:0,
+  accessTemplate:{tableIds:hideTableDemo?[]:[tableId],permissions:['records.edit','export.csv']}
 }];
 if (isDemoAdmin&&tutorialPreviewView==='group-export') {
   employees[0].workgroupId=demoWorkgroups[0].id;
@@ -109,7 +107,7 @@ export const tutorialPreviewApi: HttpInterceptorFn = request => {
   if (request.method==='POST'&&path.endsWith('/auth/activity')) return respond(sessionDeadlines());
   if (request.method!=='GET') {
     if (isDemoAdmin&&(request.method==='POST'||request.method==='PUT')&&path.includes('/admin/workgroups')) {
-      const draft=request.body as Omit<DemoWorkgroup,'id'|'memberCount'>;
+      const draft=request.body as Omit<Workgroup,'id'|'memberCount'>;
       const id=request.method==='PUT'?path.split('/').at(-1)!:'tutorial-group-'+(demoWorkgroups.length+1);
       const group={...draft,id,memberCount:employees.filter(employee=>employee.workgroupId===id).length};
       const index=demoWorkgroups.findIndex(item=>item.id===group.id);
@@ -125,7 +123,7 @@ export const tutorialPreviewApi: HttpInterceptorFn = request => {
       Object.assign(employee,input,{
         workgroupName:demoWorkgroups.find(group=>group.id===input.workgroupId)?.name??null,
         permissionsJson:JSON.stringify(input.permissions),
-        grants:input.tableIds?.map(id=>({managedTableId:id,columnsJson:JSON.stringify(input.tableColumns[id]??null)}))??[]
+        grants:input.tableIds?.map(id=>({managedTableId:id,columnsJson:input.tableColumns[id] ? JSON.stringify(input.tableColumns[id]) : null}))??[]
       });
       for(const group of demoWorkgroups)group.memberCount=employees.filter(item=>item.workgroupId===group.id).length;
       return respond(null);
