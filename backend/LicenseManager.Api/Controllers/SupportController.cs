@@ -30,7 +30,15 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
     public async Task<IActionResult> Status(CancellationToken ct)
     {
         var settings = await GetSettings(ct);
-        return Ok(new { enabled = settings.SupportEnabled, hiddenModules = JsonSerializer.Deserialize<string[]>(settings.HiddenWorkspaceModulesJson), settings.PasswordResetRequestsEnabled, settings.EmployeeArchiveEnabled, topics = ReadTopics(settings.SupportTopicsJson).Where(topic => topic.Enabled) });
+        var group = await CurrentWorkgroup(ct);
+        var hiddenModules = JsonSerializer.Deserialize<string[]>(settings.HiddenWorkspaceModulesJson) ?? [];
+        var groupHidden = group is null ? [] : JsonSerializer.Deserialize<string[]>(group.HiddenModulesJson) ?? [];
+        return Ok(new {
+            enabled = settings.SupportEnabled && (group?.SupportEnabled ?? true),
+            hiddenModules = hiddenModules.Union(groupHidden, StringComparer.Ordinal),
+            settings.PasswordResetRequestsEnabled, settings.EmployeeArchiveEnabled, workgroup = group?.Name,
+            topics = TopicsFor(settings, group).Where(topic => topic.Enabled)
+        });
     }
 
     [HttpGet("settings"), Authorize(Roles = "Admin")]
@@ -72,11 +80,12 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
     }
 
     [HttpGet("tickets")]
-    public async Task<IActionResult> Tickets([FromQuery] string status = "all", [FromQuery] string sort = "updated", [FromQuery] string topic = "all", CancellationToken ct = default)
+    public async Task<IActionResult> Tickets([FromQuery] string status = "all", [FromQuery] string sort = "updated", [FromQuery] string topic = "all", [FromQuery] Guid? groupId = null, CancellationToken ct = default)
     {
         if (!await SupportIsEnabled(ct)) return NotFound();
         var query = db.SupportTickets.AsNoTracking();
         if (!IsAdmin) query = query.Where(ticket => ticket.CreatedByAccountId == CurrentAccountId);
+        else if (groupId.HasValue) query = query.Where(ticket => ticket.WorkgroupId == groupId);
         if (status is "open" or "in_progress" or "closed" or "rejected") query = query.Where(ticket => ticket.Status == status);
         else query = query.Where(ticket => status == "archived" ? ticket.Status == "archived" : ticket.Status != "archived");
         if (topic != "all") query = query.Where(ticket => ticket.Topic == topic);
@@ -97,13 +106,18 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
             .GroupBy(message => message.TicketId).Select(group => new { TicketId = group.Key, Latest = group.Max(message => message.CreatedAt) })
             .ToDictionaryAsync(item => item.TicketId, item => item.Latest, ct);
 
+        var groupIds = tickets.Where(ticket => ticket.WorkgroupId.HasValue).Select(ticket => ticket.WorkgroupId!.Value).Distinct().ToArray();
+        var groupNames = await db.Workgroups.AsNoTracking().Where(group => groupIds.Contains(group.Id))
+            .ToDictionaryAsync(group => group.Id, group => group.Name, ct);
+
         return Ok(tickets.Select(ticket =>
         {
             accounts.TryGetValue(ticket.CreatedByAccountId, out var account);
             employees.TryGetValue(account?.EmployeeId ?? Guid.Empty, out var employee);
             return new { ticket.Id, ticket.Subject, ticket.Status, ticket.IsFlagged, ticket.StateReason, ticket.CreatedAt, ticket.UpdatedAt,
                 ticket.CreatedByAccountId, createdBy = employee is null ? account?.Login ?? "Usunięte konto" : $"{employee.FirstName} {employee.LastName}".Trim(),
-                lastMessageAt = latestMessages.GetValueOrDefault(ticket.Id, ticket.CreatedAt), ticket.Topic };
+                lastMessageAt = latestMessages.GetValueOrDefault(ticket.Id, ticket.CreatedAt), ticket.Topic,
+                workgroup = ticket.WorkgroupId is { } workgroupId ? groupNames.GetValueOrDefault(workgroupId) : null };
         }));
     }
 
@@ -117,11 +131,12 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
             return BadRequest(new { message = "Podaj temat (3–160 znaków) i treść (do 10 000 znaków)." });
 
         var settings = await GetSettings(ct);
-        var topics = ReadTopics(settings.SupportTopicsJson);
+        var group = await CurrentWorkgroup(ct);
+        var topics = TopicsFor(settings, group);
         var topic = input.Topic?.Trim();
         if (topic is null || !topics.Any(item => item.Enabled && item.Name == topic)) return BadRequest(new { message = "Wybierz jeden z aktywnych tematów." });
         var now = DateTimeOffset.UtcNow;
-        var ticket = new SupportTicket { CreatedByAccountId = CurrentAccountId, Subject = subject, Topic = topic, CreatedAt = now, UpdatedAt = now };
+        var ticket = new SupportTicket { CreatedByAccountId = CurrentAccountId, WorkgroupId = group?.Id, Subject = subject, Topic = topic, CreatedAt = now, UpdatedAt = now };
         db.SupportTickets.Add(ticket);
         db.SupportMessages.Add(new SupportMessage { TicketId = ticket.Id, AuthorAccountId = CurrentAccountId, Body = body, CreatedAt = now });
         await audit.WriteAsync("SUPPORT_TICKET_CREATE", null, new { ticket.Id, ticket.Topic, subjectLength = subject.Length, messageLength = body.Length }, ct);
@@ -206,8 +221,26 @@ public sealed class SupportController(AppDbContext db, AuditService audit) : Con
         return Ok(new { enabled = settings.SupportEnabled, hiddenModules = JsonSerializer.Deserialize<string[]>(settings.HiddenWorkspaceModulesJson), settings.PasswordResetRequestsEnabled, settings.EmployeeArchiveEnabled, maxAccounts = settings.SupportMaxAccounts, archiveRetentionDays = settings.SupportArchiveRetentionDays, topics = ReadTopics(settings.SupportTopicsJson) });
     }
 
-    private async Task<bool> SupportIsEnabled(CancellationToken ct) =>
-        (await db.ApplicationSettings.AsNoTracking().SingleOrDefaultAsync(settings => settings.Id == 1, ct))?.SupportEnabled ?? true;
+    private async Task<bool> SupportIsEnabled(CancellationToken ct)
+    {
+        var enabled = await db.ApplicationSettings.AsNoTracking().Where(settings => settings.Id == 1)
+            .Select(settings => (bool?)settings.SupportEnabled).SingleOrDefaultAsync(ct);
+        return (enabled ?? true) && ((await CurrentWorkgroup(ct))?.SupportEnabled ?? true);
+    }
+
+    private Task<Workgroup?> CurrentWorkgroup(CancellationToken ct)
+    {
+        if (IsAdmin || !Guid.TryParse(User.FindFirstValue("employee_id"), out var employeeId))
+            return Task.FromResult<Workgroup?>(null);
+        return db.Workgroups.AsNoTracking().SingleOrDefaultAsync(group => db.Employees.Any(employee =>
+            employee.Id == employeeId && employee.WorkgroupId == group.Id), ct);
+    }
+
+    // Null inherits global topics. An empty group list intentionally prevents new conversations.
+    private static List<SupportTopicInput> TopicsFor(ApplicationSetting settings, Workgroup? group) =>
+        group?.SupportTopicsJson is { } json
+            ? JsonSerializer.Deserialize<List<SupportTopicInput>>(json) ?? []
+            : ReadTopics(settings.SupportTopicsJson);
 
     private static List<SupportTopicInput> ReadTopics(string json)
     {

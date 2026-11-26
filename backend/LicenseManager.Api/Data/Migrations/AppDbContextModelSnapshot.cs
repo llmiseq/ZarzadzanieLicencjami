@@ -22,6 +22,29 @@ namespace LicenseManager.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("LicenseManager.Api.Models.Workgroup", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(100).HasColumnType("character varying(100)");
+                    b.Property<string>("Description").IsRequired().HasMaxLength(300).HasColumnType("character varying(300)");
+                    b.Property<string>("PermissionsJson").IsRequired().HasColumnType("text");
+                    b.Property<string>("HiddenModulesJson").IsRequired().HasColumnType("text");
+                    b.Property<bool>("SupportEnabled").HasColumnType("boolean");
+                    b.Property<string>("SupportTopicsJson").HasColumnType("text");
+                    b.HasKey("Id");
+                    b.HasIndex("Name").IsUnique();
+                    b.ToTable("_zl_workgroups", (string)null);
+                });
+
+            modelBuilder.Entity("LicenseManager.Api.Models.WorkgroupTable", b =>
+                {
+                    b.Property<Guid>("WorkgroupId").HasColumnType("uuid");
+                    b.Property<Guid>("ManagedTableId").HasColumnType("uuid");
+                    b.HasKey("WorkgroupId", "ManagedTableId");
+                    b.HasIndex("ManagedTableId");
+                    b.ToTable("_zl_workgroup_tables", (string)null);
+                });
+
             modelBuilder.Entity("LicenseManager.Api.Models.AuditEvent", b =>
                 {
                     b.Property<long>("Id")
@@ -322,6 +345,9 @@ namespace LicenseManager.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("ArchivedAt").HasColumnType("timestamp with time zone");
                     b.Property<string>("ArchivedBy").HasMaxLength(80).HasColumnType("character varying(80)");
 
+                    b.Property<Guid?>("WorkgroupId").HasColumnType("uuid");
+                    b.HasIndex("WorkgroupId");
+
                     b.HasKey("Id");
 
                     b.ToTable("_lm_employees", (string)null);
@@ -506,6 +532,9 @@ namespace LicenseManager.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("ArchivedAt").HasColumnType("timestamp with time zone");
                     b.Property<string>("Subject").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
                     b.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
+                    b.Property<Guid?>("WorkgroupId").HasColumnType("uuid");
+                    b.HasIndex("WorkgroupId");
+
                     b.HasKey("Id");
                     b.HasIndex("CreatedByAccountId", "UpdatedAt");
                     b.ToTable("_zl_support_tickets", (string)null);
@@ -534,6 +563,18 @@ namespace LicenseManager.Api.Data.Migrations
                     b.HasOne("LicenseManager.Api.Models.Account", null).WithMany().HasForeignKey("AuthorAccountId").OnDelete(DeleteBehavior.Cascade).IsRequired();
                     b.HasOne("LicenseManager.Api.Models.SupportTicket", null).WithMany().HasForeignKey("TicketId").OnDelete(DeleteBehavior.Cascade).IsRequired();
                 });
+            modelBuilder.Entity("LicenseManager.Api.Models.WorkgroupTable", b =>
+                {
+                    b.HasOne("LicenseManager.Api.Models.Workgroup", null).WithMany("Tables").HasForeignKey("WorkgroupId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                    b.HasOne("LicenseManager.Api.Models.ManagedTable", null).WithMany().HasForeignKey("ManagedTableId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                });
+
+            modelBuilder.Entity("LicenseManager.Api.Models.Workgroup", b => b.Navigation("Tables"));
+            modelBuilder.Entity("LicenseManager.Api.Models.Employee", b =>
+                b.HasOne("LicenseManager.Api.Models.Workgroup", null).WithMany().HasForeignKey("WorkgroupId").OnDelete(DeleteBehavior.Restrict));
+            modelBuilder.Entity("LicenseManager.Api.Models.SupportTicket", b =>
+                b.HasOne("LicenseManager.Api.Models.Workgroup", null).WithMany().HasForeignKey("WorkgroupId").OnDelete(DeleteBehavior.Restrict));
+
 #pragma warning restore 612, 618
         }
     }

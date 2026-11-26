@@ -142,9 +142,8 @@ public sealed class TablesController(DynamicTableService tables, AuditService au
             foreach (var relation in result.HistoryRelations)
             {
                 if (allowedSource is not null && (!allowedSource.Contains(relation.SourceColumnName) || relation.ConditionColumnName is { } condition && !allowedSource.Contains(condition))) continue;
-                var targetGrant = await db.TableGrants.AsNoTracking().SingleOrDefaultAsync(grant => grant.EmployeeId == employeeId && grant.ManagedTableId == relation.TargetTableId, ct);
-                if (targetGrant is null) continue;
-                if (!string.IsNullOrWhiteSpace(targetGrant.ColumnsJson) && !(JsonSerializer.Deserialize<string[]>(targetGrant.ColumnsJson) ?? []).Contains(relation.TargetColumnName, StringComparer.Ordinal)) continue;
+                var targetColumns = await tables.GetAllowedColumnsAsync(relation.TargetTableId, employeeId, false, ct);
+                if (targetColumns is not null && !targetColumns.Contains(relation.TargetColumnName)) continue;
                 safeRelations.Add(relation);
             }
             result = result with { VisibleColumns = visible, HistoryRelations = safeRelations, PersonalVisibleColumns = personalVisible };

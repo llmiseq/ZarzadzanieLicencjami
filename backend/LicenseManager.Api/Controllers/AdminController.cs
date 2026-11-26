@@ -38,7 +38,7 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         if (!isAdmin)
         {
             if (EmployeeId is not { } employeeId) return Forbid();
-            var tableIds = db.TableGrants.Where(grant => grant.EmployeeId == employeeId).Select(grant => grant.ManagedTableId);
+            var tableIds = tables.ActiveTablesFor(employeeId).Select(table => table.Id);
             query = query.Where(item => tableIds.Contains(item.ManagedTableId));
         }
         var snapshots = await query.OrderByDescending(item => item.CreatedAt).Take(500).Select(item => new { item.Id, item.ManagedTableId, item.TableName, item.RecordKey, item.Operation, item.CreatedAt, item.ExpiresAt, ValuesJson = isAdmin ? item.ValuesJson : null }).ToListAsync(ct);
@@ -368,10 +368,12 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         var logins = await db.Accounts.AsNoTracking().Where(account => account.EmployeeId.HasValue)
             .Select(account => new { account.EmployeeId, account.Login, OtpEnabled = account.OtpProtectedKey != null && account.LastOtpStep >= 0 })
             .ToDictionaryAsync(item => item.EmployeeId!.Value, ct);
+        var groups = await db.Workgroups.AsNoTracking().ToDictionaryAsync(group => group.Id, group => group.Name, ct);
         return Ok(employees.Select(employee => new
         {
             employee.Id, employee.FirstName, employee.LastName, employee.Department, employee.Position,
-            employee.Description, employee.ExtraFields, employee.PermissionsJson, employee.Grants,
+            employee.Description, employee.ExtraFields, employee.PermissionsJson, employee.WorkgroupId, employee.Grants,
+            workgroupName = employee.WorkgroupId is { } groupId ? groups.GetValueOrDefault(groupId) : null,
             login = logins.GetValueOrDefault(employee.Id)?.Login,
             otpEnabled = logins.GetValueOrDefault(employee.Id)?.OtpEnabled ?? false
         }));
@@ -387,16 +389,19 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
             .Select(account => new { account.EmployeeId, account.Login })
             .ToDictionaryAsync(item => item.EmployeeId!.Value, item => item.Login, ct);
         return Ok(employees.Select(employee => new { employee.Id, employee.FirstName, employee.LastName, employee.Department,
-            employee.Position, employee.Description, employee.ExtraFields, employee.PermissionsJson, employee.Grants,
+            employee.Position, employee.Description, employee.ExtraFields, employee.PermissionsJson, employee.WorkgroupId, employee.Grants,
             employee.ArchivedAt, employee.ArchivedBy, login = logins.GetValueOrDefault(employee.Id) }));
     }
 
     [HttpGet("password-reset-requests"), Authorize(Roles = "Admin")]
-    public async Task<IActionResult> PasswordResetRequests(CancellationToken ct)
+    public async Task<IActionResult> PasswordResetRequests(CancellationToken ct, [FromQuery] Guid? groupId = null)
     {
         if (await db.ApplicationSettings.AnyAsync(settings => settings.Id == 1 && !settings.PasswordResetRequestsEnabled, ct)) return Ok(Array.Empty<object>());
-        var requests = await db.PasswordResetRequests.AsNoTracking()
-            .Where(request => request.ResolvedAt == null)
+        var query = db.PasswordResetRequests.AsNoTracking().Where(request => request.ResolvedAt == null);
+        if (groupId.HasValue)
+            query = query.Where(request => db.Accounts.Any(account => account.Id == request.AccountId &&
+                db.Employees.Any(employee => employee.Id == account.EmployeeId && employee.WorkgroupId == groupId)));
+        var requests = await query
             .OrderByDescending(request => request.CreatedAt)
             .Take(100)
             .ToListAsync(ct);
@@ -603,8 +608,7 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         RequireAdmin();
         var person = await db.Employees.Include(employee => employee.Grants).AsNoTracking().SingleOrDefaultAsync(employee => employee.Id == employeeId, ct);
         if (person is null) return NotFound(new { message = "Nie znaleziono pracownika z tego zdarzenia." });
-        var grantedIds = person.Grants.Select(grant => grant.ManagedTableId).ToHashSet();
-        var grantedTables = await db.ManagedTables.Include(table => table.Columns).Where(table => table.ArchivedAt == null && grantedIds.Contains(table.Id)).OrderBy(table => table.Name).ToListAsync(ct);
+        var grantedTables = await tables.ActiveTablesFor(person.Id).Include(table => table.Columns).OrderBy(table => table.Name).ToListAsync(ct);
         var visible = new List<object>();
         foreach (var table in grantedTables)
         {
@@ -629,9 +633,7 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
             var columns = table.Columns.Where(column => allowedNames.Contains(column.Name)).OrderBy(column => column.Position).Select(column => column.Name).ToList();
             visible.Add(new { tableId = table.Id, tableName = table.Name, total = result.Total, columns, rows = result.Items.Select(row => row.Where(pair => allowedNames.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value)).ToList() });
         }
-        string[] permissions;
-        try { permissions = System.Text.Json.JsonSerializer.Deserialize<string[]>(person.PermissionsJson) ?? []; }
-        catch (System.Text.Json.JsonException) { permissions = []; }
+        var permissions = await access.CurrentForEmployeeAsync(person.Id, ct);
         await audit.WriteAsync("ACCESS_SIMULATION", null, new { employeeId, tableCount = visible.Count }, ct);
         return Ok(new { employee = $"{person.FirstName} {person.LastName}".Trim(), employeeId, department = person.Department, permissions, note = "Pokazano bieżące uprawnienia, domyślne filtry i przykładowe dane. Historia dawnych przydziałów nie jest wersjonowana.", tables = visible });
     }

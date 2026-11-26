@@ -1,3 +1,4 @@
+import { WorkgroupsComponent } from './workgroups.component';
 import { WORKSPACE_MODULES } from './workspace-modules';
 import { ActivityDay, AuditItem, buildActivityDays } from './audit-activity';
 import { appPreferences, isTutorialPreview, sendTutorialAction, tutorialPreviewView } from './tutorial-preview';
@@ -66,7 +67,7 @@ const EMPLOYEE_STEPS=[
   {id:'permissions',label:'Uprawnienia'},
   {id:'review',label:'Podsumowanie'}
 ] as const;
-@Component({ selector:'zl-root', standalone:true, imports:[CommonModule,FormsModule,ReportsComponent,GeneralSettingsComponent,AdminArchiveComponent,TutorialComponent,NotificationsComponent,ChangeBufferComponent,BackupComponent,SupportComponent], templateUrl:'./app.component.html' })
+@Component({ selector:'zl-root', standalone:true, imports:[CommonModule,FormsModule,ReportsComponent,GeneralSettingsComponent,AdminArchiveComponent,TutorialComponent,NotificationsComponent,ChangeBufferComponent,BackupComponent,SupportComponent,WorkgroupsComponent], templateUrl:'./app.component.html' })
 /** Main workspace shell: coordinates the selected table, current view, dialogs and dashboard state. */
 export class AppComponent implements OnInit, OnDestroy {
   private api=inject(ApiService); tables:ManagedTable[]=[]; selected:ManagedTable|null=null; data:PageResult|null=null; page=1; pageSize=25; search=''; sort=''; descending=false; filters:QueryFilter[]=[];
@@ -598,6 +599,7 @@ export class AppComponent implements OnInit, OnDestroy {
       case 'edit': this.showBrowse(); this.recordEditMode=this.canAccess('records.edit'); break;
       case 'account': this.openAccount(); break;
       case 'account-display': this.openAccount('display'); break;
+      case 'workgroups': this.showSettingsHome(); this.openSettingsCategory('workgroups'); break;
       case 'modules': this.showSettingsHome(); this.openSettingsCategory('contact'); break;
       case 'support': this.workspaceMode='support'; break;
       case 'employees': this.showEmployees(); break;
@@ -906,7 +908,7 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
-  settingsCategory:'overview'|'general'|'data'|'workflow'|'backups'|'contact'='overview';
+  settingsCategory:'overview'|'general'|'data'|'workflow'|'backups'|'contact'|'workgroups'='overview';
   showSettingsHome(){this.settingsCategory='overview';this.workspaceMode='settings-home';this.refreshModuleSettings();}
   refreshModuleSettings(){
     this.api.supportStatus().subscribe({next:value=>{
@@ -930,7 +932,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if(key==='buffer')this.showBufferConfiguration();
     if(key==='archive')this.showRetentionSettings();
   }
-  openSettingsCategory(category:'general'|'data'|'workflow'|'backups'|'contact'){this.settingsCategory=category;}
+  openSettingsCategory(category:'general'|'data'|'workflow'|'backups'|'contact'|'workgroups'){this.settingsCategory=category;}
   loadViewSettingsDraft(id:string){this.viewSettingsTableId=id;const table=this.tables.find(item=>item.id===id);this.viewSettingsDraft={activeColumnName:null,activeOnlyByDefault:false,visibleColumns:table?.columns.map(column=>column.name)||[],historyRelations:[]};this.api.viewSettings(id).subscribe({next:settings=>{if(this.viewSettingsTableId!==id)return;this.viewSettingsDraft=structuredClone(settings);this.viewSettingsDirty=false;},error:e=>this.fail(e)});}
   changeViewSettingsTable(id:string){if(id===this.viewSettingsTableId)return;if(this.viewSettingsDirty&&!confirm('Masz niezapisane zmiany ustawień tej tabeli. Zmienić tabelę i odrzucić te zmiany?'))return;this.loadViewSettingsDraft(id);}
   get viewSettingsTable(){return this.tables.find(table=>table.id===this.viewSettingsTableId)||null;}

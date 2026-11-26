@@ -134,6 +134,12 @@ const lessons: Lesson[] = [
     ['Zarchiwizuj konto','Pomarańczowa akcja przenosi konto do archiwum i blokuje logowanie. Przywrócisz je w „Zarządzanie → Archiwum → Użytkownicy”.','Zarządzaj użytkownikami → Archiwizuj',{module:'employee-archive'}],
     ['Usuń konto','Wybierz „Usuń użytkownika” i sprawdź nazwę w potwierdzeniu. Usunięcie konta i jego powiązanych danych jest trwałe.','Zarządzaj użytkownikami → Usuń użytkownika']
   ]},
+  { title:'Grupy pracownicze', admin:true, steps:[
+    ['Utwórz grupę','W „Zarządzanie → Ustawienia → Grupy pracownicze” wybierz „Dodaj grupę”. Podaj nazwę, na przykład L1 albo Serwis.','Ustawienia → Grupy pracownicze'],
+    ['Wybierz tabele i akcje','Zaznacz tabele widoczne dla członków oraz dozwolone akcje, na przykład edycję, archiwizację rekordów albo eksport. Tę samą tabelę możesz udostępnić kilku grupom.','Przypisane tabele → Uprawnienia członków'],
+    ['Dostosuj moduły i kontakt','Rozwiń widoczność modułów, aby na przykład wyłączyć bufor. W ustawieniach kontaktu możesz wyłączyć zgłoszenia albo zmienić dostępne tematy.','Widoczność modułów → Kontakt z administratorem'],
+    ['Przypisz członków','Zaznacz pracowników i zapisz grupę. Konto korzysta z jednej grupy. Po przeniesieniu użytkownik loguje się ponownie i otrzymuje ustawienia nowej grupy.','Członkowie grupy → Zapisz grupę']
+  ]},
   { title:'Moduły i komunikacja', admin:true, steps:[
     ['Ustaw widoczność modułu','W panelu „Moduły i komunikacja” użyj przełącznika po prawej stronie danego wiersza. Wyłączony moduł znika z obszaru pracy. Zmiana widoczności nie modyfikuje uprawnień kont.','Ustawienia → Moduły i komunikacja'],
     ['Sprawdź opis i konfigurację','Najedź na ikonę „i” przy nazwie albo przejdź do niej klawiszem Tab. Jeśli włączony moduł ma dodatkowe opcje, rozwiń jego konfigurację.','Informacje → Konfiguracja'],
@@ -258,6 +264,7 @@ export class TutorialComponent {
     const topic=lesson.title;
     if (topic==='Przeglądanie i kopiowanie'&&this.currentIndex===0&&!this.hiddenModules.includes('dashboard')) return 'dashboard';
     if (topic==='Konto i wygląd') return this.currentIndex===1?'account-display':'account';
+    if (topic==='Grupy pracownicze') return 'workgroups';
     if (topic==='Moduły i komunikacja') return 'modules';
     if (topic==='Kontakt z administratorem'||topic==='Obsługa rozmów') return 'support';
     if (topic==='Użytkownicy i dostępy') return 'employees';

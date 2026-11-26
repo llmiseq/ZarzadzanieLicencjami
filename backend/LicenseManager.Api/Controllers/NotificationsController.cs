@@ -229,10 +229,16 @@ public sealed class NotificationsController(AppDbContext db, DynamicTableService
     }
 
     [HttpGet]
-    public async Task<IActionResult> Current(CancellationToken ct)
+    public async Task<IActionResult> Current(CancellationToken ct, [FromQuery] Guid? groupId = null)
     {
         if (!await access.HasAsync(User, "notifications.view", ct)) return Forbid();
         var allowedTables = await tables.ListAsync(EmployeeId, IsAdmin, ct);
+        if (IsAdmin && groupId.HasValue)
+        {
+            var groupTables = await db.WorkgroupTables.AsNoTracking().Where(link => link.WorkgroupId == groupId)
+                .Select(link => link.ManagedTableId).ToListAsync(ct);
+            allowedTables = allowedTables.Where(table => groupTables.Contains(table.Id)).ToList();
+        }
         if (!IsAdmin && EmployeeId is null) return Ok(Array.Empty<object>());
         var allowedIds = allowedTables.Select(table => table.Id).ToHashSet();
         var rules = await db.NotificationRules.AsNoTracking().Where(rule => rule.Enabled && allowedIds.Contains(rule.ManagedTableId)).ToListAsync(ct);

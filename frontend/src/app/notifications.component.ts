@@ -17,6 +17,12 @@ interface PasswordResetRequestNotice { id:string; login:string; createdAt:string
 @Component({selector:'zl-notifications',standalone:true,imports:[CommonModule,FormsModule],template:`
 <section class="notice-board">
  <header><div><span class="eyebrow">POWIADOMIENIA</span><h2>{{mode==='settings'?'Reguły powiadomień':'Powiadomienia'}}</h2><p>{{mode==='settings'?'Twórz własne powiadomienia dla tabel, łącząc terminy z dodatkowymi warunkami.':'Aktywne powiadomienia według skonfigurowanych reguł.'}}</p></div><button class="btn btn-outline-secondary" (click)="refresh()">Odśwież</button></header>
+ <label *ngIf="mode==='list'&&isAdmin&&workgroups.length" class="notice-group-filter">Grupa pracownicza
+  <select class="form-select" [(ngModel)]="groupFilter" (ngModelChange)="refresh()">
+   <option value="">Wszystkie grupy</option>
+   <option *ngFor="let group of workgroups" [value]="group.id">{{group.name}}</option>
+  </select>
+ </label>
  <section *ngIf="mode==='settings'&&isAdmin" class="reset-request-config"><div><strong>Prośby użytkowników o reset hasła</strong><p>Powiadomienia są widoczne administratorom w tej zakładce.</p></div><label>Kolor powiadomień<input type="color" [(ngModel)]="passwordResetNoticeColor" (ngModelChange)="passwordResetNoticeDirty=true"></label><button type="button" class="btn btn-sm btn-outline-primary" (click)="savePasswordResetNoticeColor()" [disabled]="!passwordResetNoticeDirty||passwordResetNoticeBusy">{{passwordResetNoticeBusy?'Zapisywanie…':'Zapisz kolor'}}</button><span aria-live="polite">{{passwordResetNoticeMessage}}</span></section>
  <div *ngIf="mode==='settings'&&isAdmin" class="notice-rule-builder">
   <div class="notice-new-rule"><label>Tabela dla nowej reguły<select class="form-select" [(ngModel)]="newTableId" (ngModelChange)="newDateColumn='' "><option value="">Wybierz tabelę</option><option *ngFor="let table of sortedTables" [value]="table.id">{{table.name}}</option></select></label><label>Data (opcjonalnie)<select class="form-select" [(ngModel)]="newDateColumn" [disabled]="!newTableId"><option value="">Reguła oparta na warunku</option><option *ngFor="let column of dateColumns(newTableId)" [value]="column.name">{{column.name}} · {{column.dataType==='DATE'?'Data':'Data i godzina'}}</option></select></label><button type="button" class="btn btn-primary" (click)="addRule()" [disabled]="!newTableId">＋ Dodaj regułę</button></div>
@@ -84,7 +90,17 @@ export class NotificationsComponent implements OnChanges {
  readonly interactionTemplates:InteractionRule[]=[{id:null,category:'activity',operation:'READ',label:'Duży odczyt danych',minimumOccurrences:1,minimumRecords:500,windowMinutes:60,color:'#e3a048',icon:'bell',enabled:true},{id:null,category:'activity',operation:'SEARCH',label:'Wzmożone wyszukiwanie',minimumOccurrences:30,minimumRecords:1000,windowMinutes:15,color:'#0d6efd',icon:'search',enabled:true},{id:null,category:'activity',operation:'EXPORT',label:'Seria eksportów danych',minimumOccurrences:3,minimumRecords:500,windowMinutes:60,color:'#7952b3',icon:'package',enabled:true},{id:null,category:'data',operation:'ROW_UPDATE',label:'Wiele modyfikacji rekordów',minimumOccurrences:25,minimumRecords:25,windowMinutes:15,color:'#e64980',icon:'settings',enabled:true},{id:null,category:'data',operation:'ROW_DELETE',label:'Seria usunięć rekordów',minimumOccurrences:3,minimumRecords:3,windowMinutes:60,color:'#dc3545',icon:'warning',enabled:true},{id:null,category:'security',operation:'EMPLOYEE_ACCESS_CHANGE',label:'Zmiana uprawnień użytkownika',minimumOccurrences:1,minimumRecords:1,windowMinutes:60,color:'#7952b3',icon:'shield',enabled:true},{id:null,category:'security',operation:'ACCESS_DENIED',label:'Powtarzające się odmowy dostępu',minimumOccurrences:5,minimumRecords:5,windowMinutes:15,color:'#dc3545',icon:'shield',enabled:true}];
  get sortModeDescription(){return this.sortMode==='algorithm'?'Najpierw najbliższe terminy, potem niższe wartości i odpowiedzi „Nie”.':this.sortMode==='priorities'?'Najpierw najwyższy priorytet reguły (1); przy remisie decydują terminy i wartości.':'Powiadomienia zachowują kolejność zwróconą przez tabele.';}
  readonly conditionOperators:{value:ConditionOperator;label:string}[]=[{value:'eq',label:'równa się'},{value:'neq',label:'nie równa się'},{value:'gt',label:'większe niż'},{value:'gte',label:'większe lub równe'},{value:'lt',label:'mniejsze niż'},{value:'lte',label:'mniejsze lub równe'},{value:'contains',label:'zawiera tekst'},{value:'isEmpty',label:'jest puste'},{value:'isNotEmpty',label:'jest wypełnione'}];
- ngOnChanges(changes:SimpleChanges){if(changes['tables']){this.sortedTableCache=[...this.tables].sort((a,b)=>a.name.localeCompare(b.name,'pl'));this.rebuildRuleGroups();if(this.mode==='settings'&&!this.newTableId&&this.sortedTableCache.length){const table=this.sortedTableCache[0];this.newTableId=table.id;this.newDateColumn=this.dateColumns(table.id)[0]?.name||'';}}if(changes['mode']||changes['isAdmin'])this.refresh();}
+ workgroups:{id:string;name:string}[]=[];
+ groupFilter='';
+ private feedRevision=0;
+
+ private loadWorkgroups(){
+  if(this.mode==='list'&&this.isAdmin)
+   this.http.get<{id:string;name:string}[]>(environment.apiUrl+'/admin/workgroups')
+    .subscribe({next:groups=>this.workgroups=groups,error:()=>{this.workgroups=[];}});
+ }
+
+ ngOnChanges(changes:SimpleChanges){if(changes['tables']){this.sortedTableCache=[...this.tables].sort((a,b)=>a.name.localeCompare(b.name,'pl'));this.rebuildRuleGroups();if(this.mode==='settings'&&!this.newTableId&&this.sortedTableCache.length){const table=this.sortedTableCache[0];this.newTableId=table.id;this.newDateColumn=this.dateColumns(table.id)[0]?.name||'';}}if(changes['mode']||changes['isAdmin']){this.loadWorkgroups();this.refresh();}}
  private sortedTableCache:ManagedTable[]=[];
  get sortedTables(){return this.sortedTableCache;}
  private ruleGroups:{tableId:string;tableName:string;rules:Rule[]}[]=[]; editingRule:Rule|null=null;
@@ -100,7 +116,30 @@ export class NotificationsComponent implements OnChanges {
  conditionType(rule:Rule,condition:Condition){return this.tables.find(table=>table.id===rule.tableId)?.columns.find(column=>column.name===condition.columnName)?.dataType||'';}
  operatorsFor(rule:Rule,condition:Condition){const type=this.conditionType(rule,condition);const textual=['VARCHAR','TEXT'].includes(type);const comparable=['INTEGER','BIGINT','DECIMAL','NUMERIC','DOUBLE PRECISION','DATE','TIME','TIMESTAMP'].includes(type);return this.conditionOperators.filter(operator=>['eq','neq','isEmpty','isNotEmpty'].includes(operator.value)||textual&&operator.value==='contains'||comparable&&['gt','gte','lt','lte'].includes(operator.value));}
  needsValue(operator:ConditionOperator){return !['isEmpty','isNotEmpty'].includes(operator);}
- refresh(){this.error='';this.loading=true;if(this.mode==='settings'&&this.isAdmin){this.http.get<Rule[]>(this.url+'/rules').subscribe({next:rules=>{this.rules=rules.map(rule=>({...rule,conditions:rule.conditions||[],levels:this.normalizeLevels(rule),criticalColor:rule.criticalColor||'#dc3545',warningColor:rule.warningColor||'#e3a048',icon:rule.icon||'bell',priority:rule.priority||3}));this.rebuildRuleGroups();this.dirty=false;this.loading=false;},error:e=>this.failed(e)});this.http.get<{sortMode:'algorithm'|'priorities'|'none'}>(this.url+'/settings').subscribe({next:value=>{this.sortMode=value.sortMode||'algorithm';this.sortModeDirty=false;},error:e=>this.failed(e)});this.http.get<InteractionRule[]>(this.url+'/interaction-rules').subscribe({next:value=>{this.interactionRules=value;this.interactionDirty=false;},error:e=>this.failed(e)});this.loadPasswordResetNoticeColor();}else {this.http.get<Notice[]>(this.url).subscribe({next:notices=>{this.notices=notices;this.loading=false;},error:e=>this.failed(e)});this.interactionNotices=[];this.passwordResetRequests=[];if(this.isAdmin){this.http.get<InteractionNotice[]>(this.url+'/interactions').subscribe({next:value=>this.interactionNotices=value,error:e=>this.failed(e)});this.http.get<PasswordResetRequestNotice[]>(environment.apiUrl+'/admin/password-reset-requests').subscribe({next:value=>this.passwordResetRequests=value,error:e=>this.failed(e)});this.loadPasswordResetNoticeColor();}}}
+ refresh(){this.error='';this.loading=true;if(this.mode==='settings'&&this.isAdmin){this.http.get<Rule[]>(this.url+'/rules').subscribe({next:rules=>{this.rules=rules.map(rule=>({...rule,conditions:rule.conditions||[],levels:this.normalizeLevels(rule),criticalColor:rule.criticalColor||'#dc3545',warningColor:rule.warningColor||'#e3a048',icon:rule.icon||'bell',priority:rule.priority||3}));this.rebuildRuleGroups();this.dirty=false;this.loading=false;},error:e=>this.failed(e)});this.http.get<{sortMode:'algorithm'|'priorities'|'none'}>(this.url+'/settings').subscribe({next:value=>{this.sortMode=value.sortMode||'algorithm';this.sortModeDirty=false;},error:e=>this.failed(e)});this.http.get<InteractionRule[]>(this.url+'/interaction-rules').subscribe({next:value=>{this.interactionRules=value;this.interactionDirty=false;},error:e=>this.failed(e)});this.loadPasswordResetNoticeColor();}else this.refreshFeed();}
+
+ private refreshFeed(){
+  const revision=++this.feedRevision;
+  const params:Record<string,string>=this.isAdmin&&this.groupFilter?{groupId:this.groupFilter}:{};
+  this.notices=[];
+  this.interactionNotices=[];
+  this.passwordResetRequests=[];
+  this.http.get<Notice[]>(this.url,{params}).subscribe({
+   next:notices=>{if(revision===this.feedRevision){this.notices=notices;this.loading=false;}},
+   error:error=>{if(revision===this.feedRevision)this.failed(error);}
+  });
+  if(!this.isAdmin)return;
+  if(!this.groupFilter)this.http.get<InteractionNotice[]>(this.url+'/interactions').subscribe({
+   next:value=>{if(revision===this.feedRevision)this.interactionNotices=value;},
+   error:error=>{if(revision===this.feedRevision)this.failed(error);}
+  });
+  this.http.get<PasswordResetRequestNotice[]>(environment.apiUrl+'/admin/password-reset-requests',{params}).subscribe({
+   next:value=>{if(revision===this.feedRevision)this.passwordResetRequests=value;},
+   error:error=>{if(revision===this.feedRevision)this.failed(error);}
+  });
+  this.loadPasswordResetNoticeColor();
+ }
+
  private loadPasswordResetNoticeColor(){this.http.get<{color:string}>(this.url+'/password-reset-requests/settings').subscribe({next:value=>{this.passwordResetNoticeColor=value.color||'#d83b4b';this.passwordResetNoticeDirty=false;},error:e=>this.failed(e)});}
  savePasswordResetNoticeColor(){if(this.passwordResetNoticeBusy||!/^#[0-9a-fA-F]{6}$/.test(this.passwordResetNoticeColor))return;this.passwordResetNoticeBusy=true;this.passwordResetNoticeMessage='';this.http.put(this.url+'/password-reset-requests/settings',{color:this.passwordResetNoticeColor}).subscribe({next:()=>{this.passwordResetNoticeBusy=false;this.passwordResetNoticeDirty=false;this.passwordResetNoticeMessage='Zapisano kolor.';},error:error=>{this.passwordResetNoticeBusy=false;this.passwordResetNoticeMessage=error?.error?.message||'Nie udało się zapisać koloru.';}});}
  normalizeLevels(rule:Partial<Rule>):Level[]{if(rule.levels?.length)return rule.levels.map(level=>({...level}));const legacy=[{label:'Wymaga szybkiej reakcji',color:rule.criticalColor||'#dc3545',lessThanDays:rule.criticalDays??30},{label:'Zaplanować działanie',color:rule.warningColor||'#e3a048',lessThanDays:rule.warningDays??90}];return rule.dateColumnName?legacy:[{...legacy[1],lessThanDays:null}];}

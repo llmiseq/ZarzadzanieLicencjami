@@ -17,7 +17,7 @@ interface SupportSettings {
  employeeArchiveEnabled:boolean;
  topics:Topic[];
 }
-interface Ticket { id:string; subject:string; topic:string|null; status:TicketStatus; stateReason:string|null; isFlagged:boolean; createdAt:string; updatedAt:string; createdByAccountId:string; createdBy:string; lastMessageAt:string; }
+interface Ticket { id:string; workgroup?:string|null; subject:string; topic:string|null; status:TicketStatus; stateReason:string|null; isFlagged:boolean; createdAt:string; updatedAt:string; createdByAccountId:string; createdBy:string; lastMessageAt:string; }
 interface Message { id:string; body:string; createdAt:string; authorAccountId:string; author:string; isAdmin:boolean; }
 interface TicketDetail extends Ticket { messages:Message[]; }
 
@@ -83,8 +83,14 @@ interface TicketDetail extends Ticket { messages:Message[]; }
   <div *ngIf="enabled" class="support-layout">
    <aside class="support-ticket-list">
     <div class="support-list-toolbar"><label *ngIf="initialStatus!=='archived'">Status<select class="form-select" [(ngModel)]="statusFilter" (ngModelChange)="loadTickets()"><option value="all">Poza archiwum</option><option value="open">Nowe</option><option value="in_progress">W trakcie</option><option value="closed">Zrobione</option><option value="rejected">Odrzucone</option><option value="archived">Archiwum</option></select></label><label>Sortuj<select class="form-select" [(ngModel)]="sortMode" (ngModelChange)="loadTickets()"><option value="updated">Ostatnia aktywność</option><option value="created">Najnowsze utworzone</option></select></label><label *ngIf="isAdmin">Temat<select class="form-select" [(ngModel)]="topicFilter" (ngModelChange)="loadTickets()"><option value="all">Wszystkie tematy</option><option *ngFor="let topic of activeTopics" [value]="topic.name">{{topic.name}}</option></select></label></div>
+    <label *ngIf="isAdmin&&workgroups.length">Grupa pracownicza
+      <select class="form-select" [(ngModel)]="groupFilter" (ngModelChange)="changeGroupFilter()">
+        <option value="">Wszystkie grupy</option>
+        <option *ngFor="let group of workgroups" [value]="group.id">{{group.name}}</option>
+      </select>
+    </label>
     <p *ngIf="loading" class="empty-small">Wczytuję zgłoszenia…</p>
-    <button *ngFor="let ticket of tickets" type="button" class="support-ticket-card" [class.selected]="selectedId===ticket.id" (click)="openTicket(ticket)"><span class="support-ticket-top"><strong>{{ticket.subject}}</strong><span *ngIf="ticket.isFlagged" class="support-flag" aria-label="Oflagowane">⚑</span></span><span>{{ticket.topic||'Bez tematu'}} · {{isAdmin?ticket.createdBy:statusLabel(ticket.status)}}</span><small>{{statusLabel(ticket.status)}} · {{ticket.updatedAt|date:'dd.MM.yyyy HH:mm'}}</small></button>
+    <button *ngFor="let ticket of tickets" type="button" class="support-ticket-card" [class.selected]="selectedId===ticket.id" (click)="openTicket(ticket)"><span class="support-ticket-top"><strong>{{ticket.subject}}</strong><span *ngIf="ticket.isFlagged" class="support-flag" aria-label="Oflagowane">⚑</span></span><span>{{ticket.topic||'Bez tematu'}} · {{isAdmin?ticket.createdBy:statusLabel(ticket.status)}}<ng-container *ngIf="isAdmin&&ticket.workgroup"> · {{ticket.workgroup}}</ng-container></span><small>{{statusLabel(ticket.status)}} · {{ticket.updatedAt|date:'dd.MM.yyyy HH:mm'}}</small></button>
     <p *ngIf="!loading&&!tickets.length" class="empty-small">Nie ma jeszcze zgłoszeń dla wybranego statusu.</p>
     <button *ngIf="!isAdmin" type="button" class="btn btn-primary support-new-button" (click)="startNewTicket()">＋ Nowe zgłoszenie</button>
    </aside>
@@ -118,12 +124,19 @@ export class SupportComponent implements OnChanges, OnDestroy {
  @Input() mode:'tickets'|'settings'='tickets'; @Input() isAdmin=false; @Input() initialStatus:'all'|'archived'='all'; @Output() openModuleSettings=new EventEmitter<string>(); @Output() settingsSaved=new EventEmitter<void>(); @Output() unreadCountChange=new EventEmitter<number>();
  private http=inject(HttpClient); private url=environment.apiUrl+'/support';
  readonly workspaceModules=WORKSPACE_MODULES;
+ workgroups:{id:string;name:string}[]=[];
+ groupFilter='';
  hiddenModules:string[]=[];
  enabled=true; settingsLoaded=false; maxAccounts:number|null=null; archiveRetentionDays=180; passwordResetRequestsEnabled=true; employeeArchiveEnabled=true; topics:Topic[]=[]; busy=false; loading=false; error=''; tickets:Ticket[]=[]; selected:TicketDetail|null=null; selectedId=''; creating=false; newSubject=''; newTopic=''; draftMessage=''; statusFilter='all'; topicFilter='all'; sortMode='updated'; pendingStatus:TicketStatus|null=null; stateReason=''; private refreshTimer:number|null=null; private pendingSettings:SupportSettings|null=null; private configSaving=false;
  get activeTopics(){return this.topics.filter(topic=>topic.enabled);}
- ngOnChanges(changes:SimpleChanges){if(changes['mode']||changes['isAdmin']||changes['initialStatus']){if(this.refreshTimer!==null)window.clearInterval(this.refreshTimer);if(this.mode==='settings'&&this.isAdmin)this.loadSettings();else{this.statusFilter=this.initialStatus;this.loadStatus();this.refreshUnreadCount();this.refreshTimer=window.setInterval(()=>{this.loadTickets();this.refreshUnreadCount();},15000);}}}
+ ngOnChanges(changes:SimpleChanges){if(changes['mode']||changes['isAdmin']||changes['initialStatus']){if(this.refreshTimer!==null)window.clearInterval(this.refreshTimer);if(this.mode==='settings'&&this.isAdmin)this.loadSettings();else{this.statusFilter=this.initialStatus;this.loadStatus();this.loadWorkgroups();this.refreshUnreadCount();this.refreshTimer=window.setInterval(()=>{this.loadTickets();this.refreshUnreadCount();},15000);}}}
  ngOnDestroy(){if(this.refreshTimer!==null)window.clearInterval(this.refreshTimer);}
  loadStatus(){this.http.get<{enabled:boolean;topics:Topic[]}>(this.url+'/status').subscribe({next:value=>{this.enabled=value.enabled;this.topics=value.topics; if(this.enabled||this.isAdmin)this.loadTickets();},error:error=>this.fail(error)});}
+ private loadWorkgroups(){
+  if(!this.isAdmin)return;
+  this.http.get<{id:string;name:string}[]>(environment.apiUrl+'/admin/workgroups')
+   .subscribe({next:groups=>this.workgroups=groups,error:()=>{this.workgroups=[];}});
+ }
  private refreshUnreadCount(){if(!this.isAdmin)return;this.http.get<{count:number}>(this.url+'/unread-count').subscribe({next:value=>this.unreadCountChange.emit(value.count),error:()=>{}});}
  loadSettings(){
   this.settingsLoaded=false;
@@ -176,7 +189,34 @@ export class SupportComponent implements OnChanges, OnDestroy {
  }
  addTopic(){if(this.topics.length>=30){this.error='Można dodać maksymalnie 30 tematów.';return;}this.topics=[...this.topics,{name:'Nowy temat',enabled:true}];this.saveSettings();}
  removeTopic(index:number){this.topics=this.topics.filter((_,i)=>i!==index);this.saveSettings();}
- loadTickets(){if(this.mode!=='tickets'||!this.enabled||this.loading)return;this.loading=true;this.error='';this.http.get<Ticket[]>(this.url+'/tickets',{params:{status:this.statusFilter,sort:this.sortMode,topic:this.topicFilter}}).subscribe({next:items=>{this.tickets=items;this.loading=false;if(this.selectedId){const current=items.find(item=>item.id===this.selectedId);if(current)this.refreshTicketDetail();else this.selected=null;}},error:error=>{this.loading=false;this.fail(error);}});}
+ changeGroupFilter(){
+  this.selectedId='';
+  this.selected=null;
+  this.tickets=[];
+  this.loadTickets();
+ }
+
+ loadTickets(){
+  if(this.mode!=='tickets'||!this.enabled||this.loading)return;
+  this.loading=true;
+  this.error='';
+  const group=this.groupFilter;
+  const params={status:this.statusFilter,sort:this.sortMode,topic:this.topicFilter,...(group?{groupId:group}:{})};
+  this.http.get<Ticket[]>(this.url+'/tickets',{params}).subscribe({
+   next:items=>{
+    this.loading=false;
+    if(group!==this.groupFilter){this.loadTickets();return;}
+    this.tickets=items;
+    if(this.selectedId&&items.some(item=>item.id===this.selectedId))this.refreshTicketDetail();
+    else this.selected=null;
+   },
+   error:error=>{
+    this.loading=false;
+    if(group!==this.groupFilter)this.loadTickets();
+    else this.fail(error);
+   }
+  });
+ }
  private refreshTicketDetail(){
   const id=this.selectedId;
   // Szczegóły uzupełniają pozycję listy, która zawiera też nazwę zgłaszającego.
@@ -187,7 +227,7 @@ export class SupportComponent implements OnChanges, OnDestroy {
    error:error=>{if(this.selectedId===id)this.fail(error);}
   });
  }
- openTicket(ticket:Ticket){this.creating=false;this.selectedId=ticket.id;this.http.get<TicketDetail>(`${this.url}/tickets/${ticket.id}`).subscribe({next:value=>this.selected={...ticket,...value},error:error=>this.fail(error)});}
+ openTicket(ticket:Ticket){this.creating=false;this.selectedId=ticket.id;this.http.get<TicketDetail>(`${this.url}/tickets/${ticket.id}`).subscribe({next:value=>{if(this.selectedId===ticket.id)this.selected={...ticket,...value};},error:error=>this.fail(error)});}
  startNewTicket(){this.selected=null;this.selectedId='';this.creating=true;this.newSubject='';this.newTopic=this.activeTopics[0]?.name||'';this.draftMessage='';this.error='';}
  createTicket(){if(this.busy||!this.newTopic||!this.newSubject.trim()||!this.draftMessage.trim())return;this.busy=true;this.error='';this.http.post<{id:string}>(this.url+'/tickets',{subject:this.newSubject,message:this.draftMessage,topic:this.newTopic}).subscribe({next:value=>{this.busy=false;this.creating=false;this.draftMessage='';this.selectedId=value.id;this.loadTickets();},error:error=>{this.busy=false;this.fail(error);}});}
  reply(){if(!this.selected||this.busy||!this.draftMessage.trim())return;this.busy=true;this.error='';this.http.post(`${this.url}/tickets/${this.selected.id}/messages`,{message:this.draftMessage}).subscribe({next:()=>{this.busy=false;this.draftMessage='';this.loadTickets();},error:error=>{this.busy=false;this.fail(error);}});}

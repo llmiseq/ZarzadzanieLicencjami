@@ -1104,3 +1104,5 @@ body { font-size: 14px; line-height: 1.5; }
 .table-archive-panel { display: grid; gap: 18px; }
 .table-archive-panel .table-management-item { flex-wrap: wrap; }
 .table-archive-panel .empty-small { margin: 0; padding: 16px; }
+
+.notice-group-filter { display: grid; gap: 5px; max-width: 20rem; margin-bottom: 12px; }

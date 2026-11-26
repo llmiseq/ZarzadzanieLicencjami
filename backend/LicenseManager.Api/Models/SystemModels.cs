@@ -51,6 +51,7 @@ public sealed class Employee
     public bool IsArchived { get; set; }
     public DateTimeOffset? ArchivedAt { get; set; }
     [MaxLength(80)] public string? ArchivedBy { get; set; }
+    public Guid? WorkgroupId { get; set; }
     public List<TableGrant> Grants { get; set; } = [];
 }
 
@@ -154,6 +155,7 @@ public sealed class SupportTicket
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid CreatedByAccountId { get; set; }
+    public Guid? WorkgroupId { get; set; }
     [MaxLength(160)] public required string Subject { get; set; }
     [MaxLength(80)] public string? Topic { get; set; }
     [MaxLength(500)] public string? StateReason { get; set; }

@@ -41,7 +41,7 @@ if (isDemoAdmin && tutorialPreviewView==='table-archive') {
     date:'2026-11-25T09:00:00Z'
   });
 }
-const hideTableDemo = !previewHasTables && tutorialPreviewView!=='table-archive';
+const hideTableDemo = !previewHasTables && tutorialPreviewView!=='table-archive' && tutorialPreviewView!=='workgroups';
 const rows: Record<string,unknown>[] = [
   {id:1,nazwa:'Licencja biurowa',numer:'LIC-014',wazna_do:'2027-03-15',czy_aktualne:true},
   {id:2,nazwa:'Licencja serwisowa',numer:'LIC-028',wazna_do:'2027-04-20',czy_aktualne:true},
@@ -51,6 +51,14 @@ const employees: Employee[] = [{
   id:'tutorial-employee', firstName:'Anna', lastName:'Nowak', login:'annanowak',
   department:'Serwis', position:'Specjalistka', description:'Konto w przykładowym katalogu.', extraFields:'{}',
   permissionsJson:'["records.edit","export.csv"]', grants:[{managedTableId:tableId}]
+}];
+type DemoWorkgroup = {
+  id:string; name:string; description:string; tableIds:string[]; hiddenModules:string[];
+  permissions:string[]; supportEnabled:boolean; topics:{name:string; enabled:boolean}[]|null;
+};
+const demoWorkgroups:DemoWorkgroup[] = [{
+  id:'tutorial-group',name:'Serwis',description:'Przykładowa grupa',tableIds:[tableId],hiddenModules:[],
+  permissions:['records.edit','records.archive'],supportEnabled:true,topics:null
 }];
 const viewSettings: TableViewSettings = {
   activeColumnName:null, activeOnlyByDefault:false, visibleColumns:columns.map(column=>column.name), historyRelations:[]
@@ -92,11 +100,23 @@ export const tutorialPreviewApi: HttpInterceptorFn = request => {
   const ticket=ticketRoute&&tickets.find(item=>item.id===ticketRoute[1]);
   const now=new Date().toISOString();
   const forbidden=()=>throwError(()=>new HttpErrorResponse({status:403,error:{message:'Ta funkcja jest niedostępna w ćwiczeniu.'}}));
-  if(!isDemoAdmin&&(path.includes('/admin/employees')||path.includes('/auth/employees')
+  if(!isDemoAdmin&&(path.includes('/admin/workgroups')||path.includes('/admin/employees')||path.includes('/auth/employees')
       ||path.includes('/admin/password-reset-requests')||path.endsWith('/support/settings')))return forbidden();
   if(!moduleSettings.enabled&&(path.endsWith('/support/tickets')||ticketRoute))return forbidden();
   if (request.method==='POST'&&path.endsWith('/auth/activity')) return respond(sessionDeadlines());
   if (request.method!=='GET') {
+    if (isDemoAdmin&&(request.method==='POST'||request.method==='PUT')&&path.includes('/admin/workgroups')) {
+      const {memberIds,...draft}=request.body as DemoWorkgroup & {memberIds:string[]};
+      const group={...draft,id:draft.id||'tutorial-group-'+(demoWorkgroups.length+1)};
+      const index=demoWorkgroups.findIndex(item=>item.id===group.id);
+      if(index===-1)demoWorkgroups.push(group);
+      else demoWorkgroups[index]=group;
+      for(const employee of employees){
+        if(memberIds.includes(employee.id))employee.workgroupId=group.id;
+        else if(employee.workgroupId===group.id)employee.workgroupId=null;
+      }
+      return respond(group);
+    }
     if (path.endsWith('/support/settings')&&request.method==='PUT'&&isDemoAdmin) {
       Object.assign(moduleSettings,request.body);
       // Ćwiczenie zapisuje własny stan, ale nie rozszerza widoczności względem konta otwierającego ramkę.
@@ -202,6 +222,7 @@ export const tutorialPreviewApi: HttpInterceptorFn = request => {
   if (path.endsWith('/support/tickets')) {
     const status=request.params.get('status')||'all';
     const topic=request.params.get('topic')||'all';
+    if(request.params.get('groupId'))return respond([]);
     return respond(tickets.filter(item=>(status==='all'?item.status!=='archived':item.status===status)
       &&(topic==='all'||item.topic===topic)));
   }
@@ -220,6 +241,7 @@ export const tutorialPreviewApi: HttpInterceptorFn = request => {
     dataBufferDays:3, modificationBufferDays:3, choices:[{locationName:'Warszawa',timeZoneId:'Europe/Warsaw'}]
   });
   if (path.endsWith('/auth/session-policy')) return respond({idleMinutes:10,requireOtp:false});
+  if (path.endsWith('/admin/workgroups')) return respond(demoWorkgroups);
   if (path.endsWith('/admin/employees')) return respond(employees);
   if (path.endsWith('/admin/audit')) return respond({items:[],total:0});
   if (path.endsWith('/admin/documents/retention')) return respond({defaultDays:null,tables:[]});

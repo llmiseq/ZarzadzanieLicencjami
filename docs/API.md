@@ -7,10 +7,12 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 | POST | `/auth/login` | Logowanie, aktywacja konta lub odzyskiwanie hasła | Publiczny, limit prób |
 | GET | `/auth/password-reset-request/status` | Dostępność próśb o reset hasła | Publiczny |
 | POST | `/auth/password-reset-request` | Prośba o reset hasła, bez ujawniania czy konto istnieje | Publiczny, limit IP i raz na 24 godziny dla konta |
+| GET/POST | `/admin/workgroups` | Lista lub utworzenie grupy z tabelami, uprawnieniami, ustawieniami i członkami | Admin |
+| PUT | `/admin/workgroups/{id}` | Pełny zapis konfiguracji i aktywnych członków grupy | Admin |
 | GET | `/support/status` | Stan kontaktu, próśb i archiwum kont oraz lista ukrytych modułów | Zalogowany |
 | GET/PUT | `/support/settings` | Odczyt i zmiana przełączników modułów, limitu kont, tematów i retencji rozmów | Admin |
 | GET | `/support/unread-count` | Liczba nowych rozmów administratora | Admin |
-| GET/POST | `/support/tickets` | Lista własnych rozmów lub utworzenie nowej | Zalogowany |
+| GET/POST | `/support/tickets` | Lista własnych rozmów lub utworzenie nowej. Administrator może filtrować listę według `groupId` | Zalogowany |
 | GET | `/support/tickets/{id}` | Odczyt własnego wątku albo dowolnego wątku administratora | Właściciel/Admin |
 | POST | `/support/tickets/{id}/messages` | Odpowiedź w wątku | Właściciel/Admin |
 | PATCH | `/support/tickets/{id}` | Zmiana flagi lub statusu z wymaganym powodem, w tym odrzucenie i archiwizacja | Admin |

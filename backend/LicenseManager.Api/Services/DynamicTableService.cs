@@ -37,13 +37,19 @@ public sealed class DynamicTableService(AppDbContext db, IConfiguration config)
     private NpgsqlConnection Connection => new(config.GetConnectionString("Default"));
     private static string Q(string identifier) => "\"" + identifier.Replace("\"", "\"\"") + "\"";
 
+    // Membership replaces the personal table list. Personal column limits still narrow a shared table.
+    internal IQueryable<ManagedTable> ActiveTablesFor(Guid? employeeId) =>
+        db.ManagedTables.Where(table => table.ArchivedAt == null && db.Employees.Any(employee =>
+            employee.Id == employeeId && !employee.IsArchived &&
+            (employee.WorkgroupId.HasValue
+                ? db.WorkgroupTables.Any(link => link.WorkgroupId == employee.WorkgroupId && link.ManagedTableId == table.Id)
+                : db.TableGrants.Any(grant => grant.EmployeeId == employee.Id && grant.ManagedTableId == table.Id))));
+
     public async Task<List<ManagedTable>> ListAsync(Guid? employeeId, bool isAdmin, CancellationToken ct)
     {
         // Filter table and column metadata using the current account’s grants.
-        var query = db.ManagedTables.Where(table => table.ArchivedAt == null).Include(x => x.Columns.OrderBy(c => c.Position)).AsNoTracking();
-        if (!isAdmin && employeeId is null) return [];
-        if (!isAdmin)
-            query = query.Where(t => db.TableGrants.Any(g => g.ManagedTableId == t.Id && g.EmployeeId == employeeId));
+        var visible = isAdmin ? db.ManagedTables.Where(table => table.ArchivedAt == null) : ActiveTablesFor(employeeId);
+        var query = visible.Include(table => table.Columns.OrderBy(column => column.Position)).AsNoTracking();
         var result = await query.OrderBy(t => t.Name).ToListAsync(ct);
         if (!isAdmin && employeeId is { } personId)
         {
@@ -638,7 +644,7 @@ public sealed class DynamicTableService(AppDbContext db, IConfiguration config)
     {
         if (!await db.ManagedTables.AnyAsync(table => table.Id == tableId && table.ArchivedAt == null, ct))
             throw new KeyNotFoundException("Nie znaleziono aktywnej tabeli.");
-        if (!isAdmin && (employeeId is null || !await db.TableGrants.AnyAsync(grant => grant.ManagedTableId == tableId && grant.EmployeeId == employeeId, ct)))
+        if (!isAdmin && !await ActiveTablesFor(employeeId).AnyAsync(table => table.Id == tableId, ct))
             throw new UnauthorizedAccessException("Brak dostępu do tabeli.");
     }
 
@@ -752,7 +758,7 @@ public sealed class DynamicTableService(AppDbContext db, IConfiguration config)
     public async Task<HashSet<string>?> GetAllowedColumnsAsync(Guid tableId, Guid? employeeId, bool isAdmin, CancellationToken ct)
     {
         if (isAdmin) return null;
-        if (employeeId is null) return [];
+        if (employeeId is null || !await ActiveTablesFor(employeeId).AnyAsync(table => table.Id == tableId, ct)) return [];
         var json = await db.TableGrants.AsNoTracking().Where(grant => grant.ManagedTableId == tableId && grant.EmployeeId == employeeId)
             .Select(grant => grant.ColumnsJson).SingleOrDefaultAsync(ct);
         return ParseColumnGrant(json);

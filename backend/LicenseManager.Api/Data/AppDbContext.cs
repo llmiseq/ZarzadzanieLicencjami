@@ -12,6 +12,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<AccountSession> AccountSessions => Set<AccountSession>();
     public DbSet<TableBackupSetting> TableBackupSettings => Set<TableBackupSetting>();
     public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<Workgroup> Workgroups => Set<Workgroup>();
+    public DbSet<WorkgroupTable> WorkgroupTables => Set<WorkgroupTable>();
     public DbSet<TableGrant> TableGrants => Set<TableGrant>();
     public DbSet<ArchiveFieldRule> ArchiveFieldRules => Set<ArchiveFieldRule>();
     public DbSet<TableViewSetting> TableViewSettings => Set<TableViewSetting>();
@@ -29,6 +31,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        model.Entity<Workgroup>().ToTable("_zl_workgroups").HasIndex(group => group.Name).IsUnique();
+        model.Entity<WorkgroupTable>().ToTable("_zl_workgroup_tables").HasKey(link => new { link.WorkgroupId, link.ManagedTableId });
+        model.Entity<Workgroup>().HasMany(group => group.Tables).WithOne().HasForeignKey(link => link.WorkgroupId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<WorkgroupTable>().HasOne<ManagedTable>().WithMany().HasForeignKey(link => link.ManagedTableId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<ManagedTable>().ToTable("_lm_tables").HasIndex(x => x.Name).IsUnique();
         model.Entity<ManagedColumn>().ToTable("_lm_columns").HasIndex(x => new { x.ManagedTableId, x.Name }).IsUnique();
         model.Entity<ManagedTable>().HasMany(x => x.Columns).WithOne().HasForeignKey(x => x.ManagedTableId).OnDelete(DeleteBehavior.Cascade);
@@ -39,6 +45,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         model.Entity<AccountSession>().HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<TableBackupSetting>().ToTable("_lm_table_backup_settings").HasKey(x => x.ManagedTableId);
         model.Entity<TableBackupSetting>().HasOne<ManagedTable>().WithMany().HasForeignKey(x => x.ManagedTableId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<Employee>().HasOne<Workgroup>().WithMany().HasForeignKey(employee => employee.WorkgroupId).OnDelete(DeleteBehavior.Restrict);
+        model.Entity<SupportTicket>().HasOne<Workgroup>().WithMany().HasForeignKey(ticket => ticket.WorkgroupId).OnDelete(DeleteBehavior.Restrict);
         model.Entity<Employee>().ToTable("_lm_employees");
         model.Entity<Employee>().HasMany(x => x.Grants).WithOne().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<ManagedTable>().HasMany(x => x.Grants).WithOne().HasForeignKey(x => x.ManagedTableId).OnDelete(DeleteBehavior.Cascade);
