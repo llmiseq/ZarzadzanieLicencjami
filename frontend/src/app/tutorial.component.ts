@@ -138,7 +138,7 @@ const lessons: Lesson[] = [
     ['Utwórz grupę','W „Zarządzanie → Ustawienia → Grupy pracownicze” wybierz „Dodaj grupę”. Podaj nazwę, na przykład L1 albo Serwis.','Ustawienia → Grupy pracownicze'],
     ['Ustaw widoczne moduły','Użyj przełączników obok nazw modułów. Kontakt z administratorem ma własny przełącznik na tej samej liście.','Widoczność modułów → Zapisz grupę'],
     ['Ustaw szablon uprawnień','Rozwiń „Zaawansowane” i włącz szablon. Wybierz domyślne tabele oraz dozwolone czynności. Zapisz grupę.','Zaawansowane → Szablon uprawnień'],
-    ['Użyj szablonu','Podczas dodawania użytkownika wybierz grupę w profilu. Możesz zmienić wczytany dostęp w krokach „Tabele” i „Uprawnienia” lub od razu przejść do podsumowania. Dla istniejącego konta użyj przycisku „Wczytaj uprawnienia z grupy” i sprawdź zmiany przed zapisem.','Użytkownicy → Grupa pracownicza',{view:'employee-directory'}]
+    ['Użyj szablonu','Podczas dodawania użytkownika wybierz grupę w profilu. W kroku „Tabele” zaznaczone pozycje z grupy mają etykietę „W szablonie grupy”. Możesz je odznaczyć lub dodać własne. W edycji konta przycisk „Dodaj brakujące tabele z grupy” uzupełnia formularz bez zmiany dotychczasowych kolumn. Ostateczny dostęp sprawdzisz w podsumowaniu.','Użytkownicy → Grupa pracownicza',{view:'employee-directory'}]
   ]},
   { title:'Eksport członków grupy', module:'reports', admin:true, steps:[
     ['Wybierz grupę','W „Eksport danych” wybierz „Członkowie grupy”, a następnie wskaż grupę na liście. Podgląd pokazuje aktywne konta.','Eksport danych → Członkowie grupy'],

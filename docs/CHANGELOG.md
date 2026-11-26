@@ -4,6 +4,7 @@
 
 - Dodano eksport aktywnych członków grupy z wyborem kolumn i opcjonalnym podglądem. Zmniejszono szerokość i odstępy panelu grup.
 
+- Kreator oznacza tabele z szablonu grupy i zachowuje indywidualne wybory. Zapisane tabele widać w katalogu użytkowników.
 - Dodano szablony tabel i uprawnień grup roboczych. Wybór grupy uzupełnia formularz nowego użytkownika, a dostęp istniejących kont zmienia się dopiero po zatwierdzeniu edycji.
 - Dodano grupy pracownicze z widocznością modułów oraz filtrami zgłoszeń i powiadomień. Grupę przypisuje się w profilu użytkownika, z indywidualnym dostępem do tabel i czynności.
 

@@ -12,11 +12,15 @@ type WorkgroupDraft = Omit<Workgroup, 'id'> & { id?: string };
 @Component({
   selector:'zl-workgroups', standalone:true, imports:[CommonModule,FormsModule],
   template:`
-    <section class="group-layout">
+    <section class="table-management-panel">
+      <header class="management-toolbar group-toolbar">
+        <div><strong>Grupy pracownicze</strong><span>{{groups.length}}</span></div>
+        <button type="button" class="btn btn-outline-secondary" (click)="openEmployees.emit()">Użytkownicy</button>
+      </header>
+      <div class="group-layout">
       <aside class="group-list" aria-label="Grupy pracownicze">
         <div class="group-list-tools">
-          <h2>Grupy</h2>
-          <button type="button" class="btn btn-sm btn-primary" (click)="open()" [disabled]="busy">＋ Dodaj grupę</button>
+          <button type="button" class="btn btn-sm action-record" (click)="open()" [disabled]="busy">＋ Dodaj grupę</button>
         </div>
         <button *ngFor="let group of groups" type="button" class="group-item"
           [class.selected]="draft?.id===group.id" [attr.aria-current]="draft?.id===group.id?'true':null"
@@ -29,7 +33,6 @@ type WorkgroupDraft = Omit<Workgroup, 'id'> & { id?: string };
       <form *ngIf="draft as group; else empty" class="group-form" (ngSubmit)="save(group)">
         <header class="group-form-header">
           <h2>{{group.id?'Edytuj grupę':'Nowa grupa'}}</h2>
-          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openEmployees.emit()">Użytkownicy</button>
         </header>
         <fieldset [disabled]="busy||loading">
           <div class="group-profile">
@@ -75,13 +78,13 @@ type WorkgroupDraft = Omit<Workgroup, 'id'> & { id?: string };
                   </label>
                 </div>
                 <p>Dostęp obejmuje wszystkie kolumny. Wyjątki ustawisz w profilu użytkownika.</p>
-                <div class="group-table-choices">
-                  <label *ngFor="let table of tables" class="group-check">
+                <div *ngIf="tables.length; else noTables" class="access-selection-list group-table-choices">
+                  <label *ngFor="let table of tables" class="access-selection-choice">
                     <input type="checkbox" [checked]="template.tableIds.includes(table.id)" (change)="toggle(template.tableIds,table.id)">
-                    <span>{{table.name}}</span>
+                    <span class="access-selection-name"><strong>{{table.name}}</strong></span>
                   </label>
-                  <p *ngIf="!tables.length">Brak tabel do przydzielenia.</p>
                 </div>
+                <ng-template #noTables><p>Brak tabel do przydzielenia.</p></ng-template>
               </section>
               <section class="group-template-panel" aria-label="Funkcje w szablonie">
                 <div class="group-template-heading"><h3>Uprawnienia</h3></div>
@@ -110,6 +113,7 @@ type WorkgroupDraft = Omit<Workgroup, 'id'> & { id?: string };
         </footer>
       </form>
       <ng-template #empty><p class="hint-box group-placeholder">{{loading?'Wczytuję grupy…':'Wybierz grupę z listy lub dodaj nową.'}}</p></ng-template>
+      </div>
     </section>
     <p *ngIf="error&&!draft" role="alert" class="alert alert-danger">{{error}}</p>
   `,

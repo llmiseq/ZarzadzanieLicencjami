@@ -19,7 +19,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AccountHandoff, ApiService, AuthSession, OtpEnrollment, PasswordResetRequest, SessionDeadlines, TableBackupFile, TableBackupSettings } from './api.service';
-import { ArchivedTable, Column, Employee, ManagedTable, PageResult, QueryFilter, TableViewSettings, HistoryRelation, HistoryGroupResult, HistoryItemResult, Workgroup, WorkgroupAccessTemplate } from './models';
+import { ArchivedTable, Column, Employee, ManagedTable, PageResult, QueryFilter, TableViewSettings, HistoryRelation, HistoryGroupResult, HistoryItemResult, Workgroup } from './models';
 import { columnIdentifier, inputTypeFor, makeConfirmationCode, pageCount } from './helpers';
 
 const NEW_COLUMN = ():Column => ({name:'',dataType:'VARCHAR',isPrimaryKey:false,isAutoIncrement:false,isNullable:true,isUnique:false,defaultValue:null});
@@ -811,6 +811,8 @@ export class AppComponent implements OnInit, OnDestroy {
   refreshRestoredTable(tableId:string){if(this.selected?.id===tableId)this.restoredTableId=tableId;}
   showBrowse(){
     this.workspaceMode='browse';
+    // Uprawnienia mógł zmienić administrator po zalogowaniu użytkownika.
+    if(!this.isAdmin)this.loadTables();
     if(this.restoredTableId&&this.selected?.id===this.restoredTableId){
       this.restoredTableId=null;
       this.loadRows();
@@ -1278,48 +1280,60 @@ export class AppComponent implements OnInit, OnDestroy {
   openResourceValue(value:unknown){if(typeof value==='string'&&/^https:\/\//i.test(value))window.open(value,'_blank','noopener,noreferrer');}
   exportCsv(){if(!this.selected)return;this.api.export(this.selected.id,this.search,this.sort,this.descending,this.effectiveFilters(),this.filterLogic,this.viewSettings.activeOnlyByDefault&&!this.showOnlyActive).subscribe({next:blob=>{const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download=this.selected!.name+'.csv';anchor.click();URL.revokeObjectURL(url);this.ok('Eksport CSV został pobrany.');},error:e=>this.fail(e)});}
   employeeWorkgroups:Workgroup[]=[];
-  private employeeAccessSeed:WorkgroupAccessTemplate|null=null;
-  private employeeAccessSeedGroupId:string|null=null;
+  private employeePermissionSeed:readonly string[]=DEFAULT_EMPLOYEE_PERMISSIONS;
+  private readonly employeeTableOverrides=new Map<string,boolean>();
+
+  get employeeSelectedGroup(){
+    return this.employeeWorkgroups.find(group=>group.id===this.employeeDraft.workgroupId);
+  }
 
   get employeeGroupTemplate(){
-    return this.employeeWorkgroups.find(group=>group.id===this.employeeDraft.workgroupId)?.accessTemplate ?? null;
+    return this.employeeSelectedGroup?.accessTemplate ?? null;
   }
 
-  get employeeTemplateApplied(){
-    return !!this.employeeGroupTemplate&&this.employeeAccessSeedGroupId===this.employeeDraft.workgroupId;
-  }
-
-  private get employeeMatchesAccessSeed(){
-    const seed=this.employeeAccessSeed;
+  get employeeMissingGroupTables(){
     const selected=this.employeeDraft.tableIds??[];
-    const permissions=this.employeePermissionIds;
-    return !!seed&&selected.length===seed.tableIds.length&&seed.tableIds.every(id=>selected.includes(id))
-      &&permissions.length===seed.permissions.length&&seed.permissions.every(id=>permissions.includes(id))
-      &&Object.keys(this.employeeColumnDraft).length===0;
+    return (this.employeeGroupTemplate?.tableIds??[])
+      .filter(id=>!selected.includes(id)&&this.employeeTableOverrides.get(id)!==false);
   }
 
   selectEmployeeWorkgroup(id:string|null){
     this.employeeDraft.workgroupId=id;
-    // Zmiana wyboru w nowym koncie podmienia tylko nienaruszony punkt wyjścia.
-    // Pierwszą ręczną zmianę administrator może zachować lub jawnie wczytać nowy szablon.
-    if(!this.editingEmployeeId&&this.employeeMatchesAccessSeed)
-      this.setEmployeeAccessSeed(this.employeeGroupTemplate);
+    if(this.editingEmployeeId)return;
+
+    // Szablon jest punktem wyjścia. Ostatnie jawne zaznaczenie lub odznaczenie ma pierwszeństwo.
+    const template=this.employeeGroupTemplate;
+    const next=new Set(template?.tableIds??[]);
+    for(const [tableId,allowed] of this.employeeTableOverrides){
+      if(allowed)next.add(tableId);
+      else next.delete(tableId);
+    }
+    this.employeeDraft.tableIds=[...next];
+    this.employeeColumnDraft=Object.fromEntries(Object.entries(this.employeeColumnDraft).filter(([id])=>next.has(id)));
+
+    const permissions=this.employeePermissionIds;
+    if(permissions.length===this.employeePermissionSeed.length&&this.employeePermissionSeed.every(key=>permissions.includes(key))){
+      this.employeePermissionSeed=template?.permissions??DEFAULT_EMPLOYEE_PERMISSIONS;
+      this.employeeDraft.permissionsJson=JSON.stringify(this.employeePermissionSeed);
+    }
+  }
+
+  addEmployeeGroupTables(){
+    this.employeeDraft.tableIds=[...(this.employeeDraft.tableIds??[]),...this.employeeMissingGroupTables];
   }
 
   loadEmployeeGroupTemplate(){
     const template=this.employeeGroupTemplate;
-    if(template)this.setEmployeeAccessSeed(template);
+    if(!template)return;
+    this.employeeTableOverrides.clear();
+    this.employeeDraft.tableIds=[...template.tableIds];
+    this.employeeDraft.permissionsJson=JSON.stringify(template.permissions);
+    this.employeeColumnDraft={};
   }
 
-  private setEmployeeAccessSeed(template:WorkgroupAccessTemplate|null){
-    const tableIds=template?.tableIds.filter(id=>this.tables.some(table=>table.id===id))??[];
-    const permissions=template?.permissions??DEFAULT_EMPLOYEE_PERMISSIONS;
-    this.employeeAccessSeedGroupId=template ? this.employeeDraft.workgroupId??null : null;
-    this.employeeAccessSeed={tableIds:[...tableIds],permissions:[...permissions]};
-    this.employeeDraft.tableIds=tableIds;
-    this.employeeDraft.permissionsJson=JSON.stringify(permissions);
-    // Szablon zaczyna od pełnego zestawu kolumn. W dalszych krokach można go zawęzić.
-    this.employeeColumnDraft={};
+  employeeGrantedTableNames(employee:Employee){
+    const granted=new Set(employee.grants?.map(grant=>grant.managedTableId));
+    return this.tables.filter(table=>granted.has(table.id)).map(table=>table.name);
   }
 
   reviewNewEmployee(){
@@ -1341,11 +1355,10 @@ export class AppComponent implements OnInit, OnDestroy {
   get isFlowDialog(){return FLOW_DIALOGS.has(this.modal);}
 
   get employeeReviewTables(){
-    const selected=new Set(this.employeeDraft.tableIds);
-    return this.tables.filter(table=>selected.has(table.id)).map(table=>({
-      id:table.id,
-      name:table.name,
-      columns:this.employeeColumnDraft[table.id] as string[]|undefined
+    return (this.employeeDraft.tableIds??[]).map(id=>({
+      id,
+      name:this.tables.find(table=>table.id===id)?.name??id,
+      columns:this.employeeColumnDraft[id] as string[]|undefined
     }));
   }
 
@@ -1405,15 +1418,17 @@ export class AppComponent implements OnInit, OnDestroy {
     this.closeAttachmentPreview();
     this.editingEmployeeId=null;
     this.employeeEditBaseline=null;
-    this.employeeDraft={firstName:'',lastName:'',department:'',position:'',description:'',extraFields:'{}',workgroupId:null};
-    this.setEmployeeAccessSeed(null);
+    this.employeeTableOverrides.clear();
+    this.employeePermissionSeed=DEFAULT_EMPLOYEE_PERMISSIONS;
+    this.employeeColumnDraft={};
+    this.employeeDraft={firstName:'',lastName:'',department:'',position:'',description:'',extraFields:'{}',
+      workgroupId:null,tableIds:[],permissionsJson:JSON.stringify(this.employeePermissionSeed)};
     this.openEmployeeEditor();
   }
 
   editEmployee(employee:Employee){
     this.editingEmployeeId=employee.id;
-    this.employeeAccessSeed=null;
-    this.employeeAccessSeedGroupId=null;
+    this.employeeTableOverrides.clear();
     this.employeeColumnDraft={};
     for(const grant of employee.grants||[]){
       if(!grant.columnsJson)continue;
@@ -1500,7 +1515,18 @@ export class AppComponent implements OnInit, OnDestroy {
   }
   restoreEmployee(employee:Employee){if(this.employeeAccountBusy)return;this.employeeAccountBusy=true;this.api.restoreEmployee(employee.id).subscribe({next:()=>{this.employeeAccountBusy=false;this.loadEmployees();this.ok('Przywrócono użytkownika z archiwum.');},error:error=>this.failEmployeeAction(error)});}
 
-  toggleEmployeeTableAccess(tableId:string){const current=this.employeeDraft.tableIds||[];const removing=current.includes(tableId);this.employeeDraft.tableIds=removing?current.filter(id=>id!==tableId):[...current,tableId];if(removing){const next={...this.employeeColumnDraft};delete next[tableId];this.employeeColumnDraft=next;}}
+  setEmployeeTableAccess(tableId:string, allowed:boolean){
+    this.employeeTableOverrides.set(tableId,allowed);
+    const selected=new Set(this.employeeDraft.tableIds);
+    if(allowed)selected.add(tableId);
+    else{
+      selected.delete(tableId);
+      const columns={...this.employeeColumnDraft};
+      delete columns[tableId];
+      this.employeeColumnDraft=columns;
+    }
+    this.employeeDraft.tableIds=[...selected];
+  }
   employeeColumnChecked(tableId:string,columnName:string){if(!(this.employeeDraft.tableIds||[]).includes(tableId))return false;const explicit=this.employeeColumnDraft[tableId];return explicit===undefined||explicit.includes(columnName);}
   setEmployeeColumnAccess(tableId:string,columnName:string,checked:boolean){const table=this.tables.find(item=>item.id===tableId);if(!table)return;const existing=this.employeeColumnDraft[tableId]??table.columns.map(column=>column.name);const values=checked?[...new Set([...existing,columnName])]:existing.filter(name=>name!==columnName);const next={...this.employeeColumnDraft};if(values.length===table.columns.length)delete next[tableId];else next[tableId]=values;this.employeeColumnDraft=next;}
   employeeColumnSummary(tableId:string){const table=this.tables.find(item=>item.id===tableId);if(!table)return 'Brak kolumn';const explicit=this.employeeColumnDraft[tableId];return explicit===undefined?'Wszystkie kolumny':`${explicit.length} z ${table.columns.length} kolumn`;}

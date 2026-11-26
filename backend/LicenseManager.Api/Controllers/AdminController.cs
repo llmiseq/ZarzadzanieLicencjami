@@ -530,8 +530,8 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         if (input.WorkgroupId is { } groupId && !await db.Workgroups.AnyAsync(group => group.Id == groupId, ct))
             return BadRequest(new { message = "Wybrana grupa już nie istnieje." });
         var tableIds = (input.TableIds ?? []).Distinct().ToList();
-        var validTableIds = await db.ManagedTables.Where(t => tableIds.Contains(t.Id)).Select(t => t.Id).ToListAsync(ct);
-        if (validTableIds.Count != tableIds.Count) return BadRequest(new { message = "Jeden z wybranych dostępów wskazuje nieistniejącą tabelę." });
+        if (await db.ManagedTables.CountAsync(table => tableIds.Contains(table.Id) && table.ArchivedAt == null, ct) != tableIds.Count)
+            return BadRequest(new { message = "Jedna z wybranych tabel jest niedostępna. Odśwież listę i sprawdź przydziały." });
         var permissions = CleanPermissions(input.Permissions);
         var employee = new Employee { Id = Guid.NewGuid(), FirstName = input.FirstName, LastName = input.LastName, Department = input.Department, Position = input.Position, Description = input.Description, ExtraFields = input.ExtraFields, WorkgroupId = input.WorkgroupId, PermissionsJson = System.Text.Json.JsonSerializer.Serialize(permissions) };
         var columnAccess = await ValidateTableColumnAccess(tableIds, input.TableColumns, permissions.Any(permission => permission is "records.edit" or "records.archive"), ct);
@@ -553,8 +553,12 @@ public sealed class AdminController(AppDbContext db, AuditService audit, IConfig
         if (input.WorkgroupId is { } groupId && !await db.Workgroups.AnyAsync(group => group.Id == groupId, ct))
             return BadRequest(new { message = "Wybrana grupa już nie istnieje." });
         var tableIds = (input.TableIds ?? []).Distinct().ToList();
-        var validTableIds = await db.ManagedTables.Where(t => tableIds.Contains(t.Id)).Select(t => t.Id).ToListAsync(ct);
-        if (validTableIds.Count != tableIds.Count) return BadRequest(new { message = "Jeden z wybranych dostępów wskazuje nieistniejącą tabelę." });
+        // Dotychczasowy grant zostaje na koncie na wypadek przywrócenia tabeli z archiwum.
+        var existingTableIds = employee.Grants.Select(grant => grant.ManagedTableId).ToList();
+        var validTableCount = await db.ManagedTables.CountAsync(table =>
+            tableIds.Contains(table.Id) && (table.ArchivedAt == null || existingTableIds.Contains(table.Id)), ct);
+        if (validTableCount != tableIds.Count)
+            return BadRequest(new { message = "Jedna z wybranych tabel jest niedostępna. Odśwież listę i sprawdź przydziały." });
         var previousWorkgroupId = employee.WorkgroupId;
         employee.WorkgroupId = input.WorkgroupId;
         employee.FirstName = input.FirstName; employee.LastName = input.LastName; employee.Department = input.Department; employee.Position = input.Position; employee.Description = input.Description; employee.ExtraFields = input.ExtraFields;

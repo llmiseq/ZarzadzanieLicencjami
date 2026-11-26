@@ -414,7 +414,10 @@
             </div>
             <div class="employee-directory-status">
               <span *ngIf="employee.workgroupName" class="employee-status employee-status-secure">{{employee.workgroupName}}</span>
-              <span class="employee-status">{{employee.grants?.length||0}} · Tabele</span>
+              @let grantedTables = employeeGrantedTableNames(employee);
+              <span class="employee-status" [title]="grantedTables.join(', ')">
+                {{grantedTables.length ? grantedTables.slice(0,2).join(', ') : 'Brak aktywnych tabel'}}<ng-container *ngIf="grantedTables.length>2"> +{{grantedTables.length-2}}</ng-container>
+              </span>
               <span *ngIf="employee.otpEnabled" class="employee-status employee-status-secure">2FA aktywne</span>
             </div>
             <div class="employee-directory-actions">
@@ -608,15 +611,15 @@
             </select>
             <small>Grupa ustala widoczność modułów. Dostęp do tabel, kolumn i funkcji możesz zmienić w kolejnych krokach.</small>
             <div *ngIf="employeeGroupTemplate" class="employee-group-template">
-              <ng-container *ngIf="employeeTemplateApplied; else loadGroupTemplate">
-                <small role="status">Wczytano ustawienia grupy. Sprawdź dostęp w podsumowaniu lub dostosuj go w kolejnych krokach.</small>
-                <button *ngIf="!editingEmployeeId" type="button" class="btn btn-sm btn-outline-primary"
-                  [disabled]="employeeAccountBusy" (click)="reviewNewEmployee()">Przejdź do podsumowania</button>
-              </ng-container>
-              <ng-template #loadGroupTemplate>
-                <small>Wczytanie szablonu zastąpi tabele, kolumny i uprawnienia w tym formularzu.</small>
+              <ng-container *ngIf="editingEmployeeId; else newAccountTemplate">
+                <small>Tabele z szablonu zobaczysz w następnym kroku. Możesz uzupełnić dostęp albo wybrać je pojedynczo.</small>
                 <button type="button" class="btn btn-sm btn-outline-primary"
-                  [disabled]="employeeAccountBusy" (click)="loadEmployeeGroupTemplate()">Wczytaj uprawnienia z grupy</button>
+                  [disabled]="employeeAccountBusy" (click)="loadEmployeeGroupTemplate()">Zastąp dostęp szablonem</button>
+              </ng-container>
+              <ng-template #newAccountTemplate>
+                <small>Dodano wybór tabel z grupy do formularza. W kroku „Tabele” możesz odznaczyć dowolną pozycję.</small>
+                <button type="button" class="btn btn-sm btn-outline-primary"
+                  [disabled]="employeeAccountBusy" (click)="reviewNewEmployee()">Przejdź do podsumowania</button>
               </ng-template>
             </div>
           </div>
@@ -630,10 +633,19 @@
         </div>
         <input *ngIf="tables.length>6" class="form-control employee-table-search" type="search" aria-label="Szukaj tabeli"
           placeholder="Znajdź tabelę" [(ngModel)]="employeeTableSearch">
-        <article *ngFor="let table of filteredEmployeeTables" class="employee-table-grant">
-          <label class="employee-table-choice">
-            <input type="checkbox" [checked]="employeeDraft.tableIds?.includes(table.id)" (change)="toggleEmployeeTableAccess(table.id)">
-            <span><strong>{{table.name}}</strong><small *ngIf="table.description">{{table.description}}</small></span>
+        <p *ngIf="employeeSelectedGroup?.hiddenModules?.includes('browse')" class="hint-box">
+          Wybrana grupa ukrywa moduł „Przeglądanie tabel”. Przydział zapisze się na koncie, a moduł można włączyć w ustawieniach grupy.
+        </p>
+        <div *ngIf="editingEmployeeId&&employeeMissingGroupTables.length" class="employee-group-template">
+          <small>W szablonie grupy są dodatkowe tabele. Możesz je dodać bez zmiany dostępu do obecnych tabel i ich kolumn.</small>
+          <button type="button" class="btn btn-sm btn-outline-primary" (click)="addEmployeeGroupTables()">Dodaj brakujące tabele z grupy</button>
+        </div>
+        <div *ngIf="filteredEmployeeTables.length" class="access-selection-list">
+        <article *ngFor="let table of filteredEmployeeTables" class="access-selection-entry">
+          <label class="access-selection-choice">
+            <input type="checkbox" [checked]="employeeDraft.tableIds?.includes(table.id)" (change)="setEmployeeTableAccess(table.id,$any($event.target).checked)">
+            <span class="access-selection-name"><strong>{{table.name}}</strong><small *ngIf="table.description">{{table.description}}</small></span>
+            <small *ngIf="employeeGroupTemplate?.tableIds?.includes(table.id)" class="employee-status employee-status-secure">W szablonie grupy</small>
           </label>
           <details *ngIf="employeeDraft.tableIds?.includes(table.id)" class="employee-column-access">
             <summary>{{employeeColumnSummary(table.id)}} <span>Wybierz kolumny ⌄</span></summary>
@@ -646,6 +658,7 @@
             </div>
           </details>
         </article>
+        </div>
         <p *ngIf="!filteredEmployeeTables.length" class="empty-small">{{tables.length?'Brak tabel pasujących do wyszukiwania.':'Brak tabel do przydzielenia.'}}</p>
       </section>
 
