@@ -1,6 +1,6 @@
 <main class="zl-auth" *ngIf="!loggedIn">
   <form class="zl-auth-card" (ngSubmit)="signIn()">
-    <header class="zl-auth-brand"><span class="brand-mark" aria-hidden="true">ZL</span><h1>Zarządzanie Licencjami</h1></header>
+    <header class="zl-auth-brand"><span class="brand-mark" aria-hidden="true">SZKL</span><div><h1>SZKL</h1><small>System Zarządzania Kluczami Licencyjnymi</small></div></header>
     <p *ngIf="sessionLoading" role="status">Sprawdzam sesję…</p>
     <ng-container *ngIf="!sessionLoading">
       <h2>{{recoveryHelp?'Odzyskaj dostęp':recoveryMode?'Użyj kodu odzyskiwania':newPasswordRequired?'Ustaw własne hasło':'Zaloguj się'}}</h2>
@@ -57,7 +57,7 @@
 <ng-container *ngIf="loggedIn">
 <a class="skip-link" href="#main-content">Przejdź do głównej treści</a><div class="app-shell" [class.sidebar-collapsed]="sidebarCollapsed" [class.backup-preview-window]="!!backupPreviewFile">
   <aside class="sidebar">
-    <div class="brand"><span class="brand-mark">ZL</span><span class="brand-copy"><strong>Zarządzanie Licencjami</strong><small>Zarządzanie danymi</small></span></div>
+    <div class="brand"><span class="brand-mark">SZKL</span><span class="brand-copy"><strong>SZKL</strong><small>System Zarządzania Kluczami Licencyjnymi</small></span></div>
     <div class="side-label">PRZESTRZEŃ ROBOCZA</div>
     <div *ngIf="moduleEnabled('dashboard')||moduleEnabled('browse')||(moduleEnabled('notifications')&&canAccess('notifications.view'))||(moduleEnabled('reports')&&canExport)" class="side-section-label">CODZIENNA PRACA</div>
     <button class="side-link" *ngIf="moduleEnabled('dashboard')" [class.active]="workspaceMode==='dashboard'" (click)="showDashboard()" title="Pulpit"><span>⌂</span><span class="nav-copy">Pulpit</span></button>
@@ -481,7 +481,7 @@
         <div *ngIf="!auditLoading&&!auditLoadError&&!activityDays.length" class="empty-dashboard"><h2>Brak zdarzeń w tym zakresie</h2><p>Zmień filtry lub wybierz inny okres.</p></div>
       </section>
     </section>
-    <footer class="app-footer"><span>Zarządzanie Licencjami</span><span>Wersja 1.5.2</span></footer>
+    <footer class="app-footer"><span>SZKL · System Zarządzania Kluczami Licencyjnymi</span><span>Wersja 1.5.2</span></footer>
   </main>
 </div>
 
@@ -846,7 +846,7 @@
   <section class="dialog zl-access-document" role="dialog" aria-modal="true" aria-labelledby="zl-access-title">
     <header class="dialog-head"><h2 id="zl-access-title">{{accountHandoff?'Dane startowe użytkownika':'Kody odzyskiwania'}}</h2></header>
     <div class="dialog-body">
-      <strong>Zarządzanie Licencjami</strong>
+      <strong>SZKL · System Zarządzania Kluczami Licencyjnymi</strong>
       <ng-container *ngIf="accountHandoff as sheet;else recoverySheet">
         <dl><dt>Adres aplikacji</dt><dd>{{accessUrl}}</dd><dt>Login</dt><dd><code>{{sheet.login}}</code></dd><dt>Hasło tymczasowe</dt><dd><code>{{sheet.temporaryPassword}}</code></dd>
           <dt>Ważne do</dt><dd>{{sheet.expiresAt|date:'dd.MM.yyyy HH:mm'}}</dd>

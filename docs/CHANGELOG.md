@@ -1,5 +1,8 @@
 # Historia zmian
 
+## Rebranding — SZKL
+- Nazwa widoczna w aplikacji to **SZKL — System Zarządzania Kluczami Licencyjnymi**. Zmiana obejmuje ekran logowania, nagłówki, tytuł karty przeglądarki, raporty i dokumenty do wydruku.
+
 ## 1.5.2 — 2026-11-30
 
 - Archiwizacja z katalogu tabel przenosi tabelę do **Archiwum → Tabele**, zachowując dane i uprawnienia. Starszy endpoint usuwania tabel również kieruje do archiwum, zamiast usuwać dane.

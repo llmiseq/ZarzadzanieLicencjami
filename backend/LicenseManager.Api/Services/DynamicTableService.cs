@@ -134,7 +134,7 @@ public sealed class DynamicTableService(AppDbContext db, IConfiguration config)
         // not leave an orphan physical table behind.
         ValidateName(input.Name); ValidateColumns(input.Columns);
         if (input.Columns.Count == 0) throw new ArgumentException("Tabela musi mieć co najmniej jedną kolumnę.");
-        if (await db.ManagedTables.AnyAsync(table => table.Name == input.Name, ct)) throw new ArgumentException("Tabela o tej nazwie już istnieje w Zarządzanie Licencjami. Wybierz inną nazwę.");
+        if (await db.ManagedTables.AnyAsync(table => table.Name == input.Name, ct)) throw new ArgumentException("Tabela o tej nazwie już istnieje w SZKL. Wybierz inną nazwę.");
         await using (var connection = Connection)
         {
             await connection.OpenAsync(ct);

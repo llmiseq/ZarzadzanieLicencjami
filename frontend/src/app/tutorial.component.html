@@ -56,7 +56,7 @@
             <button type="button" class="btn btn-sm btn-outline-primary" (click)="practiceExpanded=!practiceExpanded">{{practiceExpanded?'Zmniejsz podgląd':'Powiększ podgląd'}}</button>
           </div>
         </header>
-        <iframe #practiceFrame class="practice-window" title="Zarządzanie Licencjami na danych przykładowych"
+        <iframe #practiceFrame class="practice-window" title="SZKL na danych przykładowych"
           sandbox="allow-scripts allow-same-origin allow-modals" [src]="practiceSource" (load)="highlightPracticeControl()"></iframe>
         <p class="practice-feedback" role="status" [class.practice-finished]="demoComplete">
           @if (demoComplete) {

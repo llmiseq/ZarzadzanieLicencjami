@@ -26,7 +26,7 @@ page_width, page_height = pagesize
 pdf_buffer = io.BytesIO()
 pdf = canvas.Canvas(pdf_buffer, pagesize=pagesize, pageCompression=1)
 pdf.setTitle(data["title"])
-pdf.setAuthor("Zarządzanie Licencjami")
+pdf.setAuthor("SZKL · System Zarządzania Kluczami Licencyjnymi")
 
 INK = colors.HexColor("#1D2A39")
 BLUE = colors.HexColor("#244F70")
@@ -90,7 +90,7 @@ def page_heading(tile_number, tile_count):
     pdf.drawCentredString(margin + 17.5, top - 24, "LM")
     pdf.setFillColor(INK)
     pdf.setFont("Bold", 12)
-    pdf.drawString(margin + 45, top - 17, "LICENSE MANAGER")
+    pdf.drawString(margin + 45, top - 17, "SZKL")
     pdf.setFont("Regular", 8)
     pdf.setFillColor(MUTED)
     pdf.drawString(margin + 45, top - 30, "RAPORT DANYCH")

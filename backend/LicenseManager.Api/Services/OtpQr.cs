@@ -7,7 +7,7 @@ public sealed class OtpQr(ILogger<OtpQr> logger)
 {
     public async Task<string?> CreateAsync(string login, string key, CancellationToken ct)
     {
-        const string issuer = "Zarządzanie Licencjami";
+        const string issuer = "SZKL";
         var uri = $"otpauth://totp/{Uri.EscapeDataString(issuer)}:{Uri.EscapeDataString(login)}?secret={key}&issuer={Uri.EscapeDataString(issuer)}";
         var start = new ProcessStartInfo("qrencode")
         {

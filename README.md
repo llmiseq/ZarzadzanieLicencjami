@@ -1,6 +1,6 @@
-# Zarządzanie Licencjami 1.5.2
+# SZKL · System Zarządzania Kluczami Licencyjnymi 1.5.2
 
-Zarządzanie Licencjami (ZL) to aplikacja do ewidencji licencji w tabelach projektowanych przez administratora. Obejmuje uprawnienia do tabel i kolumn, historię rekordów, powiadomienia, raporty PDF i CSV, archiwum, bufor odzyskiwania oraz kopie zapasowe bazy i poszczególnych tabel. Konta działają na podstawie loginu, hasła i opcjonalnego drugiego składnika TOTP.
+**SZKL** (System Zarządzania Kluczami Licencyjnymi) to aplikacja do ewidencji licencji w tabelach projektowanych przez administratora. Obejmuje uprawnienia do tabel i kolumn, historię rekordów, powiadomienia, raporty PDF i CSV, archiwum, bufor odzyskiwania oraz kopie zapasowe bazy i poszczególnych tabel. Konta działają na podstawie loginu, hasła i opcjonalnego drugiego składnika TOTP.
 
 ## Uruchomienie lokalne w jednym kontenerze
 
