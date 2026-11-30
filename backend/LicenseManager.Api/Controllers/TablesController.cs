@@ -775,7 +775,13 @@ public sealed class TablesController(DynamicTableService tables, AuditService au
     }
 
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> DeleteTable(Guid id, [FromQuery] bool confirmDataLoss, CancellationToken ct) { RequireAdmin(); if (!confirmDataLoss) return BadRequest(new { message = "Operacja usuwa tabelę i wszystkie rekordy. Wymagane confirmDataLoss=true." }); var t = await tables.GetTable(id, ct); await tables.DeleteTableAsync(id, ct); await audit.WriteAsync("TABLE_DELETE", t.Name, new { t.Id }, ct); return NoContent(); }
+    public async Task<IActionResult> DeleteTable(Guid id, [FromQuery] bool confirmDataLoss, CancellationToken ct)
+    {
+        RequireAdmin();
+        if (!confirmDataLoss) return BadRequest(new { message = "Potwierdź przeniesienie tabeli do archiwum." });
+        // Keep older clients on the recoverable path; table records and grants remain intact.
+        return await SetTableArchiveAsync(id, true, ct);
+    }
 
 }
 public sealed record RenameRequest(string NewName);

@@ -1139,3 +1139,15 @@ body { font-size: 14px; line-height: 1.5; }
 }
 .employee-editor-section .employee-group-template { margin-bottom: 10px; }
 .employee-directory-status .employee-status { white-space: normal; overflow-wrap: anywhere; }
+
+/* Keep flexible workspace panels and their dialogs inside the available viewport. */
+.main-area, .content, .workspace, .workspace > *, .content > *, .page-heading > div,
+.dialog, .dialog-body, .dialog-head, .dialog-foot { min-width: 0; }
+.content > *, .dialog, .dialog-wide { max-width: 100%; }
+.page-heading > div { overflow-wrap: anywhere; }
+.dialog img, .dialog video, .dialog canvas { max-width: 100%; height: auto; }
+@media (max-width: 760px) {
+  .topbar { padding-inline: 12px; }
+  .page-heading { flex-wrap: wrap; }
+  .dialog-foot, .dialog-secondary-actions, .dialog-primary-actions { justify-content: flex-start; }
+}

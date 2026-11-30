@@ -243,6 +243,50 @@ export class AppComponent implements OnInit, OnDestroy {
     this.checkSession();
   }
 
+  @HostListener('document:keydown.escape',['$event'])
+  closeActiveDialog(event:KeyboardEvent){
+    const dialog=this.topmostDialog();
+    if(!dialog)return;
+    event.preventDefault();
+    event.stopPropagation();
+    if(dialog.hasAttribute('data-app-modal')&&this.modal){
+      if(this.employeeDialogBusy)return;
+      if(this.modal==='archive')this.cancelArchiveOperation();
+      else if(this.modal==='rowChangeReview')this.modal='row';
+      else this.modal='';
+      return;
+    }
+    const close=dialog.querySelector('.close-dialog, .btn-close, [aria-label*="Zamknij"], [aria-label*="Anuluj"]') as HTMLButtonElement|null;
+    if(close){if(!close.disabled)close.click();return;}
+    (dialog.closest('.modal-backdrop-custom, .buffer-confirm-backdrop, .backup-confirm-backdrop, .support-decision-backdrop, .generated-pdf-backdrop, .pdf-preview-backdrop, .notice-editor-backdrop') as HTMLElement|null)?.click();
+  }
+
+  @HostListener('document:keydown.enter',['$event'])
+  advanceDialogWithEnter(event:KeyboardEvent){
+    const target=event.target;
+    if(!(target instanceof HTMLElement)||target instanceof HTMLTextAreaElement||target.isContentEditable||target.closest('button,a,[contenteditable="true"]'))return;
+    const dialog=this.topmostDialog();
+    if(!dialog)return;
+    const next=Array.from(dialog.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
+      .find(button=>button.textContent?.trim().replace(/\s+/g,' ').toLocaleLowerCase('pl-PL')==='dalej');
+    const form=target.closest('form');
+    const action=next||(!form?dialog.querySelector('button.btn-primary:not(:disabled), button.btn-success:not(:disabled), button.btn-danger:not(:disabled)') as HTMLButtonElement|null:null);
+    if(!action)return;
+    event.preventDefault();
+    action.click();
+  }
+
+  private topmostDialog():HTMLElement|null{
+    const layerSelector='.modal-backdrop-custom, .buffer-confirm-backdrop, .backup-confirm-backdrop, .support-decision-backdrop, .generated-pdf-backdrop, .pdf-preview-backdrop, .notice-editor-backdrop';
+    return Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'))
+      .filter(dialog=>dialog.getClientRects().length>0)
+      .sort((left,right)=>{
+        const leftLayer=left.closest(layerSelector) as HTMLElement|null;
+        const rightLayer=right.closest(layerSelector) as HTMLElement|null;
+        return (Number.parseInt(getComputedStyle(leftLayer||left).zIndex,10)||0)-(Number.parseInt(getComputedStyle(rightLayer||right).zIndex,10)||0);
+      }).at(-1)||null;
+  }
+
   @HostListener('document:visibilitychange')
   onSessionVisibilityChange(){
     if(document.visibilityState==='visible')this.checkSession(true);
@@ -936,6 +980,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.api.setTableArchived(table.id,archive).subscribe({
       next:()=>{
         this.tableArchiveBusy=false;
+        if(archive&&this.selected?.id===table.id){this.selected=null;this.modal='';}
         this.loadTables();
         this.loadArchivedTables();
         this.ok(archive?'Przeniesiono tabelę do archiwum.':'Przywrócono tabelę do pracy.');
@@ -1076,7 +1121,7 @@ export class AppComponent implements OnInit, OnDestroy {
   openArchiveSummary(){const table=this.tables.find(candidate=>candidate.id===this.archiveTableId);if(table)this.selected=table;this.modal='archiveSummary';}
   editTableMetadata(table:ManagedTable){this.tableDraft={id:table.id,name:table.name,description:table.description||''};this.modal='tableEdit';}
   saveTableMetadata(){this.api.updateTable(this.tableDraft.id,this.tableDraft.name,this.tableDraft.description).subscribe({next:()=>{this.modal='';this.ok('Dane tabeli zostały zapisane.');this.loadTables();},error:e=>this.fail(e)});}
-  deleteManagedTable(table:ManagedTable){if(this.archiveTableId===table.id&&this.archiveQueue.length){this.fail(new Error('Najpierw zatwierdź albo anuluj paczkę dotyczącą tej tabeli.'));return;}if(!confirm(`Usunąć tabelę ${table.name} wraz ze wszystkimi rekordami? Tej operacji nie można cofnąć.`))return;this.api.deleteTable(table.id).subscribe({next:()=>{if(this.selected?.id===table.id){this.selected=null;this.data=null;}this.ok(`Tabela ${table.name} została usunięta.`);this.loadTables();},error:e=>this.fail(e)});}
+  deleteManagedTable(table:ManagedTable){this.setTableArchived(table,true);}
   get filteredManagedTables(){const query=this.tableManagementSearch.trim().toLocaleLowerCase();return this.tables.filter(table=>!query||`${table.name} ${table.description} ${table.columns.map(column=>column.name).join(' ')}`.toLocaleLowerCase().includes(query));}
   get archiveConfigTable(){return this.tables.find(table=>table.id===this.archiveConfigTableId)||null;}
   get filteredArchiveTables(){const query=this.archiveTableSearch.trim().toLocaleLowerCase();return this.tables.filter(table=>!query||`${table.name} ${table.description} ${table.columns.map(column=>column.name).join(' ')}`.toLocaleLowerCase().includes(query));}
@@ -1231,7 +1276,7 @@ export class AppComponent implements OnInit, OnDestroy {
   typeLabel(type:string){return DATA_TYPES.find(t=>t.value===type)?.label||type;}
   get createValidation(){if(!/^[a-zA-Z][a-zA-Z0-9_]{0,62}$/.test(this.newTable.name)||this.newTable.name.startsWith('_lm_'))return 'Nazwa tabeli: zacznij od litery, użyj liter bez polskich znaków, cyfr lub podkreśleń (maks. 63 znaki).';if(!this.newColumns.length)return 'Dodaj co najmniej jedną kolumnę.';if(this.newColumns.some(c=>c.dataType==='CHOICE'&&!(c.options||[]).length))return 'Każda kolumna typu Lista rozwijana musi mieć co najmniej jedną opcję.';const names=this.newColumns.map(c=>this.columnIdentifier(c.name));if(names.some(n=>!n||n.length>63))return 'Każda kolumna musi mieć nazwę. Użyj krótkich nazw.';if(new Set(names).size!==names.length)return 'Po uproszczeniu nazwy kolumn muszą być unikalne.';if(this.newColumns.filter(c=>c.isPrimaryKey).length!==1)return 'Wybierz dokładnie jeden klucz główny. Jest potrzebny do edycji, usuwania i archiwizacji rekordów.';if(this.newColumns.some(c=>c.isAutoIncrement&&!['INTEGER','BIGINT'].includes(c.dataType)))return 'Automatyczny numer wymaga typu liczby całkowitej.';return '';}
   createTable(){if(this.createValidation)return;this.createError='';const columns=this.newColumns.map(c=>({...c,name:this.columnIdentifier(c.name),isNullable:c.isPrimaryKey?false:c.isNullable}));this.api.createTable({...this.newTable,columns}).subscribe({next:()=>{this.modal='';this.ok('Tabela została utworzona.');this.loadTables();},error:e=>{this.createError=e instanceof HttpErrorResponse?(e.error?.message||`Nie udało się utworzyć tabeli (${e.status}).`):'Nie udało się połączyć z API.';}});}
-  removeTable(){if(!this.selected||!confirm(`Usunąć tabelę ${this.selected.name} wraz ze wszystkimi danymi? Tej operacji nie można cofnąć.`))return;this.api.deleteTable(this.selected.id).subscribe({next:()=>{this.selected=null;this.data=null;this.ok('Tabela została usunięta.');this.loadTables();},error:e=>this.fail(e)});}
+  removeTable(){if(this.selected)this.setTableArchived(this.selected,true);}
   addColumn(){this.newColumnDraft=NEW_COLUMN();this.modal='addColumn';}
   saveNewColumn(){if(!this.selected)return;const column={...this.newColumnDraft,name:columnIdentifier(this.newColumnDraft.name),isNullable:this.newColumnDraft.isPrimaryKey?false:this.newColumnDraft.isNullable};this.api.addColumn(this.selected.id,column).subscribe({next:()=>{this.modal='structure';this.ok('Kolumna została dodana.');this.loadTables();},error:e=>this.fail(e)});}
   renameColumn(c:Column){if(!this.selected)return;const value=prompt('Nowa nazwa kolumny',c.name);if(!value||value===c.name)return;this.api.renameColumn(this.selected.id,c.name,value).subscribe({next:()=>{this.ok('Kolumna została zmieniona.');this.loadTables();},error:e=>this.fail(e)});}
