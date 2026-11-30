@@ -49,10 +49,12 @@ Wariant wielokontenerowy używa obrazu Alpine dla bazy, a jednokontenerowy pakie
 
 ## Kontrola po wdrożeniu
 
-Po aktualizacji do 1.5.1 otwórz „Moduły i komunikacja” na koncie administratora. Ten ekran odczytuje ustawienia modułów zapisane przez nową migrację. Po każdej zmianie widoczności sprawdź menu na koncie z typowymi uprawnieniami.
+Po aktualizacji do 1.5.2 otwórz „Moduły i komunikacja” na koncie administratora. Ten ekran odczytuje ustawienia modułów zapisane przez nową migrację. Po każdej zmianie widoczności sprawdź menu na koncie z typowymi uprawnieniami.
 
 - `GET /api/health` zwraca status 200.
 - Pierwsze logowanie wymaga ustawienia własnego hasła, a wylogowanie unieważnia używaną sesję.
 - Uprawnienia do kolumn, historii, dokumentów i kopii działają na koncie pracownika z ograniczonym dostępem.
 - Usunięcie i przywrócenie testowego rekordu zachowuje powiązane zasoby w okresie retencji. Operację widać w dzienniku.
+- Archiwizacja testowej tabeli ukrywa ją w aktywnych widokach bez utraty danych i uprawnień; przywrócenie z archiwum udostępnia ją ponownie.
+- `Esc` zamyka widoczne okna dialogowe, a `Enter` uruchamia aktywną akcję formularza lub przechodzi dalej w kreatorze.
 - Próbna kopia otwiera się w podglądzie. Odtwarzanie przećwicz w wydzielonej instalacji.

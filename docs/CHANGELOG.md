@@ -1,5 +1,12 @@
 # Historia zmian
 
+## 1.5.2 — 2026-11-30
+
+- Archiwizacja z katalogu tabel przenosi tabelę do **Archiwum → Tabele**, zachowując dane i uprawnienia. Starszy endpoint usuwania tabel również kieruje do archiwum, zamiast usuwać dane.
+- Doprecyzowano, że bufor odzyskiwania obejmuje rekordy, a całe tabele przywraca się z osobnego archiwum.
+- Dodano obsługę `Esc` do zamykania aktywnego okna oraz `Enter` do uruchamiania akcji lub przechodzenia dalej w formularzach.
+- Poprawiono zawijanie filtrów bufora i dopasowanie paneli do wąskich ekranów.
+
 ## 1.5.1
 
 - Dodano eksport aktywnych członków grupy z wyborem kolumn i opcjonalnym podglądem. Zmniejszono szerokość i odstępy panelu grup.

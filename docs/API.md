@@ -63,7 +63,7 @@ Prefiks to `/api`. Chronione endpointy wymagają ciasteczka sesji. Żądania mod
 | PATCH | `/tables/{id}/columns/{name}/type` | Zmiana typu; niemożliwe konwersje i duplikaty naruszające UNIQUE stają się NULL; odpowiedź raportuje liczbę wyczyszczonych wartości | Admin |
 | PATCH | `/tables/{id}/columns/order` | Zapis kolejności kolumn, body jest listą nazw kolumn. Nowa kolejność obowiązuje w widoku, edycji i eksporcie | Admin |
 | PATCH | `/tables/{id}/columns/{name}/properties` | Zmiana PK/NULL/UNIQUE/default | Admin |
-| DELETE | `/tables/{id}?confirmDataLoss=true` | Usunięcie tabeli i danych | Admin |
+| DELETE | `/tables/{id}?confirmDataLoss=true` | Zgodność ze starszymi klientami; przenosi tabelę do archiwum, zachowując dane i uprawnienia | Admin |
 | GET/POST | `/admin/employees` | Lista/tworzenie katalogu pracowników | Admin |
 | PUT/DELETE | `/admin/employees/{id}` | Edycja/usunięcie pracownika | Admin |
 | GET | `/admin/audit?page=1&pageSize=500` | Wpisy audytu (UI pokazuje maks. 500 najnowszych) | Admin |

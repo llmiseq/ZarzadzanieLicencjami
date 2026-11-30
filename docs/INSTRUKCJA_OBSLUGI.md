@@ -15,11 +15,13 @@
 - **Powiadomienia** pokazują rekordy i zdarzenia spełniające skonfigurowane reguły. **Eksport danych** udostępnia CSV oraz raporty PDF, w tym raport łączący tabele.
 - **Samouczek** zawiera instrukcje i ćwiczenia na przykładowych danych. W sekcji administracji znajdziesz konfigurację modułów, obsługę rozmów oraz katalog i prośby użytkowników. Zakres tematów i kroków zależy od modułów i uprawnień konta. „Od nowa” przywraca dane początkowe ćwiczenia.
 
+W oknach aplikacji naciśnij `Esc`, aby zamknąć aktywne okno. `Enter` uruchamia domyślną akcję formularza albo przechodzi do następnego kroku kreatora. W polu wielowierszowym `Enter` wpisuje nową linię.
+
 W **Ustawienia konta → Wyświetlanie** wybierz tekst lub ikony przycisków akcji. Preferencja jest zapisana dla konta w tej przeglądarce.
 
 ## Administracja
 
-- **Zarządzanie → Zarządzaj tabelami** pozwala tworzyć i kopiować tabele, edytować strukturę i zarządzać kopiami pojedynczych tabel.
+- **Zarządzanie → Zarządzaj tabelami** pozwala tworzyć i kopiować tabele oraz edytować ich strukturę. Zamiast usuwać całą tabelę, wybierz **Archiwizuj**. Dane i uprawnienia zachowują się w **Zarządzanie → Archiwum → Tabele**, skąd można przywrócić tabelę.
 - **Zarządzanie → Ustawienia → Grupy pracownicze** pozwala ustawić widoczność modułów, w tym kontaktu z administratorem. Przypisz grupę podczas dodawania lub edycji użytkownika w sekcji „Dane użytkownika”. W sekcji **Zaawansowane** ustaw domyślne tabele i uprawnienia. Kreator nowego konta uzupełnia je po wyborze grupy i pozwala przejść od razu do podsumowania. W kroku **Tabele** widać, które pozycje pochodzą z szablonu. Możesz je odznaczyć lub ręcznie przydzielić inne tabele. Ręczny wybór zachowuje się także po zmianie grupy w kreatorze. Profil istniejącego konta pokazuje nazwy tabel z szablonu, których brakuje w przydziale. Możesz od razu dodać je i przejść do podsumowania. W kroku **Tabele** użyj **Dodaj brakujące tabele z grupy**, aby uzupełnić dostęp i zachować dotychczasowy zakres kolumn, albo **Zastąp dostęp szablonem**, aby wymienić cały zestaw. Przed zapisem sprawdź podsumowanie.
 - **Eksport danych → Członkowie grupy** pozwala administratorowi pobrać listę aktywnych członków do CSV. W „Ustawieniach zaawansowanych” wybierz kolumny lub ukryj podgląd.
 - Administrator może filtrować rozmowy i powiadomienia po grupie. Rozmowa zachowuje grupę z chwili zgłoszenia. Zdarzenia dotyczące całej instalacji są widoczne w powiadomieniach po wybraniu wszystkich grup.
@@ -36,7 +38,7 @@ W **Ustawienia konta → Wyświetlanie** wybierz tekst lub ikony przycisków akc
 - **Zarządzanie → Archiwum** udostępnia dokumenty, dziennik zdarzeń oraz archiwum użytkowników i rozmów (gdy moduł kontaktu jest włączony). W dzienniku można filtrować wyniki, zmieniać kolejność i eksportować dane, w tym decyzje o prośbach, reset danych logowania oraz archiwizację i przywracanie kont.
 - W **Ustawieniach** znajdują się panele przechowywania, wyświetlania, powiadomień i bezpieczeństwa sesji. Dostęp do paneli zależy od roli i przydzielonych uprawnień.
 - **Zarządzanie → Archiwum → Tabele** to panel administratora. Archiwizacja odkłada całą tabelę z jej danymi i uprawnieniami. Przywrócenie ponownie udostępnia tabelę w przeglądaniu i eksporcie.
-- **Bufor danych** pozwala przywrócić rekord lub cofnąć operację w okresie retencji. Wybierz tabelę i typ operacji, otwórz szczegóły i potwierdź akcję po sprawdzeniu wartości.
+- **Bufor danych** pozwala przywrócić usunięty rekord lub cofnąć zmianę rekordu w okresie retencji. Nie przechowuje całych tabel. Tabele archiwizuje się i przywraca w osobnym panelu **Archiwum → Tabele**.
 - **Kopie zapasowe** udostępniają listę kopii, podgląd tabel, porównanie i odtwarzanie. Na wybranych akcjach aplikacja wymaga ręcznego wpisania kodu potwierdzenia.
 
 ## Pola archiwizacji

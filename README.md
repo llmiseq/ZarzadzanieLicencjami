@@ -1,4 +1,4 @@
-# Zarządzanie Licencjami 1.5.1
+# Zarządzanie Licencjami 1.5.2
 
 Zarządzanie Licencjami (ZL) to aplikacja do ewidencji licencji w tabelach projektowanych przez administratora. Obejmuje uprawnienia do tabel i kolumn, historię rekordów, powiadomienia, raporty PDF i CSV, archiwum, bufor odzyskiwania oraz kopie zapasowe bazy i poszczególnych tabel. Konta działają na podstawie loginu, hasła i opcjonalnego drugiego składnika TOTP.
 
@@ -30,6 +30,8 @@ Dotychczasowy wariant uruchamiaj przez `docker compose up -d --build`. Korzysta 
 Dostępność modułów zmienisz w **Zarządzanie → Ustawienia → Moduły i komunikacja**. Przy nazwach na liście są krótkie opisy. **Ustawienia konta → Wyświetlanie** pozwalają wybrać tekst lub ikony przycisków. Administrator może odłożyć całą tabelę i przywrócić ją z poziomu **Zarządzanie → Archiwum → Tabele**. Samouczek pokazuje dostępne dla konta funkcje na przykładowych danych.
 
 Widoczność modułów dla zespołów ustawisz w **Zarządzanie → Ustawienia → Grupy pracownicze**. W sekcji **Zaawansowane** możesz zapisać szablon tabel i uprawnień. Wybór grupy uzupełnia dostęp w formularzu nowego użytkownika. Dla istniejącego konta szablon można wczytać ręcznie i zatwierdzić po porównaniu zmian.
+
+Całą tabelę przeniesiesz do **Archiwum → Tabele** i przywrócisz z zachowaniem danych oraz uprawnień. **Bufor danych** służy do przywracania rekordów i cofania zmian w rekordach. W oknach aplikacji `Esc` zamyka aktywne okno, a `Enter` uruchamia dostępną akcję lub przechodzi dalej w kreatorze.
 
 ## Dokumentacja
 
