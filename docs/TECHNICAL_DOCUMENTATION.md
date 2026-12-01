@@ -1,4 +1,4 @@
-# Wdrożenie i utrzymanie Zarządzania Licencjami
+# Wdrożenie i utrzymanie LKMS
 
 ## Warianty uruchomienia
 
@@ -12,6 +12,18 @@ Pierwsze uruchomienie opisuje [README](../README.md). Obie konfiguracje stosują
 W istniejącej instalacji zachowaj dotychczasowy plik Compose i nazwę projektu. Wariant jednokontenerowy ma własną nazwę projektu `zl-standalone` i własne wolumeny. Wartości początkowe `POSTGRES_*` służą do inicjalizacji pustego wolumenu. Zmiana hasła w `.env` wymaga oddzielnej zmiany odpowiadającej mu roli w PostgreSQL.
 
 W trybie jednokontenerowym PostgreSQL i API nasłuchują wyłącznie wewnątrz kontenera na adresie loopback. Nginx udostępnia Angular i przekazuje `/api/` do API. Serwer uruchamia migracje po starcie bazy, a Compose sprawdza `/api/health` przez Nginx. Status gotowości oznacza uruchomienie aplikacji, a przegląd funkcji bazodanowych jest częścią odbioru.
+
+## PostgreSQL na osobnym serwerze
+
+API korzysta z PostgreSQL wskazanego przez `ConnectionStrings__Default` (sterownik Npgsql), więc baza może działać poza Dockerem i poza serwerem aplikacji. W pliku `.env` ustaw adres osiągalny z procesu API, na przykład:
+
+```dotenv
+ConnectionStrings__Default=Host=db.example.internal;Port=5432;Database=license_manager;Username=license_app;Password=UZUPELNIJ;SSL Mode=VerifyFull;Root Certificate=/ścieżka/do/ca.crt
+```
+
+Utwórz wcześniej bazę i rolę aplikacji w PostgreSQL. Zezwól na połączenia z adresu serwera aplikacji w zaporze i `pg_hba.conf`, skonfiguruj certyfikat TLS oraz przechowuj hasło w chronionej konfiguracji wdrożenia. Migracje schematu wykonują się przy uruchomieniu API.
+
+Plik `docker-compose.yml` nadal definiuje lokalną usługę `db` i uruchomi jej kontener, choć po zmianie `Host` API będzie korzystało z zewnętrznego serwera. Wariant `compose.single.yml` zawsze uruchamia PostgreSQL w swoim kontenerze i służy do instalacji lokalnej. Kopie i ich podgląd powinny być skonfigurowane oraz sprawdzone dla właściwego serwera bazy; operacje podglądu wymagają osobnych danych administratora bazy w `Backup__PreviewUsername` i `Backup__PreviewPassword`.
 
 ## Produkcja
 

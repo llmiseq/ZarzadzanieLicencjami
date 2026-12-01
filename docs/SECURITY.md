@@ -1,4 +1,4 @@
-# Bezpieczeństwo Zarządzania Licencjami
+# Bezpieczeństwo LKMS
 
 ## Logowanie i odzyskiwanie dostępu
 

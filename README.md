@@ -42,6 +42,8 @@ Całą tabelę przeniesiesz do **Archiwum → Tabele** i przywrócisz z zachowan
 - [Bezpieczeństwo](docs/SECURITY.md)
 - [Historia zmian](docs/CHANGELOG.md)
 
+PostgreSQL może działać na osobnym serwerze. Instrukcja konfiguracji połączenia, TLS i dostępu API do zewnętrznej bazy znajduje się w sekcji [PostgreSQL na osobnym serwerze](docs/TECHNICAL_DOCUMENTATION.md#postgresql-na-osobnym-serwerze).
+
 ## Dla programistów
 
 - **Uprawnienia i widoczność.** API rozstrzyga dostęp na podstawie sesji, roli i grantów do tabel oraz kolumn. Widoczność modułu steruje obszarem roboczym. Ukrycie pozycji w menu nie zmienia uprawnień konta.

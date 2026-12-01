@@ -1,4 +1,4 @@
-# Instrukcja obsługi Zarządzania Licencjami
+# Instrukcja obsługi LKMS
 
 ## Konto
 
