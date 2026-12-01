@@ -1,7 +1,7 @@
 # Historia zmian
 
-## Rebranding — SZKL
-- Nazwa widoczna w aplikacji to **SZKL — System Zarządzania Kluczami Licencyjnymi**. Zmiana obejmuje ekran logowania, nagłówki, tytuł karty przeglądarki, raporty i dokumenty do wydruku.
+## Rebranding — LKMS
+- Nazwa widoczna w aplikacji to **LKMS — License Key Management System**. Zmiana obejmuje ekran logowania, nagłówki, tytuł karty przeglądarki, raporty i dokumenty do wydruku.
 
 ## 1.5.2 — 2026-11-30
 
